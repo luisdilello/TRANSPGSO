@@ -80,7 +80,8 @@
     var cont=document.createElement('div');cont.appendChild(btn);cont.appendChild(caja);
     map.controls[google.maps.ControlPosition.TOP_LEFT].push(cont);
     function aplicarVis(){Object.keys(poligonos).forEach(function(k){poligonos[k].setMap(verZonas||visible?map:null);});}
-    async function dibujar(){var zs=await zonas();zs.forEach(function(z){if(poligonos[z.comuna])return;var path=(z.poligono||[]).map(function(p){return{lat:+p[0],lng:+p[1]};});poligonos[z.comuna]=new google.maps.Polygon({paths:path,strokeColor:'#d9480f',strokeWeight:3,fillColor:'#f08c00',fillOpacity:0.16,editable:false,draggable:false,clickable:false,zIndex:5});});aplicarVis();return zs;}
+    async function dibujar(){var zs=await zonas();zs.forEach(function(z){if(poligonos[z.comuna])return;// poligono_mapa = la zona recortada al límite real de la comuna (solo para dibujar); la clasificación usa poligono.
+      var toP=function(a){return(a||[]).map(function(p){return{lat:+p[0],lng:+p[1]};});};var path=toP(z.poligono_mapa&&z.poligono_mapa.length?z.poligono_mapa:z.poligono);poligonos[z.comuna]=new google.maps.Polygon({paths:path,strokeColor:'#d9480f',strokeWeight:3,fillColor:'#f08c00',fillOpacity:0.16,editable:false,draggable:false,clickable:false,zIndex:5});poligonos[z.comuna].__real=toP(z.poligono);});aplicarVis();return zs;}
     dibujar().catch(function(){});
     btn.onclick=function(){visible=!visible;caja.style.display=visible?'block':'none';aplicarVis();if(visible)render();};
     function bS(c){return 'padding:7px 10px;border-radius:7px;border:1px solid '+(c||'rgba(200,168,75,0.5)')+';background:rgba(255,255,255,0.05);color:#fff;font-size:12px;cursor:pointer;margin:3px 4px 3px 0';}
@@ -98,13 +99,13 @@
       sinL.forEach(function(e){h+='<div style="border-top:1px solid rgba(255,255,255,0.08);padding:6px 0"><div style="font-family:JetBrains Mono,monospace">'+e.codigo+'</div><div style="color:rgba(255,255,255,0.7)">'+(e.direccion||'(sin dirección)').replace(/</g,'&lt;')+' · '+e.comuna+'</div><button data-per="'+e.codigo+'" data-com="'+e.comuna+'" style="'+bS('#e0a050')+'">Periferia</button><button data-cen="'+e.codigo+'" style="'+bS()+'">Centro</button></div>';});
       c.innerHTML=h;
       c.querySelector('[data-vz]').onchange=function(){verZonas=this.checked;try{localStorage.setItem('periferia_ver_zonas',verZonas?'1':'0');}catch(_){}aplicarVis();};
-      c.querySelectorAll('[data-ed]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-ed');var pg=poligonos[k];pg.__orig=pg.getPath().getArray().map(function(p){return{lat:p.lat(),lng:p.lng()};});pg.setEditable(true);b.style.display='none';c.querySelector('[data-sv="'+k+'"]').style.display='';c.querySelector('[data-cx="'+k+'"]').style.display='';toast('Arrastra los puntos de la zona. Para borrar un punto, clic derecho sobre él.');pg.__del||(pg.__del=google.maps.event.addListener(pg,'rightclick',function(ev){if(ev.vertex!=null&&pg.getPath().getLength()>3)pg.getPath().removeAt(ev.vertex);}));};});
+      c.querySelectorAll('[data-ed]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-ed');var pg=poligonos[k];pg.__orig=pg.getPath().getArray().map(function(p){return{lat:p.lat(),lng:p.lng()};});if(pg.__real&&pg.__real.length)pg.setPath(pg.__real);pg.setEditable(true);b.style.display='none';c.querySelector('[data-sv="'+k+'"]').style.display='';c.querySelector('[data-cx="'+k+'"]').style.display='';toast('Arrastra los puntos de la zona. Para borrar un punto, clic derecho sobre él.');pg.__del||(pg.__del=google.maps.event.addListener(pg,'rightclick',function(ev){if(ev.vertex!=null&&pg.getPath().getLength()>3)pg.getPath().removeAt(ev.vertex);}));};});
       c.querySelectorAll('[data-cx]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-cx');var pg=poligonos[k];pg.setPath(pg.__orig);pg.setEditable(false);render();};});
       c.querySelectorAll('[data-sv]').forEach(function(b){b.onclick=async function(){var k=b.getAttribute('data-sv');var pg=poligonos[k];var pts=pg.getPath().getArray().map(function(p){return[+p.lat().toFixed(6),+p.lng().toFixed(6)];});
         var u=(window.__app&&window.__app.perfil&&window.__app.perfil.nombre)||'Admin';
-        var r=await db.from('zonas_periferia').update({poligono:pts,updated_at:new Date().toISOString(),updated_by:u}).eq('comuna',k);
+        var r=await db.from('zonas_periferia').update({poligono:pts,poligono_mapa:null,updated_at:new Date().toISOString(),updated_by:u}).eq('comuna',k);
         if(r&&r.error){toast('No se pudo guardar la zona: '+r.error.message);return;}
-        pg.setEditable(false);toast('Zona de '+k+' guardada. Aplica a los envíos nuevos.');render();};});
+        pg.__real=pts.map(function(p){return{lat:p[0],lng:p[1]};});pg.setEditable(false);toast('Zona de '+k+' guardada. Aplica a los envíos nuevos.');render();};});
       c.querySelector('[data-run]').onclick=async function(){var pr=c.querySelector('[data-prog]');pr.textContent='Revisando…';
         var r=await clasificar({onProgreso:function(a,n){pr.textContent='Revisando '+a+' de '+n+'…';}});
         if(r.ocupado){pr.textContent='Ya se está clasificando en segundo plano, espera un momento.';return;}
