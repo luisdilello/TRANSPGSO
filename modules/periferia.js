@@ -69,7 +69,9 @@
     if(!map||map.__periferiaPanel)return;map.__periferiaPanel=true;
     toast=toast||function(){};
     var poligonos={};// comuna -> google.maps.Polygon
-    var visible=false;
+    var visible=false;// panel abierto
+    // 30-11-2026: las zonas de periferia se ven siempre en el mapa (pedido de Luis); se pueden ocultar desde el panel.
+    var verZonas=true;try{verZonas=localStorage.getItem('periferia_ver_zonas')!=='0';}catch(_){}
     var btn=document.createElement('button');
     btn.textContent='Periferia';
     btn.style.cssText='margin:12px 0 0 10px;padding:9px 16px;border-radius:8px;border:1px solid rgba(201,138,31,0.8);background:linear-gradient(135deg,#2b2e20,#1e2118);color:#e0a050;font-family:Bebas Neue,sans-serif;letter-spacing:1.5px;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.35)';
@@ -77,26 +79,25 @@
     caja.style.cssText='display:none;margin:8px 0 0 10px;width:330px;max-width:calc(100vw - 40px);max-height:70vh;overflow:auto;background:linear-gradient(180deg,#2b2e20,#1e2118);border:1px solid rgba(201,138,31,0.6);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,0.5);color:#fff;font-family:DM Sans,Arial,sans-serif;font-size:12px';
     var cont=document.createElement('div');cont.appendChild(btn);cont.appendChild(caja);
     map.controls[google.maps.ControlPosition.TOP_LEFT].push(cont);
-    btn.onclick=function(){visible=!visible;caja.style.display=visible?'block':'none';Object.keys(poligonos).forEach(function(k){poligonos[k].setMap(visible?map:null);});if(visible)render();};
+    function aplicarVis(){Object.keys(poligonos).forEach(function(k){poligonos[k].setMap(verZonas||visible?map:null);});}
+    async function dibujar(){var zs=await zonas();zs.forEach(function(z){if(poligonos[z.comuna])return;var path=(z.poligono||[]).map(function(p){return{lat:+p[0],lng:+p[1]};});poligonos[z.comuna]=new google.maps.Polygon({paths:path,strokeColor:'#d9480f',strokeWeight:3,fillColor:'#f08c00',fillOpacity:0.16,editable:false,draggable:false,clickable:false,zIndex:5});});aplicarVis();return zs;}
+    dibujar().catch(function(){});
+    btn.onclick=function(){visible=!visible;caja.style.display=visible?'block':'none';aplicarVis();if(visible)render();};
     function bS(c){return 'padding:7px 10px;border-radius:7px;border:1px solid '+(c||'rgba(200,168,75,0.5)')+';background:rgba(255,255,255,0.05);color:#fff;font-size:12px;cursor:pointer;margin:3px 4px 3px 0';}
     async function render(){
       caja.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid rgba(201,138,31,0.3);font-family:Bebas Neue,sans-serif;letter-spacing:2px;font-size:16px;color:#e0a050">Periferia automática</div><div data-c style="padding:10px 14px">Cargando…</div>';
       var c=caja.querySelector('[data-c]');
-      var zs=await zonas();
-      zs.forEach(function(z){
-        if(poligonos[z.comuna])return;
-        var path=(z.poligono||[]).map(function(p){return{lat:+p[0],lng:+p[1]};});
-        var pg=new google.maps.Polygon({paths:path,strokeColor:'#d9480f',strokeWeight:3,fillColor:'#f08c00',fillOpacity:0.12,editable:false,draggable:false,clickable:false,zIndex:5});
-        pg.setMap(visible?map:null);poligonos[z.comuna]=pg;
-      });
+      var zs=await dibujar();
       var sin=await db.from('envios').select('codigo,direccion,comuna,estado').eq('zona_auto','sin_ubicacion').not('estado','in','('+ESTADOS_CERRADOS.join(',')+')').limit(200);
       var sinL=(sin&&sin.data)||[];
       var h='<div style="color:rgba(255,255,255,0.65);margin-bottom:8px;line-height:1.4">La zona naranja es periferia. Los envíos nuevos de estas comunas se ubican en el mapa y se marcan solos cada 10 minutos.</div>';
+      h+='<label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" data-vz '+(verZonas?'checked':'')+'> Mostrar las zonas siempre en el mapa</label>';
       zs.forEach(function(z){h+='<div style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 10px;margin-bottom:8px"><div style="font-weight:700;margin-bottom:4px">'+z.comuna+'</div><button data-ed="'+z.comuna+'" style="'+bS()+'">Editar zona</button><button data-sv="'+z.comuna+'" style="'+bS('#2e7d4f')+';display:none">Guardar zona</button><button data-cx="'+z.comuna+'" style="'+bS()+';display:none">Cancelar</button></div>';});
       h+='<button data-run style="'+bS('#e0a050')+';width:100%;padding:9px">Clasificar ahora</button><div data-prog style="margin:6px 0;color:#e0a050"></div>';
       h+='<div style="margin-top:8px;font-weight:700">Sin ubicar ('+sinL.length+')</div><div style="color:rgba(255,255,255,0.55);margin:2px 0 6px">Google no encontró la dirección exacta. Márcalos a mano:</div>';
       sinL.forEach(function(e){h+='<div style="border-top:1px solid rgba(255,255,255,0.08);padding:6px 0"><div style="font-family:JetBrains Mono,monospace">'+e.codigo+'</div><div style="color:rgba(255,255,255,0.7)">'+(e.direccion||'(sin dirección)').replace(/</g,'&lt;')+' · '+e.comuna+'</div><button data-per="'+e.codigo+'" data-com="'+e.comuna+'" style="'+bS('#e0a050')+'">Periferia</button><button data-cen="'+e.codigo+'" style="'+bS()+'">Centro</button></div>';});
       c.innerHTML=h;
+      c.querySelector('[data-vz]').onchange=function(){verZonas=this.checked;try{localStorage.setItem('periferia_ver_zonas',verZonas?'1':'0');}catch(_){}aplicarVis();};
       c.querySelectorAll('[data-ed]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-ed');var pg=poligonos[k];pg.__orig=pg.getPath().getArray().map(function(p){return{lat:p.lat(),lng:p.lng()};});pg.setEditable(true);b.style.display='none';c.querySelector('[data-sv="'+k+'"]').style.display='';c.querySelector('[data-cx="'+k+'"]').style.display='';toast('Arrastra los puntos de la zona. Para borrar un punto, clic derecho sobre él.');pg.__del||(pg.__del=google.maps.event.addListener(pg,'rightclick',function(ev){if(ev.vertex!=null&&pg.getPath().getLength()>3)pg.getPath().removeAt(ev.vertex);}));};});
       c.querySelectorAll('[data-cx]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-cx');var pg=poligonos[k];pg.setPath(pg.__orig);pg.setEditable(false);render();};});
       c.querySelectorAll('[data-sv]').forEach(function(b){b.onclick=async function(){var k=b.getAttribute('data-sv');var pg=poligonos[k];var pts=pg.getPath().getArray().map(function(p){return[+p.lat().toFixed(6),+p.lng().toFixed(6)];});
