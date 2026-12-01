@@ -513,6 +513,10 @@ function NoRegistradosPanel(props){
   var _v=React.useState('pendientes'),vista=_v[0],setVista=_v[1];
   var _f=React.useState([]),filas=_f[0],setFilas=_f[1];
   var _l=React.useState(true),cargando=_l[0],setCargando=_l[1];
+  // 01-12-2026: visor de la foto de la etiqueta con giro (las fotos suelen venir de lado o al revés)
+  var _vf=React.useState(null),verFoto=_vf[0],setVerFoto=_vf[1];
+  var _gi=React.useState(0),giro=_gi[0],setGiro=_gi[1];
+  React.useEffect(function(){if(!verFoto)return;function k(e){if(e.key==='Escape')setVerFoto(null);if(e.key==='ArrowRight')setGiro(function(g){return g+90;});if(e.key==='ArrowLeft')setGiro(function(g){return g-90;});}window.addEventListener('keydown',k);return function(){window.removeEventListener('keydown',k);};},[verFoto]);
   async function cargar(){
     setCargando(true);
     try{
@@ -547,7 +551,19 @@ function NoRegistradosPanel(props){
   var td={padding:'8px 10px',fontSize:12,borderBottom:'1px solid var(--border)'};
   var fmt=function(t){try{return new Date(t).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}};
   var btnV=function(v,l){return React.createElement('button',{onClick:function(){setVista(v);},style:{padding:'6px 14px',borderRadius:8,border:'1px solid '+(vista===v?'#c2189b':'var(--border)'),background:vista===v?'rgba(194,24,155,0.10)':'#fff',color:vista===v?'#c2189b':'var(--text-soft)',fontWeight:700,fontSize:12,cursor:'pointer'}},l);};
+  var lado=(((giro%360)+360)%360)%180!==0;
+  var btnG={padding:'9px 16px',borderRadius:9,border:'1px solid rgba(200,168,75,.5)',background:'rgba(255,255,255,.08)',color:'#f1ecda',fontWeight:700,fontSize:13,cursor:'pointer'};
   return React.createElement('div',{className:'panel'},
+    verFoto&&React.createElement('div',{onClick:function(e){if(e.target===e.currentTarget)setVerFoto(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(8,9,6,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:14,padding:16}},
+      React.createElement('div',{style:{color:'#C8A84B',fontFamily:'JetBrains Mono',fontWeight:700,fontSize:14}},verFoto.codigo),
+      React.createElement('div',{style:{flex:'1 1 auto',minHeight:0,width:'100%',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}},
+        React.createElement('img',{src:verFoto.url,alt:'Foto de la etiqueta',style:{maxWidth:lado?'78vh':'92vw',maxHeight:lado?'92vw':'78vh',transform:'rotate('+giro+'deg)',transition:'transform .25s',borderRadius:8,boxShadow:'0 0 30px rgba(0,0,0,.6)'}})),
+      React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'center'}},
+        React.createElement('button',{type:'button',style:btnG,onClick:function(){setGiro(function(g){return g-90;});}},'Girar a la izquierda'),
+        React.createElement('button',{type:'button',style:btnG,onClick:function(){setGiro(function(g){return g+90;});}},'Girar a la derecha'),
+        React.createElement('button',{type:'button',style:btnG,onClick:function(){setGiro(function(g){return g+180;});}},'Dar vuelta'),
+        React.createElement('a',{href:verFoto.url,target:'_blank',rel:'noopener',style:Object.assign({},btnG,{textDecoration:'none'})},'Abrir original'),
+        React.createElement('button',{type:'button',style:Object.assign({},btnG,{background:'#C8A84B',color:'#1a1d13',border:'none'}),onClick:function(){setVerFoto(null);}},'Cerrar'))),
     React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12}},
       React.createElement('div',null,
         React.createElement('div',{className:'panel-title',style:{marginBottom:2}},'Códigos no registrados'),
@@ -564,7 +580,7 @@ function NoRegistradosPanel(props){
         React.createElement('tbody',null,filas.map(function(f){
           return React.createElement('tr',{key:f.id,style:{background:f.resuelto?'#fff':'rgba(255,47,208,0.06)'}},
             React.createElement('td',{style:Object.assign({},td,{fontFamily:'JetBrains Mono',fontWeight:700})},f.codigo),
-            React.createElement('td',{style:td},f.foto_url?React.createElement('a',{href:f.foto_url,target:'_blank',rel:'noopener',title:'Ver foto en grande'},React.createElement('img',{src:f.foto_url,alt:'Foto etiqueta',style:{width:46,height:46,objectFit:'cover',borderRadius:6,border:'1px solid var(--border)',display:'block'}})):React.createElement('span',{style:{fontSize:11,color:'#c2189b',fontWeight:700}},'Sin foto')),
+            React.createElement('td',{style:td},f.foto_url?React.createElement('button',{type:'button',onClick:function(){setVerFoto({url:f.foto_url,codigo:f.codigo});setGiro(0);},title:'Ver foto en grande',style:{padding:0,border:'none',background:'none',cursor:'zoom-in'}},React.createElement('img',{src:f.foto_url,alt:'Foto etiqueta',style:{width:46,height:46,objectFit:'cover',borderRadius:6,border:'1px solid var(--border)',display:'block'}})):React.createElement('span',{style:{fontSize:11,color:'#c2189b',fontWeight:700}},'Sin foto')),
             React.createElement('td',{style:td},f.mensajero||'—'),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'center',fontWeight:700})},f.veces),
             React.createElement('td',{style:td},fmt(f.created_at)),
