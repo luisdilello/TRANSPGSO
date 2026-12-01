@@ -560,10 +560,11 @@ function NoRegistradosPanel(props){
     filas.length===0?React.createElement('div',{className:'info-banner'},vista==='pendientes'?'No hay códigos no registrados pendientes.':'Sin avisos para esta fecha.'):
     React.createElement('div',{style:{overflowX:'auto',border:'1px solid var(--border)',borderRadius:10}},
       React.createElement('table',{style:{width:'100%',borderCollapse:'collapse',minWidth:640}},
-        React.createElement('thead',null,React.createElement('tr',{style:{background:'var(--dark)'}},['Código','Mensajero','Veces','Primer aviso','Último','Estado',''].map(function(h){return React.createElement('th',{key:h,style:th},h);}))),
+        React.createElement('thead',null,React.createElement('tr',{style:{background:'var(--dark)'}},['Código','Foto','Mensajero','Veces','Primer aviso','Último','Estado',''].map(function(h){return React.createElement('th',{key:h,style:th},h);}))),
         React.createElement('tbody',null,filas.map(function(f){
           return React.createElement('tr',{key:f.id,style:{background:f.resuelto?'#fff':'rgba(255,47,208,0.06)'}},
             React.createElement('td',{style:Object.assign({},td,{fontFamily:'JetBrains Mono',fontWeight:700})},f.codigo),
+            React.createElement('td',{style:td},f.foto_url?React.createElement('a',{href:f.foto_url,target:'_blank',rel:'noopener',title:'Ver foto en grande'},React.createElement('img',{src:f.foto_url,alt:'Foto etiqueta',style:{width:46,height:46,objectFit:'cover',borderRadius:6,border:'1px solid var(--border)',display:'block'}})):React.createElement('span',{style:{fontSize:11,color:'#c2189b',fontWeight:700}},'Sin foto')),
             React.createElement('td',{style:td},f.mensajero||'—'),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'center',fontWeight:700})},f.veces),
             React.createElement('td',{style:td},fmt(f.created_at)),
