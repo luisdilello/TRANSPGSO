@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261130003434;
+window.__MODULES_VERSION=20261201141306;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -6895,6 +6895,26 @@ async function headersIA(){
   try{const r=await db.auth.getSession();if(r&&r.data&&r.data.session&&r.data.session.access_token)tok=r.data.session.access_token;}catch(e){}
   return{'Content-Type':'application/json','apikey':SUPA_KEY,'Authorization':'Bearer '+tok};
 }
+// 01-12-2026: con señal débil (bodega de cliente, WiFi de llamadas) los envíos de foto a la IA
+// quedaban colgados: se mandaban todos a la vez, sin tiempo límite, y al fallar el paquete
+// quedaba "sin ningún dato" aunque la etiqueta estuviera perfecta. Ahora: máximo 2 lecturas
+// en paralelo, 30 s de límite por intento, reintento automático si es un problema de red y,
+// si igual no hay señal, el error queda marcado como _red (no como foto ilegible).
+var _iaActivas=0,_iaCola=[];
+function _iaTomar(){return new Promise(function(res){if(_iaActivas<2){_iaActivas++;res();}else _iaCola.push(res);});}
+function _iaSoltar(){var n=_iaCola.shift();if(n)n();else _iaActivas=Math.max(0,_iaActivas-1);}
+function _esperarOnline(ms){return new Promise(function(res){if(navigator.onLine!==false)return setTimeout(res,ms);var t=setTimeout(fin,Math.max(ms,20000));function fin(){clearTimeout(t);window.removeEventListener('online',fin);setTimeout(res,800);}window.addEventListener('online',fin);});}
+async function fetchIA(url,opts){
+  await _iaTomar();
+  try{
+    var esperas=[3000,7000,12000];
+    for(var i=0;;i++){
+      var ac=new AbortController();var to=setTimeout(function(){ac.abort();},30000);
+      try{var r=await fetch(url,Object.assign({},opts,{signal:ac.signal}));clearTimeout(to);return r;}
+      catch(e){clearTimeout(to);if(i>=esperas.length){var er=new Error('Sin señal');er._red=true;throw er;}await _esperarOnline(esperas[i]);}
+    }
+  }finally{_iaSoltar();}
+}
 async function analizarEtiqueta(base64img,mediaType,_retry=0){
   try{
     if(_retry===0){
@@ -6903,7 +6923,7 @@ async function analizarEtiqueta(base64img,mediaType,_retry=0){
         return{_error:'📷 Foto movida o borrosa — no se alcanza a leer. Vuelve a tomarla sujetando firme el celular.',_borrosa:true};
       }
     }
-    const resp=await fetch(IA_URL,{
+    const resp=await fetchIA(IA_URL,{
       method:'POST',
       headers:await headersIA(),
       body:JSON.stringify({
@@ -6994,6 +7014,7 @@ async function analizarEtiqueta(base64img,mediaType,_retry=0){
     return parsed;
   }catch(e){
     console.warn('analizarEtiqueta error:',e);
+    if(e&&(e._red||e.name==='TypeError'||e.name==='AbortError'))return{_error:'Sin señal: la foto no se pudo enviar a leer',_red:true};
     return{_error:e.message};
   }
 }
@@ -7030,7 +7051,7 @@ function _analisisVacio(datos){
 // la etiqueta parcialmente tapada/doblada.
 async function analizarConFallback180(base64img,mediaType){
   var primero=await analizarEtiqueta(base64img,mediaType);
-  if(!_analisisVacio(primero)) return primero;
+  if(!_analisisVacio(primero)||(primero&&primero._red)) return primero;
   try{
     var girado=await rotar180(base64img);
     var segundo=await analizarEtiqueta(girado,mediaType);
@@ -7054,7 +7075,7 @@ async function analizarEtiquetaManual(base64img,mediaType,_retry=0){
         return{_error:'📷 Foto movida o borrosa — no se alcanza a leer. Vuelve a tomarla con buena luz y bien enfocada.',_borrosa:true};
       }
     }
-    const resp=await fetch(IA_URL,{
+    const resp=await fetchIA(IA_URL,{
       method:'POST',
       headers:await headersIA(),
       body:JSON.stringify({
@@ -7114,12 +7135,13 @@ Usa null (el valor JSON null, no el texto "N/A" ni string vacío) para cualquier
     return parsed;
   }catch(e){
     console.warn('analizarEtiquetaManual error:',e);
+    if(e&&(e._red||e.name==='TypeError'||e.name==='AbortError'))return{_error:'Sin señal: la foto no se pudo enviar a leer',_red:true};
     return{_error:e.message};
   }
 }
 async function analizarEtiquetaManualConFallback180(base64img,mediaType){
   var primero=await analizarEtiquetaManual(base64img,mediaType);
-  if(!_analisisVacio(primero)) return primero;
+  if(!_analisisVacio(primero)||(primero&&primero._red)) return primero;
   try{
     var girado=await rotar180(base64img);
     var segundo=await analizarEtiquetaManual(girado,mediaType);
@@ -7442,6 +7464,35 @@ function RetiroMasivoRider(_ref_rm){
 
   // 10-11-2026: al terminar de leer la foto, aviso inmediato si quedó sin dirección/comuna (para
   // corregirlo con el paquete en la mano) o si la etiqueta dice "por cobrar".
+  // 01-12-2026: paquetes cuya foto no se pudo leer por falta de señal (_red) se vuelven a leer
+  // solos cada 20 s o apenas vuelve la conexión, de a uno, sin que el mensajero haga nada.
+  var paquetesRefRM=useRef([]);paquetesRefRM.current=paquetes;
+  var reintentandoRedRM=useRef(false);
+  useEffect(function(){
+    function tick(){
+      if(reintentandoRedRM.current||navigator.onLine===false)return;
+      var p=(paquetesRefRM.current||[]).find(function(x){return x.foto&&!x.analizandoIA&&x.datosIA&&x.datosIA._red&&!x.editando;});
+      if(!p)return;
+      reintentandoRedRM.current=true;var codigo=p.codigo;
+      setPaquetes(function(prev){return prev.map(function(x){return x.codigo===codigo?Object.assign({},x,{analizandoIA:true}):x;});});
+      rotarImagenSiVertical(p.foto.split(',')[1]).then(function(b){return analizarConFallback180(b,'image/jpeg');}).then(function(datos){
+        setPaquetes(function(prev){return prev.map(function(x){return x.codigo===codigo?Object.assign({},x,{datosIA:datos,analizandoIA:false}):x;});});
+        if(datos&&!datos._error&&!esPDFRefRM.current.has(codigo)){
+          var upd={};
+          if(datos.destinatario)upd.destinatario=datos.destinatario;
+          if(datos.direccion)upd.direccion=datos.direccion;
+          if(datos.telefono)upd.telefono=datos.telefono;
+          if(datos.comuna)upd.comuna=matchComuna(datos.comuna)||String(datos.comuna).trim().toUpperCase();
+          if(datos.referencia)upd.referencia=datos.referencia;
+          if(Object.keys(upd).length>0)intentarConColaOffline('actualizar_envio',{codigo:codigo,campos:upd},usuario&&usuario.nombre).catch(function(){});
+        }
+      }).catch(function(){
+        setPaquetes(function(prev){return prev.map(function(x){return x.codigo===codigo?Object.assign({},x,{analizandoIA:false}):x;});});
+      }).then(function(){reintentandoRedRM.current=false;});
+    }
+    var iv=setInterval(tick,20000);window.addEventListener('online',tick);
+    return function(){clearInterval(iv);window.removeEventListener('online',tick);};
+  },[]);
   function avisarLecturaRM(codigo,datos){
     try{
       if(!datos||datos._error) return; // sin datos: ya existe el aviso rojo "SIN DATOS"
@@ -8072,7 +8123,10 @@ if(fase==='seleccion') return React.createElement('div',{style:{position:'fixed'
                 ),
                 !p.analizandoIA&&!editando&&d.destinatario&&React.createElement('div',{style:{fontSize:12,color:'rgba(255,255,255,0.7)',marginBottom:1}},d.destinatario),
                 !p.analizandoIA&&!editando&&d.direccion&&React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.4)'}},d.direccion+(d.comuna?' · '+d.comuna:'')),
-                esVacioTotal&&React.createElement('div',{style:{fontSize:11,color:'#ff5555',fontWeight:800,marginTop:2}},
+                esVacioTotal&&d._red&&React.createElement('div',{style:{fontSize:11,color:'#f0b040',fontWeight:800,marginTop:2}},
+                  'Sin señal: la foto no se pudo leer todavía. Se reintenta sola cuando vuelva la conexión (o escribe los datos a mano).'
+                ),
+                esVacioTotal&&!d._red&&React.createElement('div',{style:{fontSize:11,color:'#ff5555',fontWeight:800,marginTop:2}},
                   '🚫 Sin ningún dato — toca 🔁 para reescanear la foto o ✎ para escribir los datos a mano'
                 ),
                 !esVacioTotal&&datosIncompletos&&React.createElement('div',{style:{fontSize:11,color:'#ff8a8a',fontWeight:700,marginTop:2}},
