@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261201170346;
+window.__MODULES_VERSION=20261201181111;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -17069,7 +17069,7 @@ function MapaRutas(props){
   var mensajeros=props.mensajeros||[];
   var toastFn=props.toast;
   var db=props.db;
-  var envios=props.envios||[];
+  var enviosProp=props.envios||[];
   // "Ver ficha completa" desde un pin del mapa: en vez de saltar a la pestaña Envíos (obligaba a
   // salir del mapa para ver cada envío, uno por uno), se abre acá mismo una tarjeta de solo
   // lectura -- el mismo componente que usa Consulta Express -- así se pueden revisar varios
@@ -17145,11 +17145,41 @@ function MapaRutas(props){
     return function(){window.removeEventListener('resize',onResize);};
   },[]);
   var _pf=React.useState('hoy');var pinFiltro=_pf[0];var setPinFiltro=_pf[1];
+  // 01-12-2026: períodos "Semana" (lunes a hoy) y "Rango" (desde/hasta). Para esos períodos los
+  // envíos se traen de la base (la lista general del panel solo trae los días recientes).
+  var _hoyMR=fechaHoyCL();var _lunMR=(function(){var d=new Date(_hoyMR+'T12:00:00');var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.toISOString().slice(0,10);})();
+  var _prg=React.useState({desde:_lunMR,hasta:_hoyMR});var pinRango=_prg[0];var setPinRango=_prg[1];
+  var _pext=React.useState(null);var enviosExt=_pext[0];var setEnviosExt=_pext[1];
+  var _pextc=React.useState(false);var cargandoExt=_pextc[0];var setCargandoExt=_pextc[1];
+  var _pmtx=React.useState('');var pinMenTexto=_pmtx[0];var setPinMenTexto=_pmtx[1];
   var _pfe=React.useState('todos');var estadoFiltroPin=_pfe[0];var setEstadoFiltroPin=_pfe[1];
   // Filtra los pines del mapa para mostrar solo los envíos de UN mensajero especifico — se
   // activa con el botón 📍 de cada mensajero en el listado (o desde el filtro de arriba del mapa).
   var _pfm=React.useState(null);var pinFiltroMensajero=_pfm[0];var setPinFiltroMensajero=_pfm[1];
   var _ps=React.useState(true);var pinsVisible=_ps[0];var setPinsVisible=_ps[1];
+  var periodoExt=pinFiltro==='semana'?{desde:_lunMR,hasta:_hoyMR}:pinFiltro==='rango'?pinRango:null;
+  var claveExt=periodoExt?(periodoExt.desde+'|'+periodoExt.hasta+'|'+(pinFiltroMensajero||'')):'';
+  React.useEffect(function(){
+    if(!periodoExt){setEnviosExt(null);return;}
+    if(!periodoExt.desde||!periodoExt.hasta||periodoExt.desde>periodoExt.hasta){setEnviosExt([]);return;}
+    var vivo=true;setCargandoExt(true);
+    (async function(){
+      var out=[];
+      for(var off=0;off<20000;off+=1000){
+        var q=db.from('envios').select('id,codigo,estado,direccion,comuna,destinatario,telefono,mensajero,fecha,cliente,monto,referencia,lat,lng,updated_at,fuente').gte('fecha',periodoExt.desde).lte('fecha',periodoExt.hasta).order('codigo').range(off,off+999);
+        if(pinFiltroMensajero)q=q.eq('mensajero',pinFiltroMensajero);
+        var res=await q;if(res.error)break;out=out.concat(res.data||[]);if(!res.data||res.data.length<1000)break;
+      }
+      if(vivo){setEnviosExt(out);setCargandoExt(false);}
+    })().catch(function(){if(vivo){setEnviosExt([]);setCargandoExt(false);}});
+    return function(){vivo=false;};
+  },[claveExt]);
+  // Fuente de los pines: en Semana/Rango, lo traído de la base (con los cambios en vivo de la lista general encima).
+  var envios=React.useMemo(function(){
+    if(!enviosExt)return enviosProp;
+    var vivo={};enviosProp.forEach(function(e){vivo[e.codigo]=e;});
+    return enviosExt.map(function(e){return vivo[e.codigo]||e;});
+  },[enviosExt,enviosProp]);
   // Qué estado está "desplegado" (mostrando la lista de envíos) dentro del resumen del
   // mensajero filtrado — null = ninguno desplegado. Se cierra solo si cambia el mensajero.
   var _eee=React.useState(null);var estadoExpandido=_eee[0];var setEstadoExpandido=_eee[1];
@@ -17199,6 +17229,8 @@ function MapaRutas(props){
     var pin;
     if(pinFiltro==='hoy'){
       pin=conDir.filter(function(e){return e.fecha===hoy;});
+    }else if(pinFiltro==='semana'||pinFiltro==='rango'){
+      pin=conDir;
     }else if(pinFiltro==='pendientes'){
       pin=conDir.filter(function(e){return e.estado!=='entregado'&&e.estado!=='cancelado'&&e.estado!=='siniestro';});
     }else{
@@ -17223,6 +17255,8 @@ function MapaRutas(props){
     var base;
     if(pinFiltro==='hoy'){
       base=conDir.filter(function(e){return e.fecha===hoy;});
+    }else if(pinFiltro==='semana'||pinFiltro==='rango'){
+      base=conDir;
     }else if(pinFiltro==='pendientes'){
       base=conDir.filter(function(e){return e.estado!=='entregado'&&e.estado!=='cancelado'&&e.estado!=='siniestro';});
     }else{
@@ -18221,7 +18255,7 @@ function MapaRutas(props){
     // Barra de filtros de pins
     React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8,padding:'10px 14px',background:'linear-gradient(135deg,#2b2e20,#222518)',borderBottom:'1px solid rgba(200,168,75,0.2)',flexShrink:0,flexWrap:'wrap',boxShadow:'0 2px 8px rgba(0,0,0,0.2)'}},
       React.createElement('span',{style:{fontSize:13,color:'var(--gold)',letterSpacing:3,fontFamily:'Bebas Neue',textShadow:'0 0 8px rgba(200,168,75,0.4)'}},'PINS'),
-      ['hoy','pendientes','todos'].map(function(f){
+      ['hoy','semana','rango','pendientes','todos'].map(function(f){
         var isAct=pinFiltro===f;
         return React.createElement('button',{key:f,onClick:function(){setPinFiltro(f);},
           style:{padding:'5px 14px',borderRadius:8,
@@ -18231,12 +18265,22 @@ function MapaRutas(props){
           cursor:'pointer',fontSize:11,fontFamily:'Bebas Neue',letterSpacing:1.5,
           boxShadow:isAct?'3px 3px 8px rgba(200,168,75,0.3)':'none',
           transition:'all 0.2s'}},
-          f==='hoy'?'HOY':f==='pendientes'?'PENDIENTES':'TODOS');
+          f==='hoy'?'HOY':f==='semana'?'ESTA SEMANA':f==='rango'?'RANGO':f==='pendientes'?'PENDIENTES':'TODOS');
       }),
+      pinFiltro==='rango'&&React.createElement('span',{style:{display:'flex',alignItems:'center',gap:6,fontSize:11,color:'rgba(255,255,255,0.55)'}},
+        'Desde',React.createElement('input',{type:'date',value:pinRango.desde,max:_hoyMR,onChange:function(ev){var v=ev.target.value;setPinRango(function(r){return {desde:v,hasta:r.hasta};});},style:{background:'#1a1d13',color:'#f1ecda',border:'1px solid rgba(200,168,75,0.35)',borderRadius:6,padding:'3px 6px',fontSize:11,colorScheme:'dark'}}),
+        'hasta',React.createElement('input',{type:'date',value:pinRango.hasta,max:_hoyMR,onChange:function(ev){var v=ev.target.value;setPinRango(function(r){return {desde:r.desde,hasta:v};});},style:{background:'#1a1d13',color:'#f1ecda',border:'1px solid rgba(200,168,75,0.35)',borderRadius:6,padding:'3px 6px',fontSize:11,colorScheme:'dark'}})),
+      React.createElement('div',{style:{width:1,height:16,background:'rgba(255,255,255,0.08)',margin:'0 2px'}}),
+      React.createElement('input',{list:'mr-lista-men',value:pinMenTexto,placeholder:'Mensajero: escribe el nombre',
+        onChange:function(ev){var v=ev.target.value;setPinMenTexto(v);var t=v.trim().toUpperCase();if(!t){setPinFiltroMensajero(null);return;}
+          var m=mensajeros.find(function(x){return String(x.nombre||'').trim().toUpperCase()===t;});if(m)setPinFiltroMensajero(m.nombre);},
+        style:{width:220,background:'#1a1d13',color:'#f1ecda',border:'1px solid '+(pinFiltroMensajero?'var(--gold)':'rgba(200,168,75,0.35)'),borderRadius:8,padding:'5px 10px',fontSize:12}}),
+      React.createElement('datalist',{id:'mr-lista-men'},mensajeros.filter(function(m){return m.activo!==false;}).map(function(m){return React.createElement('option',{key:m.nombre,value:m.nombre});})),
+      cargandoExt&&React.createElement('span',{style:{fontSize:11,color:'var(--gold)'}},'Cargando…'),
       pinesOcultosPorLimite>0&&React.createElement('span',{title:'Por rendimiento el mapa dibuja como máximo '+LIMITE_PINES_MAPA+' pines a la vez. Filtra por período o estado para ver el resto.',style:{fontSize:10,color:'#ff6b6b',fontWeight:700,background:'rgba(200,0,0,0.15)',border:'1px solid rgba(255,107,107,0.4)',borderRadius:6,padding:'4px 8px'}},''+pinesOcultosPorLimite+' sin mostrar — filtra para verlos'),
       pinFiltroMensajero&&React.createElement('span',{style:{display:'flex',alignItems:'center',gap:6,fontSize:10.5,fontWeight:700,color:'var(--gold)',background:'rgba(200,168,75,0.15)',border:'1px solid var(--gold)',borderRadius:20,padding:'4px 6px 4px 12px'}},
         'Solo '+pinFiltroMensajero,
-        React.createElement('button',{onClick:function(){setPinFiltroMensajero(null);},title:'Quitar filtro de mensajero',style:{background:'rgba(255,255,255,0.1)',border:'none',color:'inherit',borderRadius:'50%',width:16,height:16,cursor:'pointer',fontSize:10,lineHeight:'16px',padding:0}},'✕')
+        React.createElement('button',{onClick:function(){setPinFiltroMensajero(null);setPinMenTexto('');},title:'Quitar filtro de mensajero',style:{background:'rgba(255,255,255,0.1)',border:'none',color:'inherit',borderRadius:'50%',width:16,height:16,cursor:'pointer',fontSize:10,lineHeight:'16px',padding:0}},'✕')
       ),
       React.createElement('div',{style:{width:1,height:16,background:'rgba(255,255,255,0.08)',margin:'0 2px'}}),
       React.createElement('button',{onClick:function(){setPinsVisible(function(v){return !v;});},
