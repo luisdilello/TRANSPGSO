@@ -526,10 +526,10 @@ function NoRegistradosPanel(props){
         var r2=await db.from('envios').select('codigo,cliente,estado,mensajero').in('codigo',cods.slice(i,i+200));
         (r2.data||[]).forEach(function(e){existen[e.codigo]=e;});
       }
-      // Los que ya fueron ingresados al sistema se cierran solos
-      var ya=lista.filter(function(x){return !x.resuelto&&existen[x.codigo];}).map(function(x){return x.id;});
-      if(ya.length){try{await db.from('codigos_no_registrados').update({resuelto:true,resuelto_por:'Ingresado al sistema',resuelto_at:new Date().toISOString()}).in('id',ya);}catch(e){}}
-      lista=lista.map(function(x){var e=existen[x.codigo];return Object.assign({},x,{envio:e||null,resuelto:x.resuelto||!!e,resuelto_por:x.resuelto_por||(e?'Ingresado al sistema':null)});});
+      // 01-12-2026: ya no se cierran solos al ingresarse; quedan pendientes (y atascados en la app
+      // del mensajero) hasta que el envío quede asignado a ese mensajero (lo cierra la base) o
+      // alguien los marque como resueltos aquí.
+      lista=lista.map(function(x){return Object.assign({},x,{envio:existen[x.codigo]||null});});
       if(vista==='pendientes')lista=lista.filter(function(x){return !x.resuelto;});
       setFilas(lista);
       if(vista==='pendientes')onCuenta(lista.length);
@@ -551,7 +551,7 @@ function NoRegistradosPanel(props){
     React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12}},
       React.createElement('div',null,
         React.createElement('div',{className:'panel-title',style:{marginBottom:2}},'Códigos no registrados'),
-        React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},'Paquetes que un mensajero escaneó y no existen en el sistema. Se cierran solos cuando el código se ingresa.')
+        React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},'Paquetes que un mensajero escaneó y no existían en el sistema. Le quedan fijos en su app hasta que se marquen como resueltos aquí o el envío quede asignado a ese mensajero.')
       ),
       React.createElement('div',{style:{display:'flex',gap:6}},btnV('pendientes','Pendientes (todas las fechas)'),btnV('dia','Del '+fecha.split('-').reverse().join('-')),
         React.createElement('button',{onClick:cargar,className:'btn-secondary',style:{fontSize:12}},'Actualizar'))
@@ -568,7 +568,7 @@ function NoRegistradosPanel(props){
             React.createElement('td',{style:Object.assign({},td,{textAlign:'center',fontWeight:700})},f.veces),
             React.createElement('td',{style:td},fmt(f.created_at)),
             React.createElement('td',{style:td},fmt(f.ultimo_at)),
-            React.createElement('td',{style:td},f.resuelto?React.createElement('span',{style:{color:'var(--success)',fontWeight:700}},(f.envio?'Ingresado · '+(f.envio.cliente||''):'Resuelto · '+(f.resuelto_por||''))+(f.nota?' · '+f.nota:'')):React.createElement('span',{style:{padding:'3px 8px',borderRadius:6,background:'#ff4fd8',color:'#fff',fontWeight:800,fontSize:11}},'PENDIENTE')),
+            React.createElement('td',{style:td},f.resuelto?React.createElement('span',{style:{color:'var(--success)',fontWeight:700}},('Resuelto · '+(f.resuelto_por||''))+(f.nota?' · '+f.nota:'')):React.createElement('span',{style:{padding:'3px 8px',borderRadius:6,background:'#ff4fd8',color:'#fff',fontWeight:800,fontSize:11}},'PENDIENTE'),f.envio&&React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:4}},'Ya ingresado'+(f.envio.cliente?' · '+f.envio.cliente:'')+' · '+(f.envio.mensajero?'a nombre de '+f.envio.mensajero:'sin mensajero'))),
             React.createElement('td',{style:td},!f.resuelto&&React.createElement('button',{className:'btn-secondary',style:{fontSize:11,padding:'4px 10px'},onClick:function(){resolver(f);}},'Marcar resuelto'))
           );
         }))
