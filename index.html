@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261201193629;
+window.__MODULES_VERSION=20261201194031;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -12619,26 +12619,43 @@ function reenviarNoRegPendientes(){
   a.forEach(function(x){registrarNoReg(x.c,x.m,x.o);});
 }
 // 01-12-2026: ejemplo de cómo debe verse la foto de la etiqueta (dibujo genérico, no una etiqueta real).
-var _ETQ_SVG=function(extra){return '<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg">'+(extra&&extra.pre||'')+'<g'+(extra&&extra.g?' '+extra.g:'')+'><rect x="10" y="8" width="100" height="144" rx="4" fill="#fff" stroke="#999"/>'
-  +'<rect x="16" y="14" width="40" height="10" rx="2" fill="#222"/><text x="36" y="22" font-size="8" font-family="Arial" font-weight="700" fill="#fff" text-anchor="middle">FLEX</text>'
-  +'<g fill="#222"><rect x="30" y="30" width="60" height="60" fill="#fff" stroke="#222" stroke-width="2"/><rect x="34" y="34" width="14" height="14"/><rect x="72" y="34" width="14" height="14"/><rect x="34" y="72" width="14" height="14"/><rect x="54" y="40" width="6" height="6"/><rect x="62" y="50" width="6" height="6"/><rect x="52" y="58" width="8" height="8"/><rect x="66" y="66" width="6" height="6"/><rect x="74" y="74" width="10" height="8"/><rect x="56" y="76" width="6" height="8"/></g>'
-  +'<rect x="16" y="98" width="88" height="5" rx="2" fill="#bbb"/><rect x="16" y="107" width="70" height="5" rx="2" fill="#bbb"/><rect x="16" y="116" width="80" height="5" rx="2" fill="#bbb"/>'
-  +'<text x="60" y="140" font-size="11" font-family="Arial" font-weight="700" fill="#111" text-anchor="middle">4868 833 0838</text></g>'+(extra&&extra.post||'')+'</svg>';};
+var _ETQ_SVG=function(extra){var hl=extra&&extra.hl;return '<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg">'+(extra&&extra.pre||'')+'<g'+(extra&&extra.g?' '+extra.g:'')+'>'
+  +'<rect x="6" y="4" width="108" height="152" fill="#fff" stroke="#777" stroke-width="1"/>'
+  // cabecera: tienda que envía + dirección + número de envío (dibujo genérico)
+  +'<circle cx="18" cy="17" r="7" fill="#f3d23c" stroke="#333" stroke-width=".6"/>'
+  +'<text x="29" y="13" font-size="5.2" font-family="Arial" font-weight="700" fill="#111">tienda ejemplo spa #1234567</text>'
+  +'<text x="29" y="19.5" font-size="4.4" font-family="Arial" fill="#333">Avenida Siempre Viva 100</text>'
+  +'<text x="29" y="25.5" font-size="4.4" font-family="Arial" fill="#333">Quilicura, RM (Metropolitana)</text>'
+  +'<text x="29" y="32.5" font-size="5" font-family="Arial" font-weight="700" fill="#111">Envio: <tspan font-weight="400">4860000</tspan> <tspan font-size="6.4">1234</tspan></text>'
+  +'<line x1="6" y1="37" x2="114" y2="37" stroke="#777" stroke-width=".8"/>'
+  +'<text x="31" y="47" font-size="8.5" font-family="Arial" font-weight="900" fill="#111" text-anchor="middle">FLEX</text>'
+  +'<line x1="60" y1="37" x2="60" y2="51" stroke="#777" stroke-width=".8"/>'
+  +'<text x="88" y="47" font-size="8.5" font-family="Arial" font-weight="900" fill="#111" text-anchor="middle">28 NOV</text>'
+  +'<line x1="6" y1="51" x2="114" y2="51" stroke="#777" stroke-width=".8"/>'
+  +'<g fill="#111"><rect x="40" y="55" width="40" height="40" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="43" y="58" width="9" height="9"/><rect x="68" y="58" width="9" height="9"/><rect x="43" y="83" width="9" height="9"/><rect x="56" y="61" width="4" height="4"/><rect x="61" y="68" width="4" height="4"/><rect x="55" y="73" width="5" height="5"/><rect x="66" y="76" width="4" height="4"/><rect x="70" y="83" width="6" height="5"/><rect x="57" y="85" width="4" height="5"/></g>'
+  +'<text x="60" y="104" font-size="6" font-family="Arial" font-weight="700" fill="#111" text-anchor="middle">SAN BERNARDO</text>'
+  +'<text x="60" y="111" font-size="6" font-family="Arial" font-weight="700" fill="#111" text-anchor="middle">SAN BERNARDO</text>'
+  +'<line x1="6" y1="115" x2="114" y2="115" stroke="#777" stroke-width=".8"/>'
+  +'<text x="60" y="124" font-size="7" font-family="Arial" font-weight="900" fill="#111" text-anchor="middle">RESIDENCIAL</text>'
+  +'<line x1="6" y1="128" x2="114" y2="128" stroke="#777" stroke-width=".8"/>'
+  +'<rect x="11" y="133" width="80" height="3.5" rx="1.5" fill="#bbb"/><rect x="11" y="140" width="66" height="3.5" rx="1.5" fill="#bbb"/><rect x="11" y="147" width="58" height="3.5" rx="1.5" fill="#bbb"/>'
+  +(hl?'<rect x="8" y="5.5" width="104" height="30" fill="none" stroke="#e53935" stroke-width="1.8"/><rect x="27.5" y="26.5" width="47" height="8" fill="none" stroke="#e53935" stroke-width="1.6"/>':'')
+  +'</g>'+(extra&&extra.post||'')+'</svg>';};
 var _OK_SVG='<circle cx="104" cy="148" r="11" fill="#1f9d55"/><path d="M98 148l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 var _NO_SVG='<circle cx="104" cy="148" r="11" fill="#c62828"/><path d="M99 143l10 10M109 143l-10 10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
 function EjemploFotoEtiqueta(){
   var it=function(svg,txt,ok){return React.createElement('div',{style:{flex:1,minWidth:0,textAlign:'center'}},
-    React.createElement('div',{style:{width:'100%',maxWidth:ok?120:78,margin:'0 auto',background:'#e9e4d2',borderRadius:8,padding:4,boxSizing:'border-box'},dangerouslySetInnerHTML:{__html:svg}}),
+    React.createElement('div',{style:{width:'100%',maxWidth:ok?150:78,margin:'0 auto',background:'#e9e4d2',borderRadius:8,padding:4,boxSizing:'border-box'},dangerouslySetInnerHTML:{__html:svg}}),
     React.createElement('div',{style:{fontSize:ok?12:10.5,fontWeight:800,marginTop:4,color:ok?'#9cf0bd':'#ffb3b3',lineHeight:1.2}},txt));};
   return React.createElement('div',{style:{background:'rgba(0,0,0,.28)',borderRadius:12,padding:'10px 10px 8px'}},
     React.createElement('div',{style:{fontSize:12,fontWeight:900,letterSpacing:1,marginBottom:8,textTransform:'uppercase'}},'Así debe verse la foto'),
     React.createElement('div',{style:{display:'flex',gap:10,alignItems:'flex-start'}},
-      it(_ETQ_SVG({post:_OK_SVG}),'Etiqueta completa, derecha y con luz',true),
+      it(_ETQ_SVG({hl:true,post:_OK_SVG}),'Etiqueta completa, derecha y con luz',true),
       React.createElement('div',{style:{flex:1.4,display:'flex',gap:6}},
         it(_ETQ_SVG({pre:'<clipPath id="ccor"><rect x="0" y="0" width="120" height="78"/></clipPath>',g:'clip-path="url(#ccor)"',post:_NO_SVG}),'Cortada',false),
         it(_ETQ_SVG({pre:'<filter id="fbor"><feGaussianBlur stdDeviation="2.4"/></filter>',g:'filter="url(#fbor)"',post:_NO_SVG}),'Movida',false),
         it(_ETQ_SVG({g:'transform="rotate(-28 60 80) translate(0 6)"',post:_NO_SVG}),'Lejos o chueca',false))),
-    React.createElement('div',{style:{fontSize:11.5,marginTop:8,lineHeight:1.45,opacity:.95}},'Que se lea el número de envío y el nombre del destinatario. Acércate hasta que la etiqueta llene la foto, sin dedos encima y sin reflejo.'));
+    React.createElement('div',{style:{fontSize:11.5,marginTop:8,lineHeight:1.45,opacity:.95}},React.createElement('b',{style:{color:'#ffd0d0'}},'Lo más importante (marcado en rojo): '),'quién lo envía (nombre de la tienda y su dirección) y el número de envío. Que toda la etiqueta salga completa, derecha, con luz, sin dedos encima ni reflejo.'));
 }
 // Tarjeta fija en el inicio del mensajero: paquetes sin registro que escaneó. No se puede cerrar;
 // desaparece cuando bodega lo resuelve o el envío queda asignado a él.
