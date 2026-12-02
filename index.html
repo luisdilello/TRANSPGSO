@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261201194031;
+window.__MODULES_VERSION=20261202110213;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -7153,6 +7153,7 @@ function RetiroMasivoRider(_ref_rm){
   var usuario=_ref_rm.usuario,clientes=_ref_rm.clientes,toast=_ref_rm.toast,onClose=_ref_rm.onClose;
   var _s1=useState('seleccion'),fase=_s1[0],setFase=_s1[1];
   var _s2=useState(null),clienteSel=_s2[0],setClienteSel=_s2[1];
+  var galeriaRMRef=useRef(null);
   var _s3=useState([]),paquetes=_s3[0],setPaquetes=_s3[1];
   var _s4=useState(null),lastScan=_s4[0],setLastScan=_s4[1];
   // FIX 2026-10-21: aviso cuando se escanea un código que YA estaba registrado (otra colecta, otro
@@ -7939,7 +7940,16 @@ if(fase==='seleccion') return React.createElement('div',{style:{position:'fixed'
         onClick:function(){if(!clienteSel){toast('⚠ Selecciona un cliente');return;}setFase('escaneando');},
         disabled:!clienteSel,
         style:{width:'100%',padding:'16px',borderRadius:12,border:'none',background:clienteSel?'linear-gradient(135deg,var(--gold),#a87d2a)':'rgba(255,255,255,0.1)',color:clienteSel?'var(--dark-deep)':'rgba(255,255,255,0.3)',fontFamily:'Bebas Neue',fontSize:20,letterSpacing:2,cursor:clienteSel?'pointer':'not-allowed'}
-      },'INICIAR ESCANEO')
+      },'INICIAR ESCANEO'),
+      // 02-12-2026: Colecta por fotos (galería) como opción SECUNDARIA. El modo principal sigue
+      // siendo escanear con la cámara; esto es solo para cuando ya se tomaron fotos de las
+      // etiquetas (por ejemplo, el cliente las mandó o no se pudo escanear en el lugar).
+      props.onGaleria&&React.createElement('input',{ref:galeriaRMRef,type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:function(e){var fs=e.target.files;if(fs&&fs.length&&clienteSel)props.onGaleria(clienteSel,fs);e.target.value='';}}),
+      props.onGaleria&&React.createElement('button',{type:'button',
+        onClick:function(){if(!clienteSel){toast('Primero selecciona el cliente');return;}if(galeriaRMRef.current)galeriaRMRef.current.click();},
+        style:{width:'100%',marginTop:12,padding:'11px 12px',borderRadius:10,border:'1px dashed rgba(255,255,255,0.28)',background:'transparent',color:clienteSel?'rgba(255,255,255,0.75)':'rgba(255,255,255,0.3)',cursor:'pointer',textAlign:'center'}},
+        React.createElement('div',{style:{fontSize:13,fontWeight:700}},'Colecta por fotos (desde la galería)'),
+        React.createElement('div',{style:{fontSize:11,opacity:.75,marginTop:2}},'Solo si ya tienes las fotos de las etiquetas y no puedes escanear'))
     )
   );
 
@@ -8548,7 +8558,8 @@ function ColectaRider(_ref_cr){
     return ()=>window.removeEventListener('colecta-foto-ready',onFotoReady);
   },[]);
 
-  async function procesarFotosGaleria(files){
+  function procesarFotosGaleriaAgregar(files){return procesarFotosGaleria(files,true);}
+  async function procesarFotosGaleria(files,agregar){
     const arr=Array.from(files);
     if(!arr.length) return;
     // Comprimir imágenes antes de procesar para mayor velocidad
@@ -8615,12 +8626,13 @@ function ColectaRider(_ref_cr){
     }
     // Crear previews inmediatos sin comprimir (para mostrar rápido)
     const items=arr.map(f=>({file:f,preview:URL.createObjectURL(f),analizando:false,datos:null,error:null}));
-    setFotosGaleria(items);
+    const offset=agregar?fotosGaleria.length:0;
+    if(agregar)setFotosGaleria(prev=>prev.concat(items));else setFotosGaleria(items);
     setFase('galeria');
     // Comprimir en background (reemplazar file con versión comprimida)
     Promise.all(arr.map(async(f,i)=>{
       const compressed=await comprimirImagen(f);
-      setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,file:compressed}:x));
+      setFotosGaleria(prev=>prev.map((x,j)=>j===offset+i?{...x,file:compressed}:x));
     })).catch(()=>{});
   }
 
@@ -8716,8 +8728,7 @@ function ColectaRider(_ref_cr){
     if(conCodigo.length===0&&manuales.length===0){
       if(yaSincronizadosGal>0){
         toast('✓ '+yaSincronizadosGal+' paquete'+(yaSincronizadosGal!==1?'s':'')+' ya estaban guardados');
-        setFotosGaleria([]);
-        setFase('seleccion');
+        volverInicioColecta();
       }else{
         toast('⚠ No hay paquetes para cargar');
       }
@@ -8832,8 +8843,7 @@ function ColectaRider(_ref_cr){
       }
       const total=conCodigoTodos.length+manuales.length;
       toast('✓ '+total+' paquetes cargados'+(manuales.length>0?' · '+manuales.length+' manuales pendientes':'')+(fotasSubidas>0?' · '+fotasSubidas+' fotos':''));
-      setFotosGaleria([]);
-      setFase('seleccion');
+      volverInicioColecta();
     }catch(e){ toast('⚠ Error al guardar: '+e.message); }
     setProcesandoGaleria(false);
   }
@@ -9011,11 +9021,12 @@ function ColectaRider(_ref_cr){
   if(fase==='galeria') return React.createElement('div',{style:{position:'fixed',inset:0,background:'#0a0c07',zIndex:9999,display:'flex',flexDirection:'column',color:'#fff',fontFamily:'DM Sans,sans-serif',overflowY:'auto'}},
     React.createElement('div',{style:{background:'var(--dark)',padding:'12px 16px',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'2px solid var(--gold)',flexShrink:0}},
       React.createElement('div',null,
-        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:16,color:'var(--gold)',letterSpacing:2}},'🖼 GALERÍA · '+(clienteSel?.nombre||'')),React.createElement('div',{style:{fontSize:10,color:'#e88',letterSpacing:1,marginTop:2,fontWeight:700}},'⚠ REVISA Y CORRIGE LOS CÓDIGOS ANTES DE CARGAR'),
+        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:16,color:'var(--gold)',letterSpacing:2}},'COLECTA POR FOTOS · '+(clienteSel?.nombre||'')),React.createElement('div',{style:{fontSize:10,color:'#e88',letterSpacing:1,marginTop:2,fontWeight:700}},'⚠ REVISA Y CORRIGE LOS CÓDIGOS ANTES DE CARGAR'),
         React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.4)',marginTop:2}},fotosGaleria.length+' fotos cargadas'),
         fotosGaleria.filter(f=>f.syncEstado==='error').length>0&&React.createElement('div',{onClick:reintentarPendientesGaleria,style:{fontSize:11,color:'#ff6b6b',marginTop:2,cursor:'pointer',fontWeight:700}},'⚠ '+fotosGaleria.filter(f=>f.syncEstado==='error').length+' sin guardar — toca para reintentar')
       ),
-      React.createElement('button',{onClick:()=>setFase('seleccion'),style:{background:'none',border:'1px solid rgba(255,255,255,0.2)',borderRadius:8,color:'rgba(255,255,255,0.6)',padding:'8px 14px',cursor:'pointer',fontSize:13}},'✕ Cerrar')
+      React.createElement('button',{onClick:function(){var pend=fotosGaleria.some(function(f){return f.syncEstado!=='guardado';});if(pend&&fotosGaleria.length&&!confirm('Tienes fotos sin cargar. ¿Salir igual? Se pierden las que no se cargaron.'))return;volverInicioColecta();},style:{background:'none',border:'1px solid rgba(255,255,255,0.2)',borderRadius:8,color:'rgba(255,255,255,0.6)',padding:'8px 14px',cursor:'pointer',fontSize:13}},'✕ Cerrar'),
+      React.createElement('input',{ref:galeriaInputRef,type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:e=>{ if(e.target.files?.length) procesarFotosGaleriaAgregar(e.target.files); e.target.value=''; }})
     ),
     React.createElement('div',{style:{flex:1,overflowY:'auto',padding:12}},
       fotosGaleria.length===0&&React.createElement('div',{style:{textAlign:'center',padding:40,color:'rgba(255,255,255,0.3)'}},
@@ -9097,7 +9108,11 @@ function ColectaRider(_ref_cr){
     )
   );
 
-  if(showRetiroMasivo) return React.createElement(RetiroMasivoRider,{usuario:usuario,clientes:clientes,toast:toast,onClose:function(){setShowRetiroMasivo(false);if(typeof onClose==='function')onClose();}});
+  // 02-12-2026: al terminar o cerrar la Colecta por fotos se vuelve a Retiro Masivo (modo principal).
+  function volverInicioColecta(){setFotosGaleria([]);setFase('seleccion');setShowRetiroMasivo(true);}
+  if(showRetiroMasivo) return React.createElement(RetiroMasivoRider,{usuario:usuario,clientes:clientes,toast:toast,
+    onGaleria:function(cliente,files){setClienteSel(cliente);setTurno(new Date().getHours()<14?'AM':'PM');setShowRetiroMasivo(false);procesarFotosGaleria(files);},
+    onClose:function(){setShowRetiroMasivo(false);if(typeof onClose==='function')onClose();}});
 if(fase==='seleccion') return React.createElement('div',{style:{position:'fixed',inset:0,background:'#0a0c07',zIndex:9999,display:'flex',flexDirection:'column',color:'#fff',fontFamily:'DM Sans,sans-serif'}},
     React.createElement('div',{style:{background:'var(--dark)',padding:'12px 16px',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'2px solid var(--gold)',flexShrink:0}},
       React.createElement('div',null,React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:18,color:'var(--gold)',letterSpacing:2}},'COLECTA')),
