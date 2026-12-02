@@ -87,7 +87,10 @@ async function resolverClienteFicha(nombreCliente){
   if(errCli)throw errCli;
   setClientesDb(function(prev){return[...prev,{nombre:nombreNorm,activo:true}].sort(function(a,b){return a.nombre.localeCompare(b.nombre);});});
 }
-async function guardar(){if(!form.nombre||!form.email||(!editando&&!form.clave)){toast('⚠ Completa nombre, email y clave');return;}if(!form.email.includes('@')){toast('⚠ Email inválido');return;}if(!form.rol){toast('⚠ Selecciona un rol');return;}if(form.rol==='cliente'&&!(form.cliente_nombre||'').trim()){toast('⚠ Escribe el nombre del cliente');return;}if(form.rol==='superadmin'&&!esSuperAdmin){toast('No puedes asignar el rol Super Admin');return;}if(editando&&editando.rol==='superadmin'&&!esSuperAdmin){toast('Solo el Super Admin puede modificar a otro Super Admin');return;}setGuardando(true);try{
+// 02-12-2026: ya no se pide correo. Se entra con el NOMBRE (resolver_email_login); el correo
+// @transpgso.cl es interno y se genera solo a partir del nombre.
+function slugEmail(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')||'usuario';}
+async function guardar(){if(!form.nombre||(!editando&&!form.clave)){toast(editando?'⚠ Completa el nombre':'⚠ Completa nombre y clave');return;}if(!editando&&form.clave.length<6){toast('⚠ La clave debe tener al menos 6 caracteres');return;}if(editando&&!form.email){toast('⚠ Este usuario no tiene correo interno');return;}if(!form.rol){toast('⚠ Selecciona un rol');return;}if(form.rol==='cliente'&&!(form.cliente_nombre||'').trim()){toast('⚠ Escribe el nombre del cliente');return;}if(form.rol==='superadmin'&&!esSuperAdmin){toast('No puedes asignar el rol Super Admin');return;}if(editando&&editando.rol==='superadmin'&&!esSuperAdmin){toast('Solo el Super Admin puede modificar a otro Super Admin');return;}setGuardando(true);try{
   const emailNuevo=form.email.toLowerCase().trim();
   if(editando){
     // Si es Rider y el admin dejó el selector de ficha en blanco (por ej. la desvinculó a
@@ -124,10 +127,20 @@ async function guardar(){if(!form.nombre||!form.email||(!editando&&!form.clave))
     }
     toast('✓ Usuario actualizado');
   }else{
-    // Si es Rider y no se vinculó una ficha de mensajero existente, se crea una nueva
-    // automáticamente — así el admin no tiene que ir después a Gestión de Mensajeros a darla
-    // de alta a mano, y el nombre nace ya sincronizado.
-    let mensajeroIdFinal=form.mensajero_id||null;
+    const nomN=normNombre(form.nombre);
+    const{data:dupU}=await db.from('usuarios').select('id,nombre').eq('activo',true);
+    if((dupU||[]).some(function(x){return normNombre(x.nombre)===nomN;})){throw new Error('Ya existe un usuario activo llamado '+nomN+'. Como se entra con el nombre, ponle algo que lo distinga (ej. segundo apellido).');}
+    // Si ya hay una ficha de pagos activa con ese nombre y sin usuario (p.ej. de un intento anterior
+    // que falló), se reutiliza en vez de crear otra (antes chocaba con uq_mensajeros_nombre_activo).
+    let fichaLibreId=null;
+    if(form.rol==='rider'&&!form.mensajero_id){
+      const{data:fichas}=await db.from('mensajeros').select('id,nombre').eq('activo',true);
+      const{data:vinc}=await db.from('usuarios').select('mensajero_id').not('mensajero_id','is',null);
+      const ocup=new Set((vinc||[]).map(function(x){return String(x.mensajero_id);}));
+      const libre=(fichas||[]).find(function(m){return normNombre(m.nombre)===nomN&&!ocup.has(String(m.id));});
+      if(libre)fichaLibreId=libre.id;
+    }
+    let mensajeroIdFinal=form.mensajero_id||fichaLibreId||null;
     if(form.rol==='rider'&&!mensajeroIdFinal){
       const{data:nuevoM,error:errM}=await db.from('mensajeros').insert({nombre:normNombre(form.nombre),activo:true,tarifa:1800,tarifa_retiro:500,ver_ganancias:false}).select().single();
       if(errM)throw errM;
@@ -143,9 +156,23 @@ async function guardar(){if(!form.nombre||!form.email||(!editando&&!form.clave))
     // Alta de usuario: la Edge Function crea la cuenta REAL en Supabase Auth ademas de
     // la fila en 'usuarios' — antes esto solo insertaba la fila y el usuario nuevo
     // nunca podia loguearse.
-    const{data,error}=await db.functions.invoke('admin-users',{body:{action:'create',nombre:form.nombre,email:emailNuevo,clave:form.clave,rol:form.rol,mensajero_id:mensajeroIdFinal,cliente_nombre:form.cliente_nombre||null}});
-    if(error||(data&&data.error))throw new Error((data&&data.error)||await extraerErrorEdge(error));
-    toast('✓ Usuario creado — ya puede entrar con su email y clave');
+    const fichaCreada=(form.rol==='rider'&&!form.mensajero_id&&!fichaLibreId)?mensajeroIdFinal:null;
+    const{data:emUs}=await db.from('usuarios').select('email');
+    const usados=new Set((emUs||[]).map(function(x){return String(x.email||'').toLowerCase();}));
+    const base=slugEmail(form.nombre);let creado=false,ultimoErr='';
+    for(let i=0;i<8&&!creado;i++){
+      const em=base+(i?String(i+1):'')+'@transpgso.cl';
+      if(usados.has(em))continue;
+      const{data,error}=await db.functions.invoke('admin-users',{body:{action:'create',nombre:form.nombre,email:em,clave:form.clave,rol:form.rol,mensajero_id:mensajeroIdFinal,cliente_nombre:form.cliente_nombre||null}});
+      if(!error&&!(data&&data.error)){creado=true;break;}
+      ultimoErr=(data&&data.error)||await extraerErrorEdge(error);
+      if(!/already|registered|exist|duplic|registrad/i.test(String(ultimoErr)))break;
+    }
+    if(!creado){
+      if(fichaCreada){try{await db.from('mensajeros').update({activo:false}).eq('id',fichaCreada);}catch(_){}}
+      throw new Error(ultimoErr||'No se pudo crear el usuario');
+    }
+    toast('✓ Usuario creado — entra con su nombre ('+nomN+') y su clave');
   }
   setShowForm(false);cargarUsuarios();
 }catch(e){toast('⚠ Error: '+e.message);}setGuardando(false);}async function toggleActivo(u){try{await db.from('usuarios').update({activo:!u.activo}).eq('id',u.id);setUsuarios(prev=>prev.map(x=>x.id===u.id?{...x,activo:!u.activo}:x));toast(`Usuario ${!u.activo?'activado':'pausado'}`);}catch(e){toast('⚠ Error: '+e.message);}}async function eliminar(u){if(!window.confirm(`¿Eliminar usuario ${u.nombre}?`))return;try{await db.from('usuarios').delete().eq('id',u.id);setUsuarios(prev=>prev.filter(x=>x.id!==u.id));toast('Usuario eliminado');}catch(e){toast('⚠ Error: '+e.message);}}const ROLES=[{val:'superadmin',label:'Super Admin',color:'#b03030',desc:'Acceso total + eliminar datos'},{val:'admin',label:'Admin',color:'#C8A84B',desc:'Gestión operacional'},{val:'operador',label:'Operador',color:'#2e7d4f',desc:'Sin acceso a finanzas'},{val:'administracion',label:'Administración',color:'#6a4fb3',desc:'Gastos, pagos, cobros y banco'},{val:'rider',label:'Rider',color:'#b07d10',desc:'Solo sus envíos asignados'},{val:'cliente',label:'Cliente',color:'#1a6b8a',desc:'Solo sus envíos y analítica'}];const usuariosFiltrados=usuarios.filter(u=>(filtroRol==='todos'||u.rol===filtroRol)&&(!buscar||u.nombre.toLowerCase().includes(buscar.toLowerCase())||u.email.toLowerCase().includes(buscar.toLowerCase()))).sort((a,b)=>((b.activo?1:0)-(a.activo?1:0))||(a.nombre||'').localeCompare(b.nombre||'','es'));/* 04-11-2026: activos primero, inactivos al final con su separador */const nActivosF=usuariosFiltrados.filter(u=>u.activo).length;
@@ -163,12 +190,12 @@ const mensajerosDisponibles=mensajerosDb.filter(m=>!idsMensajeroVinculados.has(m
     form.nombre.trim().split(' ').filter(Boolean).length===2?'✓ Correcto':
     '⚠ Solo 1 nombre y 1 apellido, sin comas'
   )
-))),/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Email (se usa para entrar)"),/*#__PURE__*/React.createElement("input",{className:"form-input",type:"email",placeholder:"usuario@transpgso.cl",value:form.email,onChange:e=>setForm(f=>({...f,email:e.target.value}))})),/*#__PURE__*/React.createElement("div",{className:"form-row"},/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Contrase\xF1a"),/*#__PURE__*/React.createElement("input",{className:"form-input",placeholder:editando?"Dejar en blanco para mantener la actual":"M\xEDnimo 6 caracteres",value:form.clave,onChange:e=>setForm(f=>({...f,clave:e.target.value}))})),/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Estado"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:form.activo?'true':'false',onChange:e=>setForm(f=>({...f,activo:e.target.value==='true'}))},/*#__PURE__*/React.createElement("option",{value:"true"},"Activo"),/*#__PURE__*/React.createElement("option",{value:"false"},"Pausado")))),form.rol==='cliente'&&/*#__PURE__*/React.createElement("div",{className:"form-group",style:{marginBottom:16}},
+))),/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Usuario para entrar"),/*#__PURE__*/React.createElement("div",{className:"form-input",style:{background:"rgba(200,168,75,0.08)",fontWeight:700}},normNombre(form.nombre||"")||"—"),/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:"var(--text-soft)",marginTop:4}},"Entra con su nombre y su clave. No necesita correo.")),/*#__PURE__*/React.createElement("div",{className:"form-row"},/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Contrase\xF1a"),/*#__PURE__*/React.createElement("input",{className:"form-input",placeholder:editando?"Dejar en blanco para mantener la actual":"M\xEDnimo 6 caracteres",value:form.clave,onChange:e=>setForm(f=>({...f,clave:e.target.value}))})),/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Estado"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:form.activo?'true':'false',onChange:e=>setForm(f=>({...f,activo:e.target.value==='true'}))},/*#__PURE__*/React.createElement("option",{value:"true"},"Activo"),/*#__PURE__*/React.createElement("option",{value:"false"},"Pausado")))),form.rol==='cliente'&&/*#__PURE__*/React.createElement("div",{className:"form-group",style:{marginBottom:16}},
   /*#__PURE__*/React.createElement("label",{className:"form-label"},"Nombre del Cliente"),
   /*#__PURE__*/React.createElement("input",{className:"form-input",list:"clientes-datalist",placeholder:"Ej: PBCLIS EXPRESS",value:form.cliente_nombre||'',onChange:e=>setForm(f=>({...f,cliente_nombre:e.target.value.toUpperCase()}))}),
   /*#__PURE__*/React.createElement("datalist",{id:"clientes-datalist"},clientesDb.map(c=>/*#__PURE__*/React.createElement("option",{key:c.id,value:c.nombre}))),
   /*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)',marginTop:4}},"Si el nombre ya existe en Clientes se vincula a esa ficha; si no existe, se crea automáticamente al guardar.")
 ),
-form.rol==='rider'&&/*#__PURE__*/React.createElement("div",{className:"form-group",style:{marginBottom:16}},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Ficha de pagos (mensajero)"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:form.mensajero_id||'',onChange:e=>setForm(f=>({...f,mensajero_id:e.target.value}))},/*#__PURE__*/React.createElement("option",{value:""},editando&&editando.mensajero_id?'— Crear una ficha nueva (se deja de usar la actual) —':'— Crear una ficha nueva automáticamente —'),mensajerosDisponibles.map(m=>/*#__PURE__*/React.createElement("option",{key:m.id,value:m.id},m.nombre+(m.activo?'':' (pausado)')))),/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)',marginTop:4}},"Ahí se configuran sus tarifas por entrega, retiro y comuna. Si dejas esta opción vacía se crea una ficha nueva automáticamente con el mismo nombre.")),form.rol==='rider'&&/*#__PURE__*/React.createElement("div",{className:"info-banner",style:{marginBottom:16}},"El Rider entrará al sistema con este email y clave, y ver\xE1 directamente su app m\xF3vil con sus env\xEDos asignados."),/*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setShowForm(false)},"Cancelar"),/*#__PURE__*/React.createElement("button",{className:"btn-primary",onClick:guardar,disabled:guardando},guardando?'Guardando...':editando?'Guardar Cambios':'Crear Usuario'))));}
+form.rol==='rider'&&/*#__PURE__*/React.createElement("div",{className:"form-group",style:{marginBottom:16}},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Ficha de pagos (mensajero)"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:form.mensajero_id||'',onChange:e=>setForm(f=>({...f,mensajero_id:e.target.value}))},/*#__PURE__*/React.createElement("option",{value:""},editando&&editando.mensajero_id?'— Crear una ficha nueva (se deja de usar la actual) —':'— Crear una ficha nueva automáticamente —'),mensajerosDisponibles.map(m=>/*#__PURE__*/React.createElement("option",{key:m.id,value:m.id},m.nombre+(m.activo?'':' (pausado)')))),/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)',marginTop:4}},"Ahí se configuran sus tarifas por entrega, retiro y comuna. Si dejas esta opción vacía se crea una ficha nueva automáticamente con el mismo nombre.")),form.rol==='rider'&&/*#__PURE__*/React.createElement("div",{className:"info-banner",style:{marginBottom:16}},"El Rider entrará al sistema con su nombre y clave, y ver\xE1 directamente su app m\xF3vil con sus env\xEDos asignados."),/*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setShowForm(false)},"Cancelar"),/*#__PURE__*/React.createElement("button",{className:"btn-primary",onClick:guardar,disabled:guardando},guardando?'Guardando...':editando?'Guardar Cambios':'Crear Usuario'))));}
 window.GestionUsuarios = GestionUsuarios;
 })();
