@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261202110213;
+window.__MODULES_VERSION=20261202120020;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -7944,8 +7944,8 @@ if(fase==='seleccion') return React.createElement('div',{style:{position:'fixed'
       // 02-12-2026: Colecta por fotos (galería) como opción SECUNDARIA. El modo principal sigue
       // siendo escanear con la cámara; esto es solo para cuando ya se tomaron fotos de las
       // etiquetas (por ejemplo, el cliente las mandó o no se pudo escanear en el lugar).
-      props.onGaleria&&React.createElement('input',{ref:galeriaRMRef,type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:function(e){var fs=e.target.files;if(fs&&fs.length&&clienteSel)props.onGaleria(clienteSel,fs);e.target.value='';}}),
-      props.onGaleria&&React.createElement('button',{type:'button',
+      _ref_rm.onGaleria&&React.createElement('input',{ref:galeriaRMRef,type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:function(e){var fs=e.target.files;if(fs&&fs.length&&clienteSel)_ref_rm.onGaleria(clienteSel,fs);e.target.value='';}}),
+      _ref_rm.onGaleria&&React.createElement('button',{type:'button',
         onClick:function(){if(!clienteSel){toast('Primero selecciona el cliente');return;}if(galeriaRMRef.current)galeriaRMRef.current.click();},
         style:{width:'100%',marginTop:12,padding:'11px 12px',borderRadius:10,border:'1px dashed rgba(255,255,255,0.28)',background:'transparent',color:clienteSel?'rgba(255,255,255,0.75)':'rgba(255,255,255,0.3)',cursor:'pointer',textAlign:'center'}},
         React.createElement('div',{style:{fontSize:13,fontWeight:700}},'Colecta por fotos (desde la galería)'),
