@@ -472,7 +472,7 @@ async function guardarColecta(){
       /*#__PURE__*/React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:16}},'Sube el PDF de MercadoLibre Flex. El sistema extrae los envíos automáticamente y los agrega a Gestión de Envíos.'),
       /*#__PURE__*/React.createElement(ImportarPDFColecta,{clientes:clientes,toast:toast,db:db,usuario:nombreAdmin})
     ),
-    subTab==='noreg'&&React.createElement(NoRegistradosPanel,{toast:toast,fecha:filtroFecha,nombreAdmin:nombreAdmin,onCuenta:setNNoReg}),
+    subTab==='noreg'&&React.createElement(NoRegistradosPanel,{clientes:clientes,toast:toast,fecha:filtroFecha,nombreAdmin:nombreAdmin,onCuenta:setNNoReg}),
     subTab==='historial'&&React.createElement('div',null,
       loading?React.createElement('div',{className:'empty-state'},'Cargando...'):
       colectas.length===0?React.createElement('div',{className:'info-banner'},'Sin colectas para la fecha seleccionada.'):
@@ -541,6 +541,41 @@ function NoRegistradosPanel(props){
     setCargando(false);
   }
   React.useEffect(function(){cargar();},[vista,fecha]);
+  // 02-12-2026: registrar de una el código no registrado (crear el envío con su cliente y dejarlo
+  // asignado al mensajero que lo tiene). Si ya existe, solo se asigna (el PDF prevalece: no se tocan datos).
+  var _rg=React.useState(null),reg=_rg[0],setReg=_rg[1];
+  var _gu=React.useState(false),guardandoReg=_gu[0],setGuardandoReg=_gu[1];
+  var _gr=React.useState(0),giroReg=_gr[0],setGiroReg=_gr[1];
+  var clientesAct=(props.clientes||[]).filter(function(c){return c.activo!==false;}).sort(function(a,b){return String(a.nombre).localeCompare(String(b.nombre));});
+  var comunasL=(typeof COMUNAS_CHILE!=='undefined'?COMUNAS_CHILE:[]).filter(function(c){return c.indexOf('PERIFERIA')<0;});
+  function abrirReg(f){setGiroReg(0);setReg({f:f,cliente:'',comuna:'',direccion:'',destinatario:''});}
+  async function guardarReg(){
+    if(!reg)return;var f=reg.f;
+    if(!f.mensajero){toast('Este aviso no tiene mensajero');return;}
+    var ts=new Date().toISOString();
+    setGuardandoReg(true);
+    try{
+      var ex=await db.from('envios').select('codigo,estado,mensajero,cliente').eq('codigo',f.codigo).maybeSingle();
+      if(ex.error)throw ex.error;
+      if(ex.data){
+        var adq=['en_bodega','en_ruta','reprogramado','en_bodega_fecha','sin_asignar'];
+        if(adq.indexOf(ex.data.estado)<0){toast('Ya existe en estado '+ex.data.estado+'; no se puede asignar desde aquí');setGuardandoReg(false);return;}
+        var u=await db.from('envios').update({mensajero:f.mensajero,estado:'en_ruta',updated_at:ts}).eq('codigo',f.codigo);
+        if(u.error)throw u.error;
+        await db.from('historial_envios').insert({envio_id:null,codigo_envio:f.codigo,estado:'en_ruta',nota:'Asignado a '+f.mensajero+' desde Códigos no registrados',usuario:nombreAdmin,canal:'panel_admin'});
+      }else{
+        if(!reg.cliente){toast('Elige el cliente');setGuardandoReg(false);return;}
+        var fechaHoy=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        var ins=await db.from('envios').insert({codigo:f.codigo,cliente:reg.cliente,fecha:fechaHoy,estado:'en_ruta',mensajero:f.mensajero,comuna:reg.comuna||null,direccion:(reg.direccion||'').trim()||null,destinatario:(reg.destinatario||'').trim()||null,fuente:'retiro_masivo',foto_etiqueta:f.foto_url||null,monto:0,created_at:ts,updated_at:ts});
+        if(ins.error)throw ins.error;
+        await db.from('historial_envios').insert({envio_id:null,codigo_envio:f.codigo,estado:'en_ruta',nota:'Registrado desde Códigos no registrados y asignado a '+f.mensajero,usuario:nombreAdmin,canal:'panel_admin'});
+      }
+      await db.from('codigos_no_registrados').update({resuelto:true,resuelto_por:nombreAdmin,resuelto_at:ts,nota:ex.data?'Asignado a '+f.mensajero:'Registrado ('+reg.cliente+') y asignado a '+f.mensajero}).eq('codigo',f.codigo).eq('resuelto',false);
+      toast(f.codigo+' registrado y asignado a '+f.mensajero);
+      setReg(null);cargar();
+    }catch(e){toast('Error: '+(e.message||e));}
+    setGuardandoReg(false);
+  }
   async function resolver(f){
     var nota=prompt('Qué se hizo con '+f.codigo+'? (opcional)')||'';
     var r=await db.from('codigos_no_registrados').update({resuelto:true,resuelto_por:nombreAdmin,resuelto_at:new Date().toISOString(),nota:nota||null}).eq('id',f.id);
@@ -554,6 +589,36 @@ function NoRegistradosPanel(props){
   var lado=(((giro%360)+360)%360)%180!==0;
   var btnG={padding:'9px 16px',borderRadius:9,border:'1px solid rgba(200,168,75,.5)',background:'rgba(255,255,255,.08)',color:'#f1ecda',fontWeight:700,fontSize:13,cursor:'pointer'};
   return React.createElement('div',{className:'panel'},
+    reg&&React.createElement('div',{onClick:function(e){if(e.target===e.currentTarget&&!guardandoReg)setReg(null);},style:{position:'fixed',inset:0,zIndex:9998,background:'rgba(8,9,6,.75)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
+      React.createElement('div',{style:{background:'#fff',borderRadius:14,padding:20,width:'100%',maxWidth:reg.f.foto_url?760:440,maxHeight:'94vh',overflow:'auto',display:'flex',gap:18,flexWrap:'wrap'}},
+        reg.f.foto_url&&React.createElement('div',{style:{flex:'1 1 280px',display:'flex',flexDirection:'column',alignItems:'center',gap:8}},
+          React.createElement('div',{style:{width:'100%',height:340,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',background:'#111',borderRadius:10}},
+            React.createElement('img',{src:reg.f.foto_url,alt:'Etiqueta',style:{maxWidth:(giroReg%180!==0)?340:'100%',maxHeight:(giroReg%180!==0)?'100%':340,transform:'rotate('+giroReg+'deg)',transition:'transform .2s'}})),
+          React.createElement('div',{style:{display:'flex',gap:6}},
+            React.createElement('button',{type:'button',className:'btn-secondary',style:{fontSize:11},onClick:function(){setGiroReg(function(g){return g-90;});}},'Girar izq.'),
+            React.createElement('button',{type:'button',className:'btn-secondary',style:{fontSize:11},onClick:function(){setGiroReg(function(g){return g+90;});}},'Girar der.'),
+            React.createElement('a',{href:reg.f.foto_url,target:'_blank',rel:'noopener',className:'btn-secondary',style:{fontSize:11,textDecoration:'none'}},'Abrir original'))),
+        React.createElement('div',{style:{flex:'1 1 280px',display:'flex',flexDirection:'column',gap:10}},
+          React.createElement('div',{className:'panel-title',style:{marginBottom:0}},reg.f.envio?'Asignar código':'Registrar código'),
+          React.createElement('div',{style:{fontFamily:'JetBrains Mono',fontWeight:800,fontSize:18}},reg.f.codigo),
+          React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},'Queda en ruta a nombre de ',React.createElement('b',{style:{color:'var(--text)'}},reg.f.mensajero||'—')),
+          reg.f.envio?React.createElement('div',{className:'info-banner',style:{fontSize:12}},'Ya existe ('+(reg.f.envio.cliente||'sin cliente')+' · '+reg.f.envio.estado+'). Solo se asigna al mensajero; no se cambian sus datos.'):
+          React.createElement(React.Fragment,null,
+            React.createElement('label',{style:{fontSize:11,fontWeight:700,color:'var(--text-soft)'}},'Cliente *'),
+            React.createElement('select',{value:reg.cliente,autoFocus:true,onChange:function(e){var v=e.target.value;setReg(function(r){return Object.assign({},r,{cliente:v});});},style:{width:'100%',padding:'9px 10px',borderRadius:8,border:'1px solid var(--border)',fontSize:13,boxSizing:'border-box',background:'#fff'}},
+              React.createElement('option',{value:''},'Elegir cliente...'),
+              clientesAct.map(function(c){return React.createElement('option',{key:c.id||c.nombre,value:c.nombre},c.nombre);})),
+            React.createElement('label',{style:{fontSize:11,fontWeight:700,color:'var(--text-soft)'}},'Comuna (opcional)'),
+            React.createElement('select',{value:reg.comuna,onChange:function(e){var v=e.target.value;setReg(function(r){return Object.assign({},r,{comuna:v});});},style:{width:'100%',padding:'9px 10px',borderRadius:8,border:'1px solid var(--border)',fontSize:13,boxSizing:'border-box',background:'#fff'}},
+              React.createElement('option',{value:''},'Sin comuna'),
+              comunasL.map(function(c){return React.createElement('option',{key:c,value:c},c);})),
+            React.createElement('label',{style:{fontSize:11,fontWeight:700,color:'var(--text-soft)'}},'Dirección (opcional)'),
+            React.createElement('input',{value:reg.direccion,onChange:function(e){var v=e.target.value;setReg(function(r){return Object.assign({},r,{direccion:v});});},style:{width:'100%',padding:'9px 10px',borderRadius:8,border:'1px solid var(--border)',fontSize:13,boxSizing:'border-box',background:'#fff'}}),
+            React.createElement('label',{style:{fontSize:11,fontWeight:700,color:'var(--text-soft)'}},'Destinatario (opcional)'),
+            React.createElement('input',{value:reg.destinatario,onChange:function(e){var v=e.target.value;setReg(function(r){return Object.assign({},r,{destinatario:v});});},style:{width:'100%',padding:'9px 10px',borderRadius:8,border:'1px solid var(--border)',fontSize:13,boxSizing:'border-box',background:'#fff'}})),
+          React.createElement('div',{style:{display:'flex',gap:8,marginTop:6}},
+            React.createElement('button',{type:'button',className:'btn-secondary',disabled:guardandoReg,onClick:function(){setReg(null);}},'Cancelar'),
+            React.createElement('button',{type:'button',className:'btn-primary',disabled:guardandoReg||(!reg.f.envio&&!reg.cliente),onClick:guardarReg,style:{flex:1}},guardandoReg?'Guardando...':(reg.f.envio?'Asignar':'Registrar y asignar')))))),
     verFoto&&React.createElement('div',{onClick:function(e){if(e.target===e.currentTarget)setVerFoto(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(8,9,6,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:14,padding:16}},
       React.createElement('div',{style:{color:'#C8A84B',fontFamily:'JetBrains Mono',fontWeight:700,fontSize:14}},verFoto.codigo),
       React.createElement('div',{style:{flex:'1 1 auto',minHeight:0,width:'100%',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}},
@@ -586,7 +651,7 @@ function NoRegistradosPanel(props){
             React.createElement('td',{style:td},fmt(f.created_at)),
             React.createElement('td',{style:td},fmt(f.ultimo_at)),
             React.createElement('td',{style:td},f.resuelto?React.createElement('span',{style:{color:'var(--success)',fontWeight:700}},('Resuelto · '+(f.resuelto_por||''))+(f.nota?' · '+f.nota:'')):React.createElement('span',{style:{padding:'3px 8px',borderRadius:6,background:'#ff4fd8',color:'#fff',fontWeight:800,fontSize:11}},'PENDIENTE'),f.envio&&React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:4}},'Ya ingresado'+(f.envio.cliente?' · '+f.envio.cliente:'')+' · '+(f.envio.mensajero?'a nombre de '+f.envio.mensajero:'sin mensajero'))),
-            React.createElement('td',{style:td},!f.resuelto&&React.createElement('button',{className:'btn-secondary',style:{fontSize:11,padding:'4px 10px'},onClick:function(){resolver(f);}},'Marcar resuelto'))
+            React.createElement('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},!f.resuelto&&f.mensajero&&!(f.envio&&f.envio.mensajero===f.mensajero)&&React.createElement('button',{className:'btn-primary',style:{fontSize:11,padding:'5px 12px',marginRight:6},onClick:function(){abrirReg(f);}},f.envio?'Asignar':'Registrar'),!f.resuelto&&React.createElement('button',{className:'btn-secondary',style:{fontSize:11,padding:'4px 10px'},onClick:function(){resolver(f);}},'Marcar resuelto'))
           );
         }))
       )
