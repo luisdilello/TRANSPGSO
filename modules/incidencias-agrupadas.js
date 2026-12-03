@@ -46,8 +46,8 @@ function IncidenciasAgrupadas(props){
   var _v=useState(null),ver=_v[0],setVer=_v[1]; // {incId, i}
   var _ve=useState(null),verEnv=_ve[0],setVerEnv=_ve[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];
   useEffect(function(){db.rpc('puede_clasificar_incidencias').then(function(r){setPuede(!!(r&&r.data));});},[]);
-  var _cm=useState({}),catMontos=_cm[0],setCatMontos=_cm[1];var _cg=useState({}),catGrupos=_cg[0],setCatGrupos=_cg[1];
-  useEffect(function(){db.from('configuracion').select('valor').eq('clave','faltas_reglamento').maybeSingle().then(function(r){var v=r&&r.data&&Array.isArray(r.data.valor)?r.data.valor:[];var o={};var gg={};v.forEach(function(f){if(f&&f.label){o[String(f.label).toLowerCase().trim()]=+f.monto||0;gg[String(f.label).toLowerCase().trim()]=f.grupo||'';}});setCatMontos(o);setCatGrupos(gg);});},[]);
+  var _cm=useState({}),catMontos=_cm[0],setCatMontos=_cm[1];var _cg=useState({}),catGrupos=_cg[0],setCatGrupos=_cg[1];var _cl=useState([]),catLista=_cl[0],setCatLista=_cl[1];
+  useEffect(function(){db.from('configuracion').select('valor').eq('clave','faltas_reglamento').maybeSingle().then(function(r){var v=r&&r.data&&Array.isArray(r.data.valor)?r.data.valor:[];var o={};var gg={};v.forEach(function(f){if(f&&f.label){o[String(f.label).toLowerCase().trim()]=+f.monto||0;gg[String(f.label).toLowerCase().trim()]=f.grupo||'';}});setCatMontos(o);setCatGrupos(gg);setCatLista(v.filter(function(f){return f&&f.label&&f.activo!==false;}));});},[]);
   var hasta=sumar(sem,6);
   function cargar(){
     db.from('incidencias').select('*').gte('fecha',sem).lte('fecha',hasta).order('fecha',{ascending:true}).limit(3000).then(function(r){if(r.error){toast('No se pudieron cargar las incidencias: '+r.error.message);setIncs([]);return;}setIncs(r.data||[]);});
@@ -80,7 +80,7 @@ function IncidenciasAgrupadas(props){
     setModal(null);cargar();return true;}
   // 20-11-2026: el monto parte del valor fijo del catálogo (Sistema → Listado de incidencias) para el motivo.
   function montoCatalogo(motivo){return catMontos[String(motivo||'').toLowerCase().trim()]||0;}
-  function abrirMulta(i,reps){var mc=montoCatalogo(i.motivo);setModal({i:i,reps:reps,montos:reps.map(function(r){return r.decision==='multa'?String(r.decision_monto||''):r.monto_propuesto?String(r.monto_propuesto):(mc?String(mc):'');}),nota:i.nota||''});}
+  function abrirMulta(i,reps){var mc=montoCatalogo(i.motivo);setModal({i:i,reps:reps,montos:reps.map(function(r){return r.decision==='multa'?String(r.decision_monto||''):r.monto_propuesto?String(r.monto_propuesto):(mc?String(mc):'');}),nota:i.nota||'',nivel:catGrupos[String(i.motivo||'').toLowerCase().trim()]||'Leve'});}
   async function descontada(i,v){var r=await db.rpc('marcar_incidencia_descontada',{p_id:i.id,p_valor:v});if(r.error){toast(r.error.message);return;}cargar();}
   function exportar(){var rows=[];L.forEach(function(i){i._reps.forEach(function(r){rows.push([dm(i.fecha),i.mensajero,i.motivo,r.codigo,primer(r.reportado_por),hora(r.created_at),r.comentario||'',r.resuelto?(r.resolucion||'Sí'):'',r.resuelto_por||'',r.decision?(DEC[r.decision]||[''])[0]:(r.resuelto?'Por decidir':'Por gestionar'),r.decision==='multa'?Math.round(+r.decision_monto||0):'',r.decision_por||'',r.aprobado_por||'',i.descontado?'Sí':'']);});});
     A.exportToExcel('INCIDENCIAS '+dm(sem)+' AL '+dm(hasta),[{name:'Incidencias',headers:['Día','Mensajero','Título','Código','Reportó','Hora','Comentario','Gestión','Gestionó','Decisión','Multa','Decidió','Aprobó','Descontada'],rows:rows}]);}
@@ -307,11 +307,26 @@ function IncidenciasAgrupadas(props){
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1.6,color:'#fff'}},'Valor de la multa'),
         h('div',{style:{fontSize:13,marginTop:6}},h('b',null,mm.i.mensajero),' · '+diaLargo(mm.i.fecha).toLowerCase()),
         h('div',{style:{fontSize:13,color:'#d9d3bd'}},mm.i.motivo+' · ',h('b',{style:{color:'#ffe59a'}},mm.reps.length+(mm.reps.length===1?' código':' códigos'))),
-        mm.reps.length>1&&h('div',{style:{display:'flex',gap:6,marginTop:12,flexWrap:'wrap',alignItems:'center'}},h('span',{style:{fontSize:11,fontWeight:900,color:ORO,letterSpacing:1}},'A TODOS:'),[1000,2000,5000,10000].map(function(v){return boton(money(v),function(){setTodos(v);});})),
+        (function(){/* 03-12-2026: chuleta del reglamento por nivel (Leve / Grave / Crítica): al tocar una falta se pone su valor */
+          var NV={'Leve':'#f0cf4a','Grave':'#ff9d4d','Crítica':'#ff6b5b'};var nv=mm.nivel||'Leve';
+          var lista=catLista.filter(function(f){return (f.grupo||'')===nv;}).sort(function(a,b){return (+a.monto||0)-(+b.monto||0);});
+          var actual=String(mm.i.motivo||'').toLowerCase().trim();
+          return h('div',{style:{marginTop:12,padding:10,borderRadius:12,background:'rgba(0,0,0,.22)',border:'1px solid rgba(255,255,255,.08)'}},
+            h('div',{style:{display:'flex',gap:6}},['Leve','Grave','Crítica'].map(function(g){var on=g===nv;var n=catLista.filter(function(f){return f.grupo===g;}).length;
+              return h('button',{key:g,type:'button',onClick:function(){setModal(function(m){return Object.assign({},m,{nivel:g});});},style:{flex:1,padding:'8px 6px',borderRadius:9,cursor:'pointer',fontFamily:'Bebas Neue',fontSize:17,letterSpacing:1.2,
+                border:'1px solid '+(on?NV[g]:'rgba(255,255,255,.14)'),background:on?NV[g]:'rgba(255,255,255,.04)',color:on?'#1a1d13':NV[g]}},g+' · '+n);})),
+            h('div',{style:{display:'flex',flexDirection:'column',gap:4,marginTop:8,maxHeight:190,overflowY:'auto'}},
+              lista.length===0?h('div',{style:{fontSize:12,color:SUAVE,padding:6}},'No hay faltas activas de este nivel en el reglamento.'):
+              lista.map(function(f){var es=String(f.label).toLowerCase().trim()===actual;
+                return h('button',{key:f.id||f.label,type:'button',onClick:function(){setTodos(+f.monto||0);},title:'Poner '+money(f.monto)+(mm.reps.length>1?' a todos los códigos':''),
+                  style:{display:'flex',alignItems:'center',gap:10,textAlign:'left',padding:'7px 10px',borderRadius:8,cursor:'pointer',fontFamily:'inherit',
+                    border:'1px solid '+(es?NV[nv]:'transparent'),background:es?'rgba(255,255,255,.08)':'rgba(255,255,255,.035)',color:'#f1ecda'}},
+                  h('span',{style:{flex:1,fontSize:12.5,fontWeight:700,lineHeight:1.3}},f.label,es&&h('span',{style:{marginLeft:6,fontSize:10.5,fontWeight:900,color:NV[nv]}},'ESTA FALTA')),
+                  h('b',{style:{fontFamily:'Bebas Neue',fontSize:19,color:NV[nv],whiteSpace:'nowrap'}},money(f.monto)));})),
+            h('div',{style:{fontSize:11,color:SUAVE,marginTop:6}},'Toca una falta para poner su valor'+(mm.reps.length>1?' a todos los códigos':'')+'. Los montos se cambian en Sistema → Listado de incidencias.'));})(),
         h('div',{style:{marginTop:10}},mm.reps.map(function(r,k){return h('div',{key:r.id,style:{display:'flex',gap:10,alignItems:'center',padding:'6px 0',borderBottom:'1px solid rgba(255,255,255,.07)'}},
           h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontFamily:'monospace',fontWeight:800,fontSize:13}},r.codigo||'—'),h('div',{style:{fontSize:11.5,color:SUAVE}},[r.cliente,r.comentario].filter(Boolean).join(' · '))),
-          h('input',{className:'ia-in',inputMode:'numeric',placeholder:'$',value:mm.montos[k]?'$ '+Math.round(+mm.montos[k]).toLocaleString('es-CL'):'',onChange:function(e){var v=e.target.value.replace(/\D/g,'');setModal(function(m){var a=m.montos.slice();a[k]=v;return Object.assign({},m,{montos:a});});},style:{width:130,fontSize:16,fontWeight:900}}),
-          mm.reps.length===1&&h('div',{style:{display:'flex',gap:4}},[2000,5000,10000].map(function(v){return boton(money(v),function(){setTodos(v);});})));})),
+          h('input',{className:'ia-in',inputMode:'numeric',placeholder:'$',value:mm.montos[k]?'$ '+Math.round(+mm.montos[k]).toLocaleString('es-CL'):'',onChange:function(e){var v=e.target.value.replace(/\D/g,'');setModal(function(m){var a=m.montos.slice();a[k]=v;return Object.assign({},m,{montos:a});});},style:{width:130,fontSize:16,fontWeight:900}}));})),
         h('textarea',{className:'ia-in',rows:2,placeholder:'Nota (opcional): el mensajero la ve',value:mm.nota,onChange:function(e){var v=e.target.value;setModal(function(m){return Object.assign({},m,{nota:v});});},style:{width:'100%',marginTop:10,fontSize:13}}),
         h('div',{style:{fontSize:11.5,color:SUAVE,marginTop:8,lineHeight:1.4}},'Al aprobar: queda para descontar en el pago de la semana, el mensajero pierde el giro de la ruleta y quien reportó recibe la comisión (una por incidencia).'),
         h('div',{style:{display:'flex',gap:8,marginTop:14,justifyContent:'flex-end',flexWrap:'wrap',alignItems:'center'}},
