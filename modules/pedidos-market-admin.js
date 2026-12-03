@@ -312,7 +312,16 @@ function TabProductos(props){
       var data=res&&res.data;
       var err=(res&&res.error)||(data&&data.error);
       if(err||!data||!data.url){
-        toast&&toast('⚠ '+((data&&data.error)||(err&&err.message)||'No se pudo generar la imagen'));
+        // 03-12-2026: leer el mensaje real de la función (antes salía "non-2xx status code").
+        var mostrar=function(m){m=String(m||'No se pudo generar la imagen');
+          if(/billing|hard limit|quota|insufficient/i.test(m))m='La cuenta de OpenAI se quedó sin saldo o llegó a su límite de gasto. Hay que recargar en platform.openai.com > Billing.';
+          else if(/verif/i.test(m))m='OpenAI pide verificar la organización para generar imágenes (platform.openai.com > Settings > Organization).';
+          else if(/safety|policy|rejected/i.test(m))m='OpenAI rechazó la descripción. Cambia el texto y vuelve a intentar.';
+          toast&&toast('⚠ '+m);};
+        if(data&&data.error){mostrar(data.error);return;}
+        var ctx=err&&err.context;
+        if(ctx&&typeof ctx.json==='function'){ctx.json().then(function(j){mostrar(j&&j.error);},function(){mostrar(err&&err.message);});}
+        else mostrar(err&&err.message);
         return;
       }
       // Se adjunta automáticamente al producto apenas se genera, para que no quede
@@ -411,12 +420,12 @@ function TabProductos(props){
           React.createElement('label',{className:'form-label'},'Foto'),
           React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
             React.createElement('input',{type:'file',accept:'image/*',disabled:subiendoFoto,onChange:function(e){if(e.target.files&&e.target.files[0])subirFoto(e.target.files[0]);}}),
-            React.createElement('button',{type:'button',className:'btn-secondary',style:{padding:'6px 14px',fontSize:12},onClick:abrirGeneradorIA},'✨ Generar con IA')
+            React.createElement('button',{type:'button',className:'btn-secondary',style:{padding:'6px 14px',fontSize:12},onClick:abrirGeneradorIA},'Generar foto')
           ),
           subiendoFoto&&React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)'}},'Subiendo...'),
           form.foto_url&&React.createElement('img',{src:form.foto_url,style:{width:60,height:60,objectFit:'cover',borderRadius:8,marginTop:6}}),
           iaAbierto&&React.createElement('div',{style:{marginTop:10,padding:14,background:'var(--cream)',border:'1px solid var(--gold-border)',borderRadius:10}},
-            React.createElement('div',{style:{fontSize:11,fontWeight:700,color:'var(--dark)',marginBottom:8,letterSpacing:0.5}},'✨ Generador de imagen con IA'),
+            React.createElement('div',{style:{fontSize:11,fontWeight:700,color:'var(--dark)',marginBottom:8,letterSpacing:0.5}},'Generar foto del producto'),
             React.createElement('textarea',{className:'form-input',rows:3,value:iaPrompt,onChange:function(e){setIaPrompt(e.target.value);},style:{width:'100%',resize:'vertical',fontFamily:'inherit'},placeholder:'Describe la foto que querés generar...'}),
             React.createElement('div',{style:{fontSize:10,color:'var(--text-soft)',marginTop:4}},'Podés editar la descripción antes de generar. Cada imagen generada tiene un costo pequeño en la cuenta de OpenAI conectada.'),
             React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
