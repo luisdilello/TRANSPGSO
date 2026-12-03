@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261202164041;
+window.__MODULES_VERSION=20261203125355;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -12957,14 +12957,14 @@ var NOMBRE_COPA_R={leyenda:'Leyenda',podio:'Podio',oro:'Oro',plata:'Plata',bronc
 // 23-11-2026: dinero por rendir. Los cobros contra entrega quedan "pendientes por rendir" en la app del
 // mensajero hasta que un administrativo registra la rendición (Control Por cobrar). Solo lectura (RPC mi_por_rendir).
 function _diasDesdeRider(f){if(!f)return 0;var a=new Date(String(f).slice(0,10)+'T12:00:00'),b=new Date(fechaHoyCL()+'T12:00:00');return Math.max(0,Math.round((b-a)/86400000));}
-function PorRendirBannerRider(props){var L=props.lista||[];var tot=L.reduce(function(t,x){return t+(+x.monto||0);},0);var dmax=L.reduce(function(m,x){return Math.max(m,_diasDesdeRider(x.cobro_at||x.fecha));},0);
+function PorRendirBannerRider(props){var L=props.lista||[];var tot=L.reduce(function(t,x){return t+((x.destino||'mensajero')==='mensajero'?(+x.monto||0):0);},0);var nTr=L.filter(function(x){return (x.destino||'mensajero')!=='mensajero';}).length;var dmax=L.reduce(function(m,x){return Math.max(m,_diasDesdeRider(x.cobro_at||x.fecha));},0);
   return React.createElement('div',{style:{padding:'0 12px 2px'}},React.createElement('button',{type:'button',onClick:props.onClick,style:{width:'100%',display:'flex',alignItems:'center',gap:12,padding:'11px 14px',borderRadius:16,cursor:'pointer',textAlign:'left',
       background:'linear-gradient(180deg,#b3261e,#7a140f)',border:'1px solid #ff8a7a',boxShadow:'inset 0 1px 0 rgba(255,255,255,.2), 0 4px 0 #4a0b07, 0 10px 18px rgba(122,20,15,.35)',color:'#fff'}},
     React.createElement('div',{style:{width:44,height:44,borderRadius:12,flexShrink:0,display:'grid',placeItems:'center',background:'rgba(255,255,255,.15)',fontFamily:'Bebas Neue',fontSize:26}},'$'),
-    React.createElement('div',{style:{flex:1,minWidth:0}},React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.3,lineHeight:1}},'Dinero por rendir: $'+Math.round(tot).toLocaleString('es-CL')),
-      React.createElement('div',{style:{fontSize:11.5,fontWeight:700,opacity:.92,marginTop:3}},L.length+(L.length===1?' cobro':' cobros')+' en tu poder'+(dmax>=1?' · el más antiguo de hace '+dmax+(dmax===1?' día':' días'):' · de hoy')+'. Entrégalo en la oficina.')),
+    React.createElement('div',{style:{flex:1,minWidth:0}},React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.3,lineHeight:1}},(tot>0?'Dinero por rendir: $'+Math.round(tot).toLocaleString('es-CL'):'Cobros por rendir')),
+      React.createElement('div',{style:{fontSize:11.5,fontWeight:700,opacity:.92,marginTop:3}},L.length+(L.length===1?' cobro':' cobros')+(nTr?' ('+nTr+' por transferencia)':'')+' pendiente'+(L.length===1?'':'s')+(dmax>=1?' · el más antiguo de hace '+dmax+(dmax===1?' día':' días'):' · de hoy')+(tot>0?'. Entrégalo en la oficina.':'. La oficina debe confirmarlo.'))),
     React.createElement('span',{style:{display:'flex'}},iconoRider(['M9 5l7 7-7 7'],20))));}
-function PorRendirRider(props){var L=props.lista||[],claro=props.claro;var tot=L.reduce(function(t,x){return t+(+x.monto||0);},0);
+function PorRendirRider(props){var L=props.lista||[],claro=props.claro;var tot=L.reduce(function(t,x){return t+((x.destino||'mensajero')==='mensajero'?(+x.monto||0):0);},0);var nTr=L.filter(function(x){return (x.destino||'mensajero')!=='mensajero';}).length;
   var bg=claro?'#f3eddc':'#15180f',txt=claro?'#2b2e20':'#f1ecda',sub=claro?'#5f5e4c':'#bdb8a2',panel=claro?'#ffffff':'#22261a',bd=claro?'rgba(43,46,32,.13)':'rgba(255,255,255,.12)',base=claro?'#d6ccb0':'#0b0c07';
   var FORMA={efectivo:'Efectivo',transferencia:'Transferencia'};
   function dm(f){var p=String(f||'').slice(0,10).split('-');return p.length===3?p[2]+'-'+p[1]:'';}
@@ -12977,13 +12977,13 @@ function PorRendirRider(props){var L=props.lista||[],claro=props.claro;var tot=L
       React.createElement('div',{style:{flexShrink:0,borderRadius:18,padding:'14px 16px',textAlign:'center',background:'linear-gradient(180deg,#b3261e,#7a140f)',color:'#fff',boxShadow:'0 4px 0 #4a0b07'}},
         React.createElement('div',{style:{fontSize:11,fontWeight:900,letterSpacing:2,opacity:.9}},'TOTAL A ENTREGAR'),
         React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:46,lineHeight:1.05}},'$'+Math.round(tot).toLocaleString('es-CL')),
-        React.createElement('div',{style:{fontSize:12.5,fontWeight:700,opacity:.95}},'Entrégalo en la oficina. Cuando un administrativo confirme que lo recibió, desaparece de aquí.')),
+        React.createElement('div',{style:{fontSize:12.5,fontWeight:700,opacity:.95}},(nTr?'Incluye '+nTr+(nTr===1?' transferencia':' transferencias')+' que la oficina debe confirmar. ':'')+'Cuando la oficina confirme la rendición, desaparece de aquí.')),
       L.length===0?React.createElement('div',{style:{padding:20,textAlign:'center',color:sub}},'No tienes dinero por rendir.'):
       L.map(function(x){var d=_diasDesdeRider(x.cobro_at||x.fecha);return React.createElement('div',{key:x.codigo,style:{flexShrink:0,borderRadius:16,background:panel,border:'1px solid '+bd,boxShadow:'0 3px 0 '+base,padding:12,display:'flex',gap:12,alignItems:'center'}},
         React.createElement('div',{style:{flex:1,minWidth:0}},
           React.createElement('div',{style:{fontFamily:'monospace',fontWeight:700,fontSize:12.5}},x.codigo),
           React.createElement('div',{style:{fontWeight:800,fontSize:13.5,marginTop:2}},x.destinatario||'—'),
-          React.createElement('div',{style:{fontSize:11.5,color:sub,marginTop:2}},[x.cliente,'cobrado el '+dm(x.cobro_at||x.fecha),FORMA[x.forma]||'Forma sin informar'].filter(Boolean).join(' · '))),
+          React.createElement('div',{style:{fontSize:11.5,color:sub,marginTop:2}},[x.cliente,'cobrado el '+dm(x.cobro_at||x.fecha),(FORMA[x.forma]||'Forma sin informar')+(x.destino==='transpgso'?' a TransPgso':x.destino==='cliente'?' al cliente':x.forma==='transferencia'?' a tu cuenta':'')].filter(Boolean).join(' · '))),
         React.createElement('div',{style:{textAlign:'right'}},React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:26,lineHeight:1,color:claro?'#b03030':'#ff9a8a'}},'$'+Math.round(+x.monto||0).toLocaleString('es-CL')),
           React.createElement('div',{style:{fontSize:10.5,fontWeight:900,color:d>=3?(claro?'#b03030':'#ff9a8a'):sub}},d>=1?'hace '+d+(d===1?' día':' días'):'hoy')));}),
       React.createElement('div',{style:{flexShrink:0,fontSize:11.5,color:sub,textAlign:'center',padding:'4px 10px 14px'}},'Si ya lo entregaste y sigue aquí, avisa a tu supervisor para que registre la rendición.')));}
