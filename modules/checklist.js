@@ -90,6 +90,17 @@ var SECCIONES=[['dashboard','Dashboard'],['envios','Envíos'],['consulta-express
  ['ruta-vivo','KPI Mensajeros'],['firmas','Firmas Operadores'],['firmas-vivo','Firmas en Vivo'],['incidencias','Incidencias'],['banco-incidencias','Banco de incidencias'],['mapa-rutas','Mapas y Rutas'],['cierre-flex','Cierre Flex'],['comunas','Comunas'],['comunicados','Comunicados'],['supervision','Supervisión'],
  ['informes|cierre','Informe de cierre'],['informes|novedades','Novedades del día'],['informes|libre','Informe libre'],['informes|envios','Envíos automáticos'],['informes|retornos','Actas de retorno'],['informes|siniestros','Actas de siniestro'],
  ['mensajeros','Mensajeros'],['clientes','Clientes'],['usuarios','Usuarios'],['sistema-incidencias','Listado de incidencias'],['checklist','Checklist · Inicios de ruta']];
+// Opciones de atajo por tarea: solo las secciones donde de verdad se hace esa labor.
+var OPC={
+ f1:['supervision','ruta-vivo','mapa-rutas'],f2:['envios','colecta-admin','mapa-rutas'],f3:['mapa-rutas','comunas'],f4:['comunicados'],
+ f5:['ruta-vivo','supervision','envios'],f6:['envios','consulta-express','checklist'],f7:['incidencias'],f8:['incidencias'],f9:['comunicados'],
+ f10:['ruta-vivo','envios','cierre-flex'],f11:['informes|novedades','informes|cierre'],f12:['mapa-rutas','mensajeros'],f13:['incidencias','banco-incidencias'],f14:['ruta-vivo','dashboard'],
+ y1:['colecta-admin'],y2:['colecta-admin','envios'],y3:['etiquetas'],y4:['consulta-express','envios','clientes'],y5:['ruta-vivo','envios'],y6:['pagos|semanal'],
+ y7:['informes|siniestros','pagos|semanal'],y8:['incidencias'],y9:['incidencias'],y10:['envios','informes|retornos'],y11:['por-cobrar'],y12:['por-cobrar'],y13:['por-cobrar'],y14:['pagos|semanal'],
+ j1:['conciliacion'],j2:['conciliacion'],j3:['conciliacion'],j4:['pagos|cobros'],j5:['pagos|semanal'],j6:['pagos|cobros'],j7:['pagos|semanal'],j8:['cierre','conciliacion'],
+ o1:['supervision','firmas-vivo'],o2:['supervision','cierre-flex'],o3:['checklist'],o4:['firmas','firmas-vivo'],o5:['firmas-vivo','firmas'],o6:['ruta-vivo','supervision'],o7:['incidencias'],o8:['cierre-flex','ruta-vivo'],
+ u1:['banco-incidencias'],u2:['pagos|soporte'],u3:['ruleta'],u4:['pagos|soporte']};
+function opcionesDe(t){var o=OPC[t[0]];if(!o){o=t[5]?[t[5]]:[];}return o;}
 function nombreSec(id){var x=SECCIONES.filter(function(s){return s[0]===id;})[0];return x?x[1]:id;}
 var DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -119,7 +130,7 @@ function Checklist(props){
   var _n=useState(''),nota=_n[0],setNota=_n[1];var _ng=useState(''),notaG=_ng[0],setNotaG=_ng[1];
   var _at=useState(null),atajos=_at[0],setAtajos=_at[1];
   useEffect(function(){db.from('configuracion').select('valor').eq('clave','checklist_atajos').maybeSingle().then(function(r){var v=r&&r.data&&r.data.valor;setAtajos(v&&typeof v==='object'&&!Array.isArray(v)?v:{});},function(){setAtajos({});});},[]);
-  function atajoDe(t){if(atajos&&Object.prototype.hasOwnProperty.call(atajos,t[0]))return atajos[t[0]]||'';return t[5]||'';}
+  function atajoDe(t){var op=opcionesDe(t);if(atajos&&Object.prototype.hasOwnProperty.call(atajos,t[0])){var v=atajos[t[0]]||'';if(v===''||op.indexOf(v)>=0)return v;}return t[5]&&op.indexOf(t[5])>=0?t[5]:(op[0]||'');}
   function cambiarAtajo(t,v){var n=Object.assign({},atajos||{});n[t[0]]=v;setAtajos(n);
     db.from('configuracion').upsert({clave:'checklist_atajos',valor:n},{onConflict:'clave'}).then(function(r){if(r.error)toast('No se pudo guardar el atajo: '+r.error.message);else toast(v?'Atajo: '+nombreSec(v):'Atajo quitado');});}
   function irAtajo(dest){if(dest==='checklist'){setSel('todos');window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}else if(props.irA)props.irA(dest);}
@@ -198,9 +209,9 @@ function Checklist(props){
               t[3]?h('div',{style:{fontSize:12.5,color:K.sub,marginTop:2}},t[3]):null,
               hc?h('div',{style:{fontSize:11.5,color:K.verde,fontWeight:800,marginTop:3}},'Marcado'+(hc.por&&norm(hc.por)!==norm(p.u)?' por '+tit(hc.por):'')+(hc.at?' · '+hora(hc.at):'')):null),
             (function(){var dest=atajoDe(t);
-              if(esLuis)return h('div',{onClick:function(e){e.stopPropagation();},style:{display:'flex',gap:4,alignItems:'center',flexShrink:0}},
+              if(esLuis&&opcionesDe(t).length)return h('div',{onClick:function(e){e.stopPropagation();},style:{display:'flex',gap:4,alignItems:'center',flexShrink:0}},
                 h('select',{value:dest,title:'Atajo de esta tarea',onChange:function(e){cambiarAtajo(t,e.target.value);},style:{maxWidth:190,fontSize:11.5,fontWeight:700,padding:'4px 6px',borderRadius:7,border:'1px solid rgba(232,199,102,.4)',background:'rgba(0,0,0,.3)',color:K.oro,fontFamily:'inherit',colorScheme:'dark'}},
-                  h('option',{value:''},'Sin atajo'),SECCIONES.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})),
+                  h('option',{value:''},'Sin atajo'),opcionesDe(t).map(function(id){return h('option',{key:id,value:id},nombreSec(id));})),
                 dest?h('button',{type:'button',onClick:function(){irAtajo(dest);},title:'Ir a '+nombreSec(dest),style:{fontSize:12,fontWeight:900,color:'#1a1d13',background:K.oro,border:'none',borderRadius:7,padding:'4px 9px',cursor:'pointer'}},'Ir ›'):null);
               if(!dest)return null;
               return h('button',{type:'button',onClick:function(e){e.stopPropagation();irAtajo(dest);},title:'Ir a '+nombreSec(dest),style:{fontSize:11,fontWeight:800,color:'#1a1d13',background:K.oro,border:'none',borderRadius:6,padding:'4px 8px',whiteSpace:'nowrap',maxWidth:220,overflow:'hidden',textOverflow:'ellipsis',cursor:'pointer',fontFamily:'inherit',flexShrink:0}},'Ir a '+nombreSec(dest)+' ›');})());}));}),
