@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261203185438;
+window.__MODULES_VERSION=20261203185826;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -3264,13 +3264,13 @@ function CargaPorComuna(){
     skyline(),
     React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:8}},
       React.createElement('input',{className:'form-input',value:busq,onChange:function(e){setBusq(e.target.value);},placeholder:'Buscar comuna',style:{maxWidth:260}}),
-      React.createElement('div',{style:{display:'flex',gap:4}},[['sector','Por sector'],['ingresado','Por cantidad']].map(function(o){const on=orden===o[0]||(o[0]==='ingresado'&&orden!=='sector');return React.createElement('button',{key:o[0],type:'button',className:'filter-btn'+(on?' active':''),onClick:function(){setOrden(o[0]);}},o[1]);})),
+      React.createElement('div',{style:{display:'flex',gap:4}},[['sector','Por sector'],['ruta','Por pendiente']].map(function(o){const on=orden===o[0]||(o[0]==='ruta'&&orden!=='sector');return React.createElement('button',{key:o[0],type:'button',className:'filter-btn'+(on?' active':''),onClick:function(){setOrden(o[0]);}},o[1]);})),
       React.createElement('span',{style:{fontSize:11,color:'var(--text-soft)'}},'Marca la casilla de varias comunas para sumarlas (ej. un mensajero que sale con 2 o más). Toca el nombre para ver sus códigos pendientes abajo.')),
     selL.length>0&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',padding:'10px 14px',marginBottom:8,borderRadius:12,background:'linear-gradient(180deg,#e6f4ec,#d6ecdf)',border:'1px solid rgba(46,125,79,.4)'}},
       React.createElement('div',{style:{flex:'1 1 260px',minWidth:0}},
         React.createElement('div',{style:{fontSize:11,fontWeight:900,letterSpacing:1.2,color:'#1f5c3a'}},'SUMA DE '+selL.length+(selL.length===1?' COMUNA':' COMUNAS')),
         React.createElement('div',{style:{fontSize:12.5,fontWeight:700,color:'#2b2e20'}},selL.map(function(c){return c.comuna;}).join(' + '))),
-      [['Ingresado',sumSel.ingresado],['Para ruta',sumSel.paraRuta],['En bodega',sumSel.bodega],['Reprog.',sumSel.reprog],['En ruta',sumSel.enRuta]].map(function(x){return React.createElement('div',{key:x[0],style:{textAlign:'center',minWidth:70}},
+      [['Pendiente',sumSel.paraRuta],['En bodega',sumSel.bodega],['Reprog.',sumSel.reprog],['En ruta',sumSel.enRuta],['Ingresado',sumSel.ingresado]].map(function(x){return React.createElement('div',{key:x[0],style:{textAlign:'center',minWidth:70}},
         React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:28,lineHeight:1,color:'#1f5c3a'}},x[1]),React.createElement('div',{style:{fontSize:10.5,fontWeight:800,color:'#4a4d3a',textTransform:'uppercase',letterSpacing:.6}},x[0]));}),
       React.createElement('button',{className:'btn-secondary',style:{padding:'6px 12px',fontSize:12.5},onClick:function(){setMarcadas([]);}},'Limpiar')),
     cargando&&!pend.length&&!ingreso.length?React.createElement('div',{style:{color:'var(--text-soft)',fontSize:13,padding:'14px 0'}},'Cargando…'):
@@ -3280,64 +3280,64 @@ function CargaPorComuna(){
         React.createElement('thead',null,React.createElement('tr',null,
           React.createElement('th',{style:Object.assign({},th,{textAlign:'center',width:34,cursor:'pointer'}),title:'Marcar todas / ninguna',onClick:function(){setMarcadas(marcadas.length?[]:lista.map(function(c){return c.comuna;}));}},'Σ'),
           React.createElement('th',{style:Object.assign({},th,{textAlign:'left'}),onClick:function(){setOrden('comuna');}},'Comuna'),
-          React.createElement('th',{style:th,onClick:function(){setOrden('ingresado');}},'Ingresado'),
-          React.createElement('th',{style:Object.assign({},th,{textAlign:'left',width:'22%'}),onClick:function(){setOrden('ingresado');}},'% del día'),
-          React.createElement('th',{style:th},'Entregados'),
-          React.createElement('th',{style:th,onClick:function(){setOrden('ruta');}},'Para ruta'),
+          React.createElement('th',{style:Object.assign({},th,{color:'#ffe59a',fontSize:12.5}),title:'En bodega + Reprogramados',onClick:function(){setOrden('ruta');}},'Pendiente'),
           React.createElement('th',{style:th},'En bodega'),
           React.createElement('th',{style:th},'Reprog.'),
           React.createElement('th',{style:th},'Por fecha'),
-          React.createElement('th',{style:th,onClick:function(){setOrden('enRuta');}},'En ruta')
+          React.createElement('th',{style:th,onClick:function(){setOrden('enRuta');}},'En ruta'),
+          React.createElement('th',{style:th,onClick:function(){setOrden('ingresado');}},'Ingresado'),
+          React.createElement('th',{style:Object.assign({},th,{textAlign:'left',width:'22%'}),onClick:function(){setOrden('ingresado');}},'% del día'),
+          React.createElement('th',{style:th},'Entregados')
         )),
         React.createElement('tbody',null,
           lista.map(function(c,ix){const sel=comunaSel===c.comuna;const mk=marcadas.indexOf(c.comuna)>=0;const sc=sectorComuna(c.comuna);
             const cab=orden==='sector'&&(ix===0||sectorComuna(lista[ix-1].comuna).sector!==sc.sector)?(function(){const del=lista.filter(function(x){return sectorComuna(x.comuna).sector===sc.sector;});const sIng=del.reduce(function(a,x){return a+x.ingresado;},0),sRuta=del.reduce(function(a,x){return a+x.paraRuta;},0),sEnR=del.reduce(function(a,x){return a+x.enRuta;},0);
               return React.createElement('tr',{key:'s-'+sc.sector},React.createElement('td',{colSpan:10,style:{padding:'8px 10px 6px',background:'linear-gradient(90deg,rgba(200,168,75,.22),rgba(200,168,75,.04))',borderBottom:'1px solid rgba(200,168,75,.45)',fontSize:12,fontWeight:900,letterSpacing:1.2,color:'#5c4710',textTransform:'uppercase'}},
                 React.createElement('span',{style:{cursor:'pointer'},title:'Marcar todo el sector',onClick:function(){const cs=del.map(function(x){return x.comuna;});const todas=cs.every(function(x){return marcadas.indexOf(x)>=0;});setMarcadas(function(m){return todas?m.filter(function(x){return cs.indexOf(x)<0;}):m.concat(cs.filter(function(x){return m.indexOf(x)<0;}));});}},'Sector '+sc.sector),
-                React.createElement('span',{style:{marginLeft:12,fontWeight:700,letterSpacing:0,textTransform:'none',color:'#6b6a58'}},sIng+' ingresado · '+sRuta+' para ruta · '+sEnR+' en ruta')));})():null;
+                React.createElement('span',{style:{marginLeft:12,fontWeight:700,letterSpacing:0,textTransform:'none',color:'#6b6a58'}},sRuta+' pendiente · '+sEnR+' en ruta · '+sIng+' ingresado')));})():null;
             return [cab,React.createElement('tr',{key:c.comuna,onClick:function(){setComunaSel(sel?'':c.comuna);},style:{cursor:'pointer',background:mk?'rgba(46,125,79,0.10)':sel?'rgba(200,168,75,0.14)':undefined}},
             React.createElement('td',{style:Object.assign({},td,{textAlign:'center'}),onClick:function(ev){ev.stopPropagation();toggleMarca(c.comuna);},title:mk?'Quitar de la suma':'Sumar esta comuna'},chk(mk)),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:700,fontSize:12})},orden==='sector'&&sc.ruta?React.createElement('span',{style:{display:'inline-block',minWidth:30,marginRight:8,padding:'1px 5px',borderRadius:5,background:'#2b2e20',color:'#e8c766',fontFamily:'JetBrains Mono',fontSize:10.5,fontWeight:700,textAlign:'center'}},'R'+sc.ruta):null,c.comuna),
+            React.createElement('td',{style:Object.assign({},td,{fontWeight:900,fontSize:16,background:'rgba(200,168,75,.10)'})},num(c.paraRuta,'#8a6a12')),
+            React.createElement('td',{style:td},num(c.bodega,'#1a6b8a')),
+            React.createElement('td',{style:td},num(c.reprog,'#9c27b0')),
+            React.createElement('td',{style:td},num(c.porFecha,'#7a5c1a')),
+            React.createElement('td',{style:td},num(c.enRuta,'#2e7d4f')),
             React.createElement('td',{style:Object.assign({},td,{fontWeight:800,fontSize:14})},c.ingresado),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'left'})},
               React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
                 React.createElement('div',{className:'tubo',style:{flex:1}},
                   React.createElement('div',{className:'tubo-fill',style:{width:(c.ingresado/maxIng*100)+'%',background:'linear-gradient(180deg,#f0d27a,#c8a84b 60%,#a8842e)'}})),
                 React.createElement('span',{style:{fontSize:11,minWidth:40,textAlign:'right'}},c.pct?(c.pct.toFixed(1)+'%'):'—'))),
-            React.createElement('td',{style:td},num(c.entregadosDia,'#2e7d4f')),
-            React.createElement('td',{style:Object.assign({},td,{fontWeight:800})},num(c.paraRuta,'var(--gold)')),
-            React.createElement('td',{style:td},num(c.bodega,'#1a6b8a')),
-            React.createElement('td',{style:td},num(c.reprog,'#9c27b0')),
-            React.createElement('td',{style:td},num(c.porFecha,'#7a5c1a')),
-            React.createElement('td',{style:td},num(c.enRuta,'#2e7d4f'))
+            React.createElement('td',{style:td},num(c.entregadosDia,'#2e7d4f'))
           )];}),
           selL.length>0&&React.createElement('tr',null,
             React.createElement('td',{style:tdS},''),
             React.createElement('td',{style:Object.assign({},tdS,{textAlign:'left',fontFamily:'inherit'})},'SUMA MARCADAS ('+selL.length+')'),
-            React.createElement('td',{style:tdS},sumSel.ingresado),
-            React.createElement('td',{style:Object.assign({},tdS,{textAlign:'left'})},totIng?(Math.round(sumSel.ingresado/totIng*1000)/10)+'%':''),
-            React.createElement('td',{style:tdS},sumSel.entregadosDia),
             React.createElement('td',{style:tdS},sumSel.paraRuta),
             React.createElement('td',{style:tdS},sumSel.bodega),
             React.createElement('td',{style:tdS},sumSel.reprog),
             React.createElement('td',{style:tdS},sumSel.porFecha),
-            React.createElement('td',{style:tdS},sumSel.enRuta)),
+            React.createElement('td',{style:tdS},sumSel.enRuta),
+            React.createElement('td',{style:tdS},sumSel.ingresado),
+            React.createElement('td',{style:Object.assign({},tdS,{textAlign:'left'})},totIng?(Math.round(sumSel.ingresado/totIng*1000)/10)+'%':''),
+            React.createElement('td',{style:tdS},sumSel.entregadosDia)),
           React.createElement('tr',null,
             React.createElement('td',{style:tdT},''),
             React.createElement('td',{style:Object.assign({},tdT,{textAlign:'left',fontFamily:'inherit'})},'TOTAL'),
-            React.createElement('td',{style:tdT},tot.ingresado),
-            React.createElement('td',{style:Object.assign({},tdT,{textAlign:'left'})},totIng?'100%':''),
-            React.createElement('td',{style:tdT},tot.entregadosDia),
             React.createElement('td',{style:tdT},tot.paraRuta),
             React.createElement('td',{style:tdT},tot.bodega),
             React.createElement('td',{style:tdT},tot.reprog),
             React.createElement('td',{style:tdT},tot.porFecha),
-            React.createElement('td',{style:tdT},tot.enRuta)
+            React.createElement('td',{style:tdT},tot.enRuta),
+            React.createElement('td',{style:tdT},tot.ingresado),
+            React.createElement('td',{style:Object.assign({},tdT,{textAlign:'left'})},totIng?'100%':''),
+            React.createElement('td',{style:tdT},tot.entregadosDia)
           )
         )
       )
     ),
-    React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:8,lineHeight:1.5}},'Ingresado, % del día y Entregados: piezas con fecha de despacho del día elegido. Para ruta, En bodega, Reprog., Por fecha y En ruta: estado actual de todo lo pendiente (de cualquier fecha); se descuentan solos a medida que salen y se entregan.')
+    React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:8,lineHeight:1.5}},'Pendiente = En bodega + Reprogramados (lo que falta sacar a ruta). Ingresado, % del día y Entregados: piezas con fecha de despacho del día elegido. Pendiente, En bodega, Reprog., Por fecha y En ruta: estado actual de todo lo pendiente (de cualquier fecha); se descuentan solos a medida que salen y se entregan.')
   );
 
   const panel2=React.createElement('div',{className:'panel'},
