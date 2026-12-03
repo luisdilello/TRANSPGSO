@@ -237,7 +237,7 @@ function PorCobrar(props){
   var P=pend||[];
   var porRendir=P.filter(function(x){return x.por_rendir!=null?!!x.por_rendir:(!x.rendicion_id&&destinoDe(x)==='mensajero');});
   var porLiquidar=P.filter(function(x){return !x.liquidacion_id;});
-  var porMen=useMemo(function(){var o={};porRendir.forEach(function(x){var k=x.mensajero||'SIN MENSAJERO';var m=o[k]=o[k]||{men:k,n:0,total:0,maxDias:0,items:[]};m.n++;m.total+=enMano(x);var d=diasDesde(x.cobro_at);if(d!=null&&d>m.maxDias)m.maxDias=d;m.items.push(x);});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return b.maxDias-a.maxDias||b.total-a.total;});},[pend]);
+  var porMen=useMemo(function(){var o={};porRendir.forEach(function(x){var k=x.mensajero||'SIN MENSAJERO';var m=o[k]=o[k]||{men:k,n:0,total:0,maxDias:0,items:[]};m.n++;m.total+=enMano(x);m.trans=(m.trans||0)+(valor(x)-enMano(x));var d=diasDesde(x.cobro_at);if(d!=null&&d>m.maxDias)m.maxDias=d;m.items.push(x);});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return b.maxDias-a.maxDias||b.total-a.total;});},[pend]);
   var porCli=useMemo(function(){var o={};porLiquidar.forEach(function(x){var k=x.cliente||'—';var m=o[k]=o[k]||{cli:k,n:0,total:0,directo:0,sinRendir:0};m.n++;m.total+=valor(x);if(destinoDe(x)==='cliente')m.directo+=valor(x);if(!x.rendicion_id&&destinoDe(x)==='mensajero')m.sinRendir++;});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return (b.total-b.directo)-(a.total-a.directo);});},[pend]);
   var tot=function(L){return L.reduce(function(s,x){return s+valor(x);},0);};
   var atrasados=porMen.filter(function(m){return m.maxDias>=1;});
@@ -310,7 +310,7 @@ function PorCobrar(props){
           avatar(x.men,on?'#e8c766':null),
           h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontWeight:800,fontSize:13.5,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},tit(x.men)),
             h('div',{style:{fontSize:11.5,fontWeight:700,color:K.sub}},plural(x.n,'paquete'))),
-          h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,lineHeight:1}},money(x.total)),h('div',{style:{marginTop:3}},diasPill(x.maxDias))));})));
+          h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,lineHeight:1}},money(x.total)),x.trans>0&&h('div',{style:{fontSize:10.5,fontWeight:800,color:'#7fb2ff'}},'+ '+money(x.trans)+' transf. a verificar'),h('div',{style:{marginTop:3}},diasPill(x.maxDias))));})));
     var detalle;
     if(!m)detalle=caja({padding:'40px 20px',textAlign:'center'},h('div',{style:{color:K.sub,fontWeight:700}},porMen.length?'Elige un mensajero de la lista.':'Cuando un mensajero cobre un paquete aparecerá aquí.'));
     else{var selI=m.items.filter(function(x){return sel[x.codigo];});var esp=totMano(selI);var rec=recibido===''?esp:+recibido;var dif=rec-esp;var todos=selI.length===m.items.length;
@@ -318,7 +318,7 @@ function PorCobrar(props){
       detalle=caja({padding:'16px 18px'},
         h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBottom:12,borderBottom:'1px solid '+K.bd}},avatar(m.men,'#e8c766'),
           h('div',{style:{flex:1,minWidth:180}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:1.2,lineHeight:1}},tit(m.men)),h('div',{style:{fontSize:12.5,fontWeight:700,color:K.sub,marginTop:3}},'Tiene en su poder '+plural(m.n,'cobro')+(m.maxDias>=1?' · el más antiguo de hace '+plural(m.maxDias,'día'):' · todos de hoy'))),
-          h('div',{style:{textAlign:'right'}},eti('Debe rendir'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:40,lineHeight:1,color:'#f7dd8c'}},money(m.total)))),
+          h('div',{style:{textAlign:'right'}},eti('Debe entregar en mano'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:40,lineHeight:1,color:'#f7dd8c'}},money(m.total)),m.trans>0&&h('div',{style:{fontSize:12,fontWeight:800,color:'#7fb2ff',marginTop:2}},'+ '+money(m.trans)+' en transferencias a verificar'))),
         // Paso a: revisar paquetes
         h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,margin:'14px 0 8px'}},
           h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'A'),h('b',{style:{fontSize:13.5}},'Revisa los paquetes que te entrega'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selI.length+' de '+m.items.length+' marcados')),
