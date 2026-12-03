@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261203184329;
+window.__MODULES_VERSION=20261203185438;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -3054,6 +3054,16 @@ function CalendarioCobros(_ref_cc){
 // No depende del período del Dashboard.
 const ESTADOS_PENDIENTES_CC=['en_bodega','sin_asignar','reprogramado','en_bodega_fecha','en_ruta'];
 function diasEntreCC(fecha,hoy){if(!fecha)return 0;return Math.round((new Date(hoy+'T12:00:00')-new Date(fecha+'T12:00:00'))/86400000);}
+// 03-12-2026: orden por sector (comunas vecinas juntas), con la ruta de los letreros de estantes.
+var SECTORES_COMUNA=[['Poniente',[['01',['MAIPU','CERRILLOS','PADRE HURTADO']],['03',['ESTACION CENTRAL']],['05',['PUDAHUEL','LO PRADO','QUINTA NORMAL']],['04',['CERRO NAVIA','RENCA']]]],
+ ['Norte',[['15',['QUILICURA']],['21',['CONCHALI','HUECHURABA']],['22',['INDEPENDENCIA','RECOLETA']]]],
+ ['Centro',[['06',['SANTIAGO']]]],
+ ['Oriente',[['02',['PROVIDENCIA']],['08',['NUNOA']],['16',['LAS CONDES']],['17',['VITACURA']],['18',['LO BARNECHEA']],['11',['LA REINA']],['10',['PENALOLEN']],['09',['MACUL']]]],
+ ['Sur-oriente',[['19',['LA FLORIDA']],['20',['PUENTE ALTO']]]],
+ ['Sur',[['12',['SAN MIGUEL','LA CISTERNA']],['13',['SAN JOAQUIN','SAN RAMON','LA GRANJA']],['07',['PEDRO AGUIRRE CERDA','LO ESPEJO','EL BOSQUE','LA PINTANA']],['14',['SAN BERNARDO']]]]];
+var _SECT_IDX=(function(){var o={},i=0;SECTORES_COMUNA.forEach(function(s){s[1].forEach(function(r){r[1].forEach(function(c){o[c]={orden:i++,sector:s[0],ruta:r[0]};});});});return o;})();
+function sectorComuna(c){var b=String(c||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s*-\s*PERIFERIA.*$/,'').trim();var x=_SECT_IDX[b];var per=/PERIFERIA/i.test(String(c||''));
+  return x?{orden:x.orden+(per?0.5:0),sector:x.sector,ruta:x.ruta}:{orden:999,sector:'Otras',ruta:''};}
 function comunaCC(c){const t=String(c||'').trim().toUpperCase();return t||'SIN COMUNA';}
 function CargaPorComuna(){
   const hoy=fechaHoyCL();
@@ -3064,7 +3074,7 @@ function CargaPorComuna(){
   const [error,setError]=useState('');
   const [hora,setHora]=useState('');
   const [busq,setBusq]=useState('');
-  const [orden,setOrden]=useState('ingresado');
+  const [orden,setOrden]=useState('sector');
   const [grupoAbierto,setGrupoAbierto]=useState(null);
   const [comunaSel,setComunaSel]=useState('');
   // 03-12-2026: varias comunas marcadas a la vez para sumar (mensajeros que salen con 2 o más comunas)
@@ -3114,6 +3124,7 @@ function CargaPorComuna(){
   const q=busq.trim().toUpperCase();
   if(q)lista=lista.filter(function(c){return c.comuna.indexOf(q)>=0;});
   lista.sort(function(a,b){
+    if(orden==='sector'){const sa=sectorComuna(a.comuna),sb=sectorComuna(b.comuna);return (sa.orden-sb.orden)||a.comuna.localeCompare(b.comuna);}
     if(orden==='comuna')return a.comuna.localeCompare(b.comuna);
     if(orden==='ruta')return (b.paraRuta-a.paraRuta)||(b.ingresado-a.ingresado);
     if(orden==='enRuta')return b.enRuta-a.enRuta;
@@ -3253,6 +3264,7 @@ function CargaPorComuna(){
     skyline(),
     React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:8}},
       React.createElement('input',{className:'form-input',value:busq,onChange:function(e){setBusq(e.target.value);},placeholder:'Buscar comuna',style:{maxWidth:260}}),
+      React.createElement('div',{style:{display:'flex',gap:4}},[['sector','Por sector'],['ingresado','Por cantidad']].map(function(o){const on=orden===o[0]||(o[0]==='ingresado'&&orden!=='sector');return React.createElement('button',{key:o[0],type:'button',className:'filter-btn'+(on?' active':''),onClick:function(){setOrden(o[0]);}},o[1]);})),
       React.createElement('span',{style:{fontSize:11,color:'var(--text-soft)'}},'Marca la casilla de varias comunas para sumarlas (ej. un mensajero que sale con 2 o más). Toca el nombre para ver sus códigos pendientes abajo.')),
     selL.length>0&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',padding:'10px 14px',marginBottom:8,borderRadius:12,background:'linear-gradient(180deg,#e6f4ec,#d6ecdf)',border:'1px solid rgba(46,125,79,.4)'}},
       React.createElement('div',{style:{flex:'1 1 260px',minWidth:0}},
@@ -3278,9 +3290,14 @@ function CargaPorComuna(){
           React.createElement('th',{style:th,onClick:function(){setOrden('enRuta');}},'En ruta')
         )),
         React.createElement('tbody',null,
-          lista.map(function(c){const sel=comunaSel===c.comuna;const mk=marcadas.indexOf(c.comuna)>=0;return React.createElement('tr',{key:c.comuna,onClick:function(){setComunaSel(sel?'':c.comuna);},style:{cursor:'pointer',background:mk?'rgba(46,125,79,0.10)':sel?'rgba(200,168,75,0.14)':undefined}},
+          lista.map(function(c,ix){const sel=comunaSel===c.comuna;const mk=marcadas.indexOf(c.comuna)>=0;const sc=sectorComuna(c.comuna);
+            const cab=orden==='sector'&&(ix===0||sectorComuna(lista[ix-1].comuna).sector!==sc.sector)?(function(){const del=lista.filter(function(x){return sectorComuna(x.comuna).sector===sc.sector;});const sIng=del.reduce(function(a,x){return a+x.ingresado;},0),sRuta=del.reduce(function(a,x){return a+x.paraRuta;},0),sEnR=del.reduce(function(a,x){return a+x.enRuta;},0);
+              return React.createElement('tr',{key:'s-'+sc.sector},React.createElement('td',{colSpan:10,style:{padding:'8px 10px 6px',background:'linear-gradient(90deg,rgba(200,168,75,.22),rgba(200,168,75,.04))',borderBottom:'1px solid rgba(200,168,75,.45)',fontSize:12,fontWeight:900,letterSpacing:1.2,color:'#5c4710',textTransform:'uppercase'}},
+                React.createElement('span',{style:{cursor:'pointer'},title:'Marcar todo el sector',onClick:function(){const cs=del.map(function(x){return x.comuna;});const todas=cs.every(function(x){return marcadas.indexOf(x)>=0;});setMarcadas(function(m){return todas?m.filter(function(x){return cs.indexOf(x)<0;}):m.concat(cs.filter(function(x){return m.indexOf(x)<0;}));});}},'Sector '+sc.sector),
+                React.createElement('span',{style:{marginLeft:12,fontWeight:700,letterSpacing:0,textTransform:'none',color:'#6b6a58'}},sIng+' ingresado · '+sRuta+' para ruta · '+sEnR+' en ruta')));})():null;
+            return [cab,React.createElement('tr',{key:c.comuna,onClick:function(){setComunaSel(sel?'':c.comuna);},style:{cursor:'pointer',background:mk?'rgba(46,125,79,0.10)':sel?'rgba(200,168,75,0.14)':undefined}},
             React.createElement('td',{style:Object.assign({},td,{textAlign:'center'}),onClick:function(ev){ev.stopPropagation();toggleMarca(c.comuna);},title:mk?'Quitar de la suma':'Sumar esta comuna'},chk(mk)),
-            React.createElement('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:700,fontSize:12})},c.comuna),
+            React.createElement('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:700,fontSize:12})},orden==='sector'&&sc.ruta?React.createElement('span',{style:{display:'inline-block',minWidth:30,marginRight:8,padding:'1px 5px',borderRadius:5,background:'#2b2e20',color:'#e8c766',fontFamily:'JetBrains Mono',fontSize:10.5,fontWeight:700,textAlign:'center'}},'R'+sc.ruta):null,c.comuna),
             React.createElement('td',{style:Object.assign({},td,{fontWeight:800,fontSize:14})},c.ingresado),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'left'})},
               React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
@@ -3293,7 +3310,7 @@ function CargaPorComuna(){
             React.createElement('td',{style:td},num(c.reprog,'#9c27b0')),
             React.createElement('td',{style:td},num(c.porFecha,'#7a5c1a')),
             React.createElement('td',{style:td},num(c.enRuta,'#2e7d4f'))
-          );}),
+          )];}),
           selL.length>0&&React.createElement('tr',null,
             React.createElement('td',{style:tdS},''),
             React.createElement('td',{style:Object.assign({},tdS,{textAlign:'left',fontFamily:'inherit'})},'SUMA MARCADAS ('+selL.length+')'),
