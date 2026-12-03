@@ -8,81 +8,82 @@ var A=window.__app||{};var db=A.db;
 var P=[
  {u:'FERNANDO ZUÑIGA',ini:'FZ',corto:'Fernando',car:'Jefe de Operaciones',hor:'',g:[
   ['Apertura',[
-   ['f1','Registrar o asignar los códigos no registrados de la noche','Colecta · No registrados','Ninguno pendiente al iniciar el día.'],
-   ['f2','Ingresar la carga del día escaneando','Lector/Scanner','Cada cliente con su cantidad.'],
-   ['f3','Hacer las etiquetas de los paquetes que llegan sin etiqueta','Envíos Manuales'],
-   ['f4','Revisar lo que quedó en FERNANDOCHECK y decidir si sale hoy','Envíos']]],
-  ['Salida a ruta',[
-   ['f5','Armar y revisar las rutas, con periferia','Mapas y Rutas'],
-   ['f6','Confirmar que cada mensajero salió con toda la carga escaneada en Pgso y Flex','Supervisión'],
-   ['f6b','Revisar los inicios de ruta que no cuadraron (Flex vs PGSO)','Checklist · Inicios de ruta'],
-   ['f7','Enviar los avisos del día a los mensajeros','Comunicados','Solo si hay avisos.']]],
+   ['f1','Revisar asistencia: quién llegó y quién faltó, y redistribuir rutas si falta alguien','Supervisión',null,'dia','supervision'],
+   ['f2','Revisar que toda la carga ingresada quede asignada (ningún paquete en bodega sin mensajero)','Envíos','Incluye reprogramados y paquetes de días anteriores.','dia','envios'],
+   ['f3','Armar y revisar las rutas, con periferia','Mapas y Rutas',null,'dia','mapa-rutas'],
+   ['f4','Enviar el aviso de la mañana a los mensajeros','Comunicados',null,'dia','comunicados']]],
   ['Durante el día',[
-   ['f8','Seguir atrasos y reprogramados','KPI Mensajeros'],
-   ['f9','Marcar Pieza gestionada en las incidencias resueltas','Operaciones · Incidencias'],
-   ['f10','Crear cuentas de mensajeros nuevos (nombre y clave)','Usuarios','Solo si entra alguien.']]],
-  ['Cierre',[
-   ['f11','Recibir devoluciones y dejar cada paquete con su estado','Envíos'],
-   ['f12','Revisar el cierre de cada mensajero contra Flex','Cierre Flex'],
-   ['f13','Completar Novedades del día e Informe de cierre','Informes']]],
-  ['Lunes',[['f14','Dejar gestionadas todas las incidencias de la semana, antes de que Luis decida','Operaciones · Incidencias',null,'lunes']]]
+   ['f5','Seguir atrasos y reprogramados','KPI Mensajeros',null,'dia','ruta-vivo'],
+   ['f6','Resolver los casos que escalan Liz, Hiram, Yohana o los mensajeros (direcciones, clientes ausentes, descuadres de inicio de ruta)','Envíos','Los mensajeros no le preguntan al cliente: te consultan a ti.','dia','envios'],
+   ['f7','Marcar Pieza gestionada en las incidencias resueltas','Operaciones · Incidencias',null,'dia','incidencias'],
+   ['f8','Reportar cada falta con código y evidencia','Operaciones · Incidencias',null,'dia','incidencias']]],
+  ['Tarde y cierre',[
+   ['f9','Enviar el aviso de la tarde a los mensajeros','Comunicados',null,'dia','comunicados'],
+   ['f10','Revisar los paquetes que quedaron en ruta sin estado final y que vuelvan a bodega','KPI Mensajeros',null,'dia','ruta-vivo'],
+   ['f11','Completar Novedades del día e Informe de cierre','Informes','Novedades del día e Informe de cierre.','dia','informes|novedades'],
+   ['f12','Dejar planificado el día siguiente: mensajeros disponibles y rutas','Mapas y Rutas',null,'dia','mapa-rutas']]],
+  ['Lunes',[
+   ['f13','Dejar gestionadas todas las incidencias de la semana, antes de que Luis decida','Operaciones · Incidencias',null,'lunes','incidencias'],
+   ['f14','Revisar la efectividad de la semana por mensajero y conversar con los más bajos','KPI Mensajeros',null,'lunes','ruta-vivo']]]
  ]},
  {u:'YOHANA VIVAS',ini:'YV',corto:'Yohana',car:'Supervisora de Operaciones y Comercial',hor:'',g:[
   ['Mañana',[
-   ['y1','Importar los PDF de cada cliente, revisando que el cliente elegido sea el correcto','Colecta · Importar PDF','Con mala señal, confirmar después que quedaron cargados.'],
-   ['y2','Responder a clientes: estado de envíos y reclamos','Consulta Express','Usar el link de seguimiento.']]],
+   ['y1','Importar los PDF de cada cliente, revisando que el cliente elegido sea el correcto','Colecta · Lector/Scanner','Con mala señal, confirmar después que quedaron cargados.','dia','colecta-admin'],
+   ['y2','Ingresar la carga del día escaneando','Colecta · Lector/Scanner',null,'dia','colecta-admin'],
+   ['y3','Hacer las etiquetas de los paquetes que llegan sin etiqueta (manuales)','Envíos Manuales',null,'dia','etiquetas']]],
   ['Durante el día',[
-   ['y3','Anotar los retiros del día y el consumo en el local','Pago Semanal · Retiros y consumo'],
-   ['y4','Registrar siniestros y emitir el acta cuando corresponda','Siniestros · Actas de siniestro','Solo si hubo.'],
-   ['y5','Marcar Pieza gestionada en las incidencias que le toquen','Operaciones · Incidencias']]],
+   ['y4','Responder a clientes: estado de envíos y reclamos','Consulta Express','Usar el link de seguimiento.','dia','consulta-express'],
+   ['y5','Seguir atrasos y reprogramados','KPI Mensajeros',null,'dia','ruta-vivo'],
+   ['y6','Anotar los retiros del día y el consumo en el local','Pago Semanal · Retiros y consumo',null,'dia','pagos|semanal'],
+   ['y7','Registrar siniestros y emitir el acta cuando corresponda','Actas de siniestro','Solo si hubo.','dia','informes|siniestros'],
+   ['y8','Marcar Pieza gestionada en las incidencias que le toquen','Operaciones · Incidencias','Solo marca incidencias.','dia','incidencias'],
+   ['y9','Reportar cada falta con código y evidencia','Operaciones · Incidencias',null,'dia','incidencias']]],
   ['Cierre',[
-   ['y6','Recibir el efectivo y verificar transferencias de cada mensajero, con respaldo, y registrar el acta','Control Por cobrar','Así se le borra el cobro de la app.'],
-   ['y7','Revisar que nadie quede con cobros atrasados sin rendir','Control Por cobrar']]],
+   ['y10','Recibir devoluciones y dejar cada paquete con su estado','Envíos',null,'dia','envios'],
+   ['y11','Recibir el efectivo y verificar transferencias de cada mensajero, con respaldo, y registrar el acta','Control Por cobrar','Así se le borra el cobro de la app.','dia','por-cobrar'],
+   ['y12','Revisar que nadie quede con cobros atrasados sin rendir','Control Por cobrar',null,'dia','por-cobrar']]],
   ['Lunes',[
-   ['y8','Liquidar a cada cliente y registrar el pago con el comprobante de la transferencia','Control Por cobrar · Liquidar',null,'lunes'],
-   ['y9','Cargar retiros, consumo, siniestros y adelantos de la semana','Pago Semanal',null,'lunes']]]
+   ['y13','Liquidar a cada cliente y registrar el pago con el comprobante de la transferencia','Control Por cobrar · Liquidar',null,'lunes','por-cobrar'],
+   ['y14','Cargar retiros, consumo, siniestros y adelantos de la semana','Pago Semanal',null,'lunes','pagos|semanal']]]
  ]},
  {u:'JOSE VIVAS',ini:'JV',corto:'José',car:'Administración',hor:'',g:[
   ['Diario',[
-   ['j1','Registrar cada gasto de la cuenta de la empresa con pantallazo y ficha','Conciliación Bancaria'],
-   ['j2','Registrar los adelantos a mensajeros','Conciliación Bancaria','Solo si hubo.'],
-   ['j3','Revisar que no haya movimientos de dinero raros o sin respaldo','Conciliación Bancaria']]],
+   ['j1','Registrar cada gasto de la cuenta de la empresa con pantallazo y ficha','Conciliación Bancaria',null,'dia','conciliacion'],
+   ['j2','Registrar los adelantos a mensajeros','Conciliación Bancaria','Solo si hubo.','dia','conciliacion'],
+   ['j3','Revisar que no haya movimientos de dinero raros o sin respaldo','Conciliación Bancaria',null,'dia','conciliacion']]],
   ['Lunes',[
-   ['j4','Generar y enviar el recibo de cobro de cada cliente (semana lunes a domingo)','Cobros a Clientes',null,'lunes'],
-   ['j5','Preparar el pago de mensajeros, con las multas ya decididas por Luis','Pago Semanal',null,'lunes'],
-   ['j6','Seguimiento a clientes con recibos sin pagar','Cobros a Clientes',null,'lunes'],
-   ['j7','Pagar a los mensajeros los retiros del mes anterior','Pago Semanal',null,'mes1']]],
-  ['Fin de mes',[['j8','Cuadrar ingresos contra gastos y pagos del mes','Cierre de Mes',null,'finmes']]]
+   ['j4','Generar y enviar el recibo de cobro de cada cliente (semana lunes a domingo)','Cobros a Clientes',null,'lunes','pagos|cobros'],
+   ['j5','Preparar el pago de mensajeros, con las multas ya decididas por Luis','Pago Semanal',null,'lunes','pagos|semanal'],
+   ['j6','Seguimiento a clientes con recibos sin pagar','Cobros a Clientes',null,'lunes','pagos|cobros'],
+   ['j7','Pagar a los mensajeros los retiros del mes anterior','Pago Semanal',null,'mes1','pagos|semanal']]],
+  ['Fin de mes',[['j8','Cuadrar ingresos contra gastos y pagos del mes','Cierre de Mes',null,'finmes','cierre']]]
  ]},
- {u:'LIZ TROMPIZ',ini:'LT',corto:'Liz',car:'Operadora · turno mañana',hor:'Lun–sáb 08:30–17:30',g:[
-  ['Al iniciar',[['l1','Confirmar que sus mensajeros enviaron los respaldos de salida de bodega','Supervisión','Felipe Jara, Jonathan Ramírez y Nicole García.'],['l1b','Revisar los avisos de inicio de ruta sin cuadrar de sus mensajeros','Checklist · Inicios de ruta']]],
-  ['Toda la jornada',[
-   ['l2','Firmar las entregas desde el panel con su propio usuario','Firmas en Vivo','Nunca entrando a la cuenta del mensajero.'],
-   ['l3','Revisar la evidencia completa de cada entrega','Firmas en Vivo','Etiqueta, fachada, entrega y datos de quien recibe.'],
-   ['l4','Seguir atrasos y reprogramados y avisar a Fernando','KPI Mensajeros'],
-   ['l5','Reportar cada falta con código y evidencia','Incidencias','Solo reporta: no gestiona ni decide.']]],
-  ['Antes de las 17:30',[['l6','Dejar el registro de firmas del turno y pasarle a Hiram lo pendiente','Firmas Operadores']]]
- ]},
- {u:'HIRAM GUARIRAPA',ini:'HG',corto:'Hiram',car:'Operador · turno tarde/noche',hor:'Lun–sáb 17:30–23:00',g:[
-  ['Al iniciar',[['h1','Recibir de Liz lo pendiente y abrir Supervisión','Supervisión','Jorge Gatica y Martín Gatica.']]],
-  ['Toda la jornada',[
-   ['h2','Firmar las entregas desde el panel con su propio usuario','Firmas en Vivo'],
-   ['h3','Revisar la evidencia completa de cada entrega','Firmas en Vivo'],
-   ['h4','Seguir a los mensajeros que siguen en ruta en la noche','KPI Mensajeros'],
-   ['h5','Reportar las faltas del turno con código y evidencia','Incidencias','Solo reporta.']]],
-  ['Al cerrar (23:00)',[
-   ['h6','Reportar los paquetes que quedaron en ruta sin estado final','Incidencias','Para que Fernando los vea en la mañana.'],
-   ['h7','Dejar el registro de firmas del turno','Firmas Operadores']]]
- ]},
+ {u:'LIZ TROMPIZ',ini:'LT',corto:'Liz',car:'Operadora · turno mañana',hor:'Lun–sáb 08:30–17:30',g:'OPERADOR'},
+ {u:'HIRAM GUARIRAPA',ini:'HG',corto:'Hiram',car:'Operador · turno tarde/noche',hor:'Lun–sáb 17:30–23:00',g:'OPERADOR'},
  {u:'LUIS DI LELLO',ini:'LD',corto:'Luis',car:'Dueño · decisiones',hor:'',g:[
   ['Lunes',[
-   ['u1','Decidir correctiva, multa o descartar, código a código','Banco de incidencias','Antes del Pago Semanal.','lunes'],
-   ['u2','Cerrar el extra por firmas de Liz e Hiram','Pago de Operadores',null,'lunes'],
-   ['u3','Revisar quién clasificó a la ruleta','Ruleta de incentivos',null,'lunes']]],
-  ['Fin de mes',[['u4','Sueldo de Liz e Hiram','Pago de Operadores',null,'finmes']]],
+   ['u1','Decidir correctiva, multa o descartar, código a código','Banco de incidencias','Antes del Pago Semanal.','lunes','banco-incidencias'],
+   ['u2','Cerrar el extra por firmas de Liz e Hiram','Pago de Operadores',null,'lunes','pagos|soporte'],
+   ['u3','Revisar quién clasificó a la ruleta','Ruleta de incentivos',null,'lunes','ruleta']]],
+  ['Fin de mes',[['u4','Sueldo de Liz e Hiram','Pago de Operadores',null,'finmes','pagos|soporte']]],
   ['Cuando haga falta',[['u5','Tarifas, precios, usuarios y permisos','Tarifas · Usuarios · Permisos','Sin fecha fija.','libre']]]
  ]}
 ];
+// Liz e Hiram hacen lo mismo, cada uno en su turno y con todos los mensajeros.
+var G_OPERADOR=[
+  ['Al iniciar el turno',[
+   ['o1','Confirmar que todos los mensajeros enviaron los respaldos de salida de bodega','Supervisión','Pantallazos de Flex y de la app interna.','dia','supervision'],
+   ['o2','Confirmar que cada mensajero salió con toda la carga escaneada en Pgso y Flex','Supervisión',null,'dia','supervision'],
+   ['o3','Revisar los avisos de inicio de ruta sin cuadrar y avisar a Fernando','Checklist · Inicios de ruta','Aparecen en la vista Todos y como aviso abajo a la derecha.','dia','checklist']]],
+  ['Toda la jornada',[
+   ['o4','Firmar las entregas desde el panel con su propio usuario','Firmas Operadores','Nunca entrando a la cuenta del mensajero.','dia','firmas'],
+   ['o5','Revisar la evidencia completa de cada entrega','Firmas en Vivo','Ahí entran las entregas en vivo con sus fotos: etiqueta, fachada, entrega y datos de quien recibe.','dia','firmas-vivo'],
+   ['o6','Seguir atrasos y reprogramados y avisar a Fernando o Yohana','KPI Mensajeros',null,'dia','ruta-vivo'],
+   ['o7','Reportar cada falta con código y evidencia','Operaciones · Incidencias',null,'dia','incidencias']]],
+  ['Al cerrar el turno',[
+   ['o8','Revisar el cierre de cada mensajero contra Flex','Cierre Flex',null,'dia','cierre-flex']]]
+];
+P.forEach(function(p){if(p.g==='OPERADOR')p.g=G_OPERADOR;});
 var DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 var K={txt:'#f1ecda',sub:'rgba(233,228,210,.7)',dim:'rgba(233,228,210,.45)',oro:'#e8c766',fila:'rgba(255,255,255,.045)',filaOn:'rgba(95,207,146,.12)',bd:'rgba(255,255,255,.09)',verde:'#5fcf92',ambar:'#f2b45a',
@@ -183,7 +184,7 @@ function Checklist(props){
               h('div',{style:{fontWeight:700,fontSize:14,color:hc?K.sub:K.txt}},t[1],t[4]==='lunes'?tag('lunes'):t[4]==='mes1'?tag('1ª semana'):t[4]==='finmes'?tag('fin de mes'):null),
               t[3]?h('div',{style:{fontSize:12.5,color:K.sub,marginTop:2}},t[3]):null,
               hc?h('div',{style:{fontSize:11.5,color:K.verde,fontWeight:800,marginTop:3}},'Marcado'+(hc.por&&norm(hc.por)!==norm(p.u)?' por '+tit(hc.por):'')+(hc.at?' · '+hora(hc.at):'')):null),
-            h('span',{style:{fontSize:11,fontWeight:800,color:K.oro,background:'rgba(232,199,102,.12)',borderRadius:6,padding:'3px 7px',whiteSpace:'nowrap',maxWidth:210,overflow:'hidden',textOverflow:'ellipsis'},title:t[2]},t[2]));}));}),
+            (t[5]&&props.irA?h('button',{type:'button',onClick:function(e){e.stopPropagation();if(t[5]==='checklist'){setSel('todos');window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}else props.irA(t[5]);},title:'Ir a '+t[2],style:{fontSize:11,fontWeight:800,color:'#1a1d13',background:K.oro,border:'none',borderRadius:6,padding:'4px 8px',whiteSpace:'nowrap',maxWidth:220,overflow:'hidden',textOverflow:'ellipsis',cursor:'pointer',fontFamily:'inherit'}},'Ir a '+t[2]+' ›'):h('span',{style:{fontSize:11,fontWeight:800,color:K.oro,background:'rgba(232,199,102,.12)',borderRadius:6,padding:'3px 7px',whiteSpace:'nowrap',maxWidth:210,overflow:'hidden',textOverflow:'ellipsis'},title:t[2]},t[2])));}));}),
       libres.length?h('div',{style:{padding:'4px 14px 8px'}},h('div',{style:{fontSize:11,fontWeight:900,letterSpacing:1.8,color:K.oro,textTransform:'uppercase',margin:'12px 4px 6px'}},'Sin fecha fija'),
         libres.map(function(t){return h('div',{key:t[0],style:{display:'flex',gap:12,padding:'8px 12px',borderRadius:12,background:K.fila,color:K.sub,fontSize:13.5}},h('div',{style:{flex:1}},t[1]),h('span',{style:{fontSize:11,fontWeight:800,color:K.oro}},t[2]));})):null,
       h('div',{style:{padding:'6px 18px 18px'}},
@@ -195,7 +196,7 @@ function Checklist(props){
   function tag(t){return h('span',{style:{marginLeft:8,fontSize:10,fontWeight:900,letterSpacing:1,textTransform:'uppercase',color:K.ambar,background:'rgba(242,180,90,.13)',borderRadius:5,padding:'2px 6px',verticalAlign:1}},t);}
 
   var flujo=h('div',{style:{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',fontSize:12.5,color:'var(--text-soft)'}},h('b',{style:{color:'var(--text,#2b2e20)'}},'Incidencias:'),
-    [['Reporta','Liz / Hiram'],['Pieza gestionada','Fernando / Yohana'],['Decide','Luis'],['Descuenta','Pago Semanal']].map(function(s,i){return h(React.Fragment,{key:s[0]},i?h('span',null,'›'):null,
+    [['Reportan','Liz, Hiram, Fernando, Yohana'],['Pieza gestionada','Fernando / Yohana'],['Decide','Luis'],['Descuenta','Pago Semanal']].map(function(s,i){return h(React.Fragment,{key:s[0]},i?h('span',null,'›'):null,
       h('span',{style:{background:'#fff',border:'1px solid rgba(43,46,32,.15)',borderRadius:8,padding:'4px 9px',color:'#2b2e20',fontWeight:800}},s[0]+' ',h('span',{style:{fontWeight:500,color:'#6b6a58'}},s[1])));}));
 
   // 03-12-2026: inicios de ruta del día (pantallazo de Flex vs PGSO)
