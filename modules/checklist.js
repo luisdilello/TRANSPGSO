@@ -15,6 +15,7 @@ var P=[
   ['Salida a ruta',[
    ['f5','Armar y revisar las rutas, con periferia','Mapas y Rutas'],
    ['f6','Confirmar que cada mensajero salió con toda la carga escaneada en Pgso y Flex','Supervisión'],
+   ['f6b','Revisar los inicios de ruta que no cuadraron (Flex vs PGSO)','Checklist · Inicios de ruta'],
    ['f7','Enviar los avisos del día a los mensajeros','Comunicados','Solo si hay avisos.']]],
   ['Durante el día',[
    ['f8','Seguir atrasos y reprogramados','KPI Mensajeros'],
@@ -54,7 +55,7 @@ var P=[
   ['Fin de mes',[['j8','Cuadrar ingresos contra gastos y pagos del mes','Cierre de Mes',null,'finmes']]]
  ]},
  {u:'LIZ TROMPIZ',ini:'LT',corto:'Liz',car:'Operadora · turno mañana',hor:'Lun–sáb 08:30–17:30',g:[
-  ['Al iniciar',[['l1','Confirmar que sus mensajeros enviaron los respaldos de salida de bodega','Supervisión','Felipe Jara, Jonathan Ramírez y Nicole García.']]],
+  ['Al iniciar',[['l1','Confirmar que sus mensajeros enviaron los respaldos de salida de bodega','Supervisión','Felipe Jara, Jonathan Ramírez y Nicole García.'],['l1b','Revisar los avisos de inicio de ruta sin cuadrar de sus mensajeros','Checklist · Inicios de ruta']]],
   ['Toda la jornada',[
    ['l2','Firmar las entregas desde el panel con su propio usuario','Firmas en Vivo','Nunca entrando a la cuenta del mensajero.'],
    ['l3','Revisar la evidencia completa de cada entrega','Firmas en Vivo','Etiqueta, fachada, entrega y datos de quien recibe.'],
@@ -108,6 +109,8 @@ function Checklist(props){
   var _d=useState({}),docs=_d[0],setDocs=_d[1];
   var _c=useState(true),cargando=_c[0],setCargando=_c[1];
   var _n=useState(''),nota=_n[0],setNota=_n[1];var _ng=useState(''),notaG=_ng[0],setNotaG=_ng[1];
+  var _ir=useState([]),inicios=_ir[0],setInicios=_ir[1];
+  useEffect(function(){var vivo=true;function c(){db.rpc('inicios_ruta_dia',{p_fecha:fecha}).then(function(r){if(vivo&&r&&Array.isArray(r.data))setInicios(r.data);},function(){});}c();var t=setInterval(function(){if(document.visibilityState==='visible')c();},30000);return function(){vivo=false;clearInterval(t);};},[fecha]);
   var notaRef=useRef(null);var editandoNota=useRef(false);
   var sem=lunes(fecha),fin=add(sem,6);
   function k(f,u){return f+'|'+norm(u);}
@@ -195,7 +198,18 @@ function Checklist(props){
     [['Reporta','Liz / Hiram'],['Pieza gestionada','Fernando / Yohana'],['Decide','Luis'],['Descuenta','Pago Semanal']].map(function(s,i){return h(React.Fragment,{key:s[0]},i?h('span',null,'›'):null,
       h('span',{style:{background:'#fff',border:'1px solid rgba(43,46,32,.15)',borderRadius:8,padding:'4px 9px',color:'#2b2e20',fontWeight:800}},s[0]+' ',h('span',{style:{fontWeight:500,color:'#6b6a58'}},s[1])));}));
 
-  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,cuerpo,flujo);
+  // 03-12-2026: inicios de ruta del día (pantallazo de Flex vs PGSO)
+  var panelInicios=sel!=='todos'?null:h('div',{style:Object.assign({},K.caja,{padding:'14px 16px'})},
+    h('div',{style:{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap',marginBottom:8}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Inicios de ruta'),
+      h('div',{style:{fontSize:12,color:K.sub,fontWeight:700}},inicios.length+(inicios.length===1?' mensajero':' mensajeros')+' · '+inicios.filter(function(x){return !x.cuadra;}).length+' sin cuadrar')),
+    inicios.length===0?h('div',{style:{fontSize:13,color:K.sub}},'Ningún mensajero ha iniciado ruta este día.'):
+    h('div',{style:{display:'flex',flexDirection:'column',gap:6}},inicios.map(function(x){return h('div',{key:x.id,style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'8px 10px',borderRadius:10,background:K.fila,borderLeft:'3px solid '+(x.cuadra?K.verde:K.ambar)}},
+      h('b',{style:{flex:'1 1 180px',fontSize:13.5}},tit(x.mensajero)),
+      h('span',{style:{fontFamily:'JetBrains Mono, monospace',fontSize:12.5}},'Flex '+(x.flex_app==null?'?':x.flex_app)+' / PGSO '+x.flex_pgso+(x.manuales?' + '+x.manuales+' man.':'')),
+      h('span',{style:{fontSize:11.5,fontWeight:900,color:x.cuadra?K.verde:K.ambar}},x.cuadra?'CUADRA':'NO CUADRA'),
+      h('span',{style:{fontSize:12,color:K.sub}},hora(x.at)+(x.lectura==='escrita'?' · escrito':'')),
+      x.captura_url&&/^https:\/\//.test(x.captura_url)?h('a',{href:x.captura_url,target:'_blank',rel:'noopener',style:{fontSize:12,fontWeight:800,color:K.oro}},'Pantallazo'):null);})));
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,cuerpo,panelInicios,flujo);
 }
 window.Checklist=Checklist;
 })();
