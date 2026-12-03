@@ -10,7 +10,7 @@ var P=[
   ['Apertura',[
    ['f1','Revisar asistencia: quién llegó y quién faltó, y redistribuir rutas si falta alguien','Supervisión',null,'dia','supervision'],
    ['f2','Revisar que toda la carga ingresada quede asignada (ningún paquete en bodega sin mensajero)','Envíos','Incluye reprogramados y paquetes de días anteriores.','dia','envios'],
-   ['f3','Armar y revisar las rutas, con periferia','Mapas y Rutas',null,'dia','mapa-rutas'],
+   ['f3','Armar y revisar las rutas, con periferia','Dashboard · Carga por comuna','Marca varias comunas para sumar lo de un mensajero.','dia','dashboard'],
    ['f4','Enviar el aviso de la mañana a los mensajeros','Comunicados',null,'dia','comunicados']]],
   ['Durante el día',[
    ['f5','Seguir atrasos y reprogramados','KPI Mensajeros',null,'dia','ruta-vivo'],
@@ -92,7 +92,7 @@ var SECCIONES=[['dashboard','Dashboard'],['envios','Envíos'],['consulta-express
  ['mensajeros','Mensajeros'],['clientes','Clientes'],['usuarios','Usuarios'],['sistema-incidencias','Listado de incidencias'],['checklist','Checklist · Inicios de ruta']];
 // Opciones de atajo por tarea: solo las secciones donde de verdad se hace esa labor.
 var OPC={
- f1:['supervision','ruta-vivo','mapa-rutas'],f2:['envios','colecta-admin','mapa-rutas'],f3:['mapa-rutas','comunas'],f4:['comunicados'],
+ f1:['supervision','ruta-vivo','mapa-rutas'],f2:['envios','colecta-admin','mapa-rutas'],f3:['dashboard','mapa-rutas','comunas'],f4:['comunicados'],
  f5:['ruta-vivo','supervision','envios'],f6:['envios','consulta-express','checklist'],f7:['incidencias'],f8:['incidencias'],f9:['comunicados'],
  f10:['ruta-vivo','envios','cierre-flex'],f11:['informes|novedades','informes|cierre'],f12:['mapa-rutas','mensajeros'],f13:['incidencias','banco-incidencias'],f14:['ruta-vivo','dashboard'],
  y1:['colecta-admin'],y2:['colecta-admin','envios'],y3:['etiquetas'],y4:['consulta-express','envios','clientes'],y5:['ruta-vivo','envios'],y6:['pagos|semanal'],
