@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261204114739;
+window.__MODULES_VERSION=20261204124755;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -6254,7 +6254,12 @@ function ImportarPDFColecta(_ref_ipdf){
                 // fecha IMPRESA en la etiqueta es POSTERIOR a la guardada y el envío ya está cerrado;
                 // si no, solo se completan los campos vacíos (el PDF prevalece en datos, no en estado).
                 var cerradoPrev=['entregado','cancelado','retorno','en_bodega_cancelado'].indexOf(curData.estado)!==-1;
-                if(env.fechaEtiqueta&&curData.fecha&&env.fechaEtiqueta>curData.fecha&&cerradoPrev){
+                // 04-12-2026 FIX (caso MR SHENG): el cliente manda en la tarde un PDF con las de la mañana + las nuevas,
+                // y Mercado Libre reimprime la etiqueta con fecha del día siguiente. Eso reabría en bodega envíos YA
+                // ENTREGADOS el mismo día. Ahora solo se trata como código reutilizado si lo guardado tiene más de
+                // 30 días; en cualquier otro caso, recargar un PDF nunca toca estado, mensajero ni fecha.
+                var _diasGuardado=curData.fecha?Math.floor((new Date(fechaHoyCL()+'T12:00:00')-new Date(curData.fecha+'T12:00:00'))/86400000):0;
+                if(env.fechaEtiqueta&&curData.fecha&&env.fechaEtiqueta>curData.fecha&&cerradoPrev&&_diasGuardado>30){
                   upd={cliente:env.cliente,destinatario:env.destinatario,telefono:env.telefono,direccion:env.direccion,
                     comuna:env.comuna,referencia:env.referencia||'',fecha:env.fecha,estado:'en_bodega',mensajero:'',
                     monto:env.monto,nota:env.nota,fuente:env.fuente};
@@ -15575,8 +15580,13 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
     if(!previewPDF.length)return;
     setGuardando(true);setMsg('Procesando '+previewPDF.length+' envíos...');
     var creados=0;var errores=0;
-    // Upserts en paralelo (8 a la vez) en vez de uno por uno - mismo fix de rendimiento que Importar PDF de Colecta Admin
+    // 04-12-2026: los códigos que ya existen no se vuelven a cargar (antes el upsert los devolvía a bodega
+    // sin mensajero aunque ya estuvieran entregados).
+    var yaExisten=new Set();
+    try{var _cods=previewPDF.map(function(r){return r.codigo;});for(var _k=0;_k<_cods.length;_k+=200){var _r=await db.from('envios').select('codigo').in('codigo',_cods.slice(_k,_k+200));(_r.data||[]).forEach(function(x){yaExisten.add(x.codigo);});}}catch(_e){}
+    var repetidos=0;
     await procesarConcurrencia(previewPDF,async function(r){
+      if(yaExisten.has(r.codigo)){repetidos++;return;}
       try{
         var nuevo={codigo:r.codigo,cliente:nombreCliente,destinatario:r.destinatario,telefono:r.telefono,direccion:r.direccion,comuna:r.comuna,referencia:r.referencia,monto:r.monto,fecha:fechaHoyCL(),estado:'en_bodega',mensajero:'',nota:r.referencia?'Ref: '+r.referencia:'',fuente:'externo',foto_etiqueta:r.foto_etiqueta,historial:[{fecha:new Date().toISOString(),estado:'en_bodega',nota:'PDF cargado por '+nombreCliente}]};
         var upsertRes=await db.from('envios').upsert({codigo:nuevo.codigo,cliente:nuevo.cliente,destinatario:nuevo.destinatario,telefono:nuevo.telefono,direccion:nuevo.direccion,comuna:nuevo.comuna,referencia:nuevo.referencia,monto:nuevo.monto,fecha:nuevo.fecha,estado:nuevo.estado,mensajero:'',nota:nuevo.nota,fuente:'externo',foto_etiqueta:nuevo.foto_etiqueta},{onConflict:'codigo'});
@@ -15593,7 +15603,7 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
     localStorage.setItem('transpgso_v2_notificaciones',JSON.stringify(notifs2.slice(0,100)));
     if(creados>0)db.from('avisos_admin').insert({tipo:'carga_pdf',cliente:nombreCliente,cantidad:creados,mensaje:creados+' envíos cargados por PDF'}).then(function(){}).catch(function(){});
     setPreviewPDF([]);
-    setMsg('✓ '+creados+' envíos cargados desde PDF'+(errores>0?' ('+errores+' errores)':''));
+    setMsg('✓ '+creados+' envíos cargados desde PDF'+(repetidos>0?' · '+repetidos+' ya estaban cargados (no se tocaron)':'')+(errores>0?' ('+errores+' errores)':''));
     setGuardando(false);
   }
 

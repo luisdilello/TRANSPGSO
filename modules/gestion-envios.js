@@ -816,8 +816,17 @@ function confirmarImportPDF(){
       // ningún aviso al admin. Ahora se juntan los códigos que fallaron y se avisa con un toast
       // al terminar, para no perder envíos importados sin que nadie se entere.
       const codigosFallidos=[];
+      // 04-12-2026: si el código ya existe en la base (aunque no esté cargado en pantalla), recargar el PDF
+      // solo actualiza los datos de la etiqueta: nunca el estado, el mensajero ni la fecha (caso MR SHENG).
+      const yaEnBase=new Set();
+      try{const cods=procesados.map(x=>x.codigo);for(let k=0;k<cods.length;k+=200){const r=await db.from('envios').select('codigo').in('codigo',cods.slice(k,k+200));(r.data||[]).forEach(x=>yaEnBase.add(x.codigo));}}catch(_e){}
       for(const e of procesados){
         try{
+          if(yaEnBase.has(e.codigo)){
+            const datos={};['destinatario','direccion','comuna','referencia','cliente'].forEach(k=>{if(e[k])datos[k]=e[k];});if(e.foto_etiqueta)datos.foto_etiqueta=e.foto_etiqueta;
+            if(Object.keys(datos).length){const _u=await db.from('envios').update(datos).eq('codigo',e.codigo);if(_u&&_u.error)throw _u.error;}
+            continue;
+          }
           const upsertData={codigo:e.codigo,cliente:e.cliente||'',destinatario:e.destinatario||'',telefono:e.telefono||'',direccion:e.direccion||'',comuna:e.comuna||'',referencia:e.referencia||'',fecha:e.fecha||fechaHoyCL(),estado:e.estado||'en_bodega',mensajero:e.mensajero||'',monto:0,en_un_cambio:false,nota:e.nota||'',fuente:'externo'};
           if(e.foto_etiqueta)upsertData.foto_etiqueta=e.foto_etiqueta;
           const _up=await db.from('envios').upsert(upsertData,{onConflict:'codigo'});if(_up&&_up.error)throw _up.error;
