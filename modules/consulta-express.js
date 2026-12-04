@@ -120,9 +120,9 @@ function ConsultaExpress(_ref_ce){
 
     modo==='individual'&&/*#__PURE__*/React.createElement('div',{style:{display:'flex',gap:8,marginBottom:20,maxWidth:460}},
       /*#__PURE__*/React.createElement('input',{className:'form-input',placeholder:'Código, destinatario o teléfono...',value:terminoInput,
-        onChange:e=>setTerminoInput(e.target.value),
-        onKeyDown:e=>{if(e.key==='Enter')buscar(terminoInput);},autoFocus:true}),
-      /*#__PURE__*/React.createElement('button',{className:'btn-primary',onClick:()=>buscar(terminoInput),disabled:buscando},buscando?'Buscando...':'Buscar')
+        onChange:window.onChangeEscaneo?window.onChangeEscaneo(setTerminoInput):e=>setTerminoInput(e.target.value),
+        onKeyDown:e=>{if(e.key==='Enter'){const t=window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(e.target.value):terminoInput;setTerminoInput(t);buscar(t);}},autoFocus:true}),
+      /*#__PURE__*/React.createElement('button',{className:'btn-primary',onClick:()=>{const t=window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(terminoInput):terminoInput;setTerminoInput(t);buscar(t);},disabled:buscando},buscando?'Buscando...':'Buscar')
     ),
 
     modo==='masivo'&&/*#__PURE__*/React.createElement('div',{style:{marginBottom:20}},

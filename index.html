@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261203185826;
+window.__MODULES_VERSION=20261204114739;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -6848,9 +6848,25 @@ function extraerCodigoQR(raw){
     if(unicos.length===1) return unicos[0];
     return null;
   }catch(e){}
+  // 04-12-2026: lector USB con la distribución de teclado distinta (ej. inglés vs latino): el QR de Flex
+  // llega desfigurado, p.ej. ¨[id[Ñ[48672752716[,[sender?id[Ñ1392799630,... Se toma el número que sigue a "id".
+  const desf=String(raw||'').match(/(?:^|[^a-z0-9_?])id[^a-z0-9]{1,5}([0-9]{10,13})(?![0-9])/i);
+  if(desf&&/sender|hash|security/i.test(raw))return desf[1];
   // No es JSON - código directo
   return validarCodigo(raw);
 }
+// Limpia lo que deja un lector USB al escanear un QR en un campo de texto: si una línea es el JSON del QR
+// (normal o desfigurado por el teclado), la reemplaza por el número de envío. Lo demás queda igual.
+function limpiarEscaneoTexto(v){
+  if(v==null)return v;var t=String(v);var QRK=/sender|hash.?code|security.?digit|"id"/i;
+  if(!QRK.test(t))return t;
+  return t.split(/\r?\n/).map(function(l){if(!QRK.test(l))return l;var c=extraerCodigoQR(l.trim());return c||l;}).join('\n');
+}
+// El lector escribe tecla por tecla: se limpia cuando termina de escribir (180 ms sin teclas).
+function onChangeEscaneo(setter,extra){var tm=null;return function(e){var v=e.target.value;setter(v);if(extra)extra(v);clearTimeout(tm);
+  tm=setTimeout(function(){setter(function(p){return limpiarEscaneoTexto(p);});},180);};}
+window.onChangeEscaneo=onChangeEscaneo;
+window.limpiarEscaneoTexto=limpiarEscaneoTexto;
 
 // ─── FLUJO COLECTA (Rider recibe paquetes en cliente y los registra) ───────
 // Función que analiza una foto de etiqueta con Claude Vision
