@@ -1,0 +1,167 @@
+// Rol "Jefe de ruta" (05-12-2026): supervisa en tiempo real, SOLO LECTURA, a los mensajeros de su equipo
+// (usuarios.equipo). Todo se lee por RPCs security definer (jefe_*), filtradas en el servidor a su equipo.
+(function(){
+var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useRef=React.useRef;
+// db: cliente Supabase global del sistema
+var C={bg:'#12150d',panel:'#1f2318',panel2:'#272c1e',bd:'rgba(255,255,255,.09)',txt:'#f1ecda',sub:'rgba(233,228,210,.68)',dim:'rgba(233,228,210,.42)',oro:'#e8c766',verde:'#5fcf92',ambar:'#f2b45a',rojo:'#ff7f6e',azul:'#7fb2ff',morado:'#c79bff'};
+var EST={entregado:['Entregado',C.verde],reprogramado:['Reprogramado',C.morado],cancelado:['Cancelado',C.rojo],en_ruta:['En ruta',C.azul],en_bodega:['En bodega',C.ambar],en_bodega_fecha:['Por fecha',C.ambar],retorno:['Retorno',C.rojo]};
+var PALETA=['#e8c766','#7fb2ff','#5fcf92','#ff9d6e','#c79bff','#6ee0e0','#ff7fb0','#b8e06e'];
+function hoyCL(){return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});}
+function D(s){return new Date(s+'T12:00:00');}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function add(s,n){var d=D(s);d.setDate(d.getDate()+n);return ymd(d);}
+function lunes(s){var d=D(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d);}
+function tit(s){return String(s||'').toLowerCase().replace(/(^|\s)\S/g,function(m){return m.toUpperCase();});}
+function corto(s){var p=tit(s).split(' ');return p[0]+(p[1]?' '+p[1][0]+'.':'');}
+function hora(iso){try{return new Date(iso).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+function hace(iso){if(!iso)return null;var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(m<1)return 'recién';if(m<60)return 'hace '+m+' min';var hh=Math.floor(m/60);return hh<24?'hace '+hh+' h '+(m%60)+' min':'hace '+Math.floor(hh/24)+' d';}
+function pct(a,b){return b?Math.round(a*1000/b)/10:0;}
+function okUrl(u){return typeof u==='string'&&/^https:\/\/tiambblslqdloeqdbhrs\.supabase\.co\/storage\/v1\/object\/public\//.test(u);}
+function fotosDe(e){var f=e.fotos_entrega;if(typeof f==='string'){try{f=JSON.parse(f);}catch(x){f=null;}}if(!Array.isArray(f)||!f.length)return {fotos:[],video:null,nota:''};var u=f[f.length-1]||{};return {fotos:(u.fotos||[]).filter(okUrl),video:okUrl(u.video)?u.video:null,nota:u.nota||''};}
+function useIntervalo(fn,ms,deps){useEffect(function(){fn();var t=setInterval(function(){if(document.visibilityState==='visible')fn();},ms);return function(){clearInterval(t);};},deps);}
+
+function Chip(t,on,fn,color){return h('button',{key:t,type:'button',onClick:fn,style:{padding:'7px 13px',borderRadius:999,border:'1px solid '+(on?(color||C.oro):C.bd),background:on?(color||C.oro):'rgba(255,255,255,.04)',color:on?'#1a1d13':C.txt,fontWeight:800,fontSize:12.5,cursor:'pointer',whiteSpace:'nowrap',fontFamily:'inherit'}},t);}
+function Caja(props){return h('div',{style:Object.assign({background:'linear-gradient(180deg,'+C.panel2+','+C.panel+')',border:'1px solid '+C.bd,borderRadius:16,padding:'14px 16px',boxShadow:'0 10px 24px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.05)'},props.style||{})},props.children);}
+function Num(v,lbl,col){return h('div',{style:{textAlign:'center',minWidth:58}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,lineHeight:1,color:col||C.txt}},v),h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:.6,color:C.sub,textTransform:'uppercase',marginTop:2}},lbl));}
+function Periodo(p){var hoy=hoyCL();var ops=[['hoy','Hoy'],['ayer','Ayer'],['semana','Esta semana'],['mes','Mes'],['rango','Rango']];
+  return h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},ops.map(function(o){return Chip(o[1],p.modo===o[0],function(){p.set(o[0]);});}),
+    p.modo==='rango'&&h('div',{style:{display:'flex',gap:6,alignItems:'center'}},
+      h('input',{type:'date',value:p.desde,max:hoy,onChange:function(e){p.setR(e.target.value,p.hasta);},style:inpSt}),h('span',{style:{color:C.sub}},'al'),
+      h('input',{type:'date',value:p.hasta,max:hoy,onChange:function(e){p.setR(p.desde,e.target.value);},style:inpSt})));}
+var inpSt={padding:'6px 8px',borderRadius:9,border:'1px solid '+C.bd,background:'rgba(0,0,0,.3)',color:C.txt,fontFamily:'inherit',fontWeight:700,colorScheme:'dark'};
+function rangoDe(modo,d,hs){var hoy=hoyCL();if(modo==='hoy')return [hoy,hoy];if(modo==='ayer'){var a=add(hoy,-1);return [a,a];}if(modo==='semana')return [lunes(hoy),hoy];if(modo==='mes')return [hoy.slice(0,8)+'01',hoy];return [d||hoy,hs||hoy];}
+
+// ── INICIO: resumen del día por mensajero ──
+function Inicio(p){var _r=useState(null),res=_r[0],setRes=_r[1];var hoy=hoyCL();
+  useIntervalo(function(){db.rpc('jefe_resumen',{p_desde:hoy,p_hasta:hoy}).then(function(r){if(r.data)setRes(r.data);});},30000,[]);
+  if(!res)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
+  var t={e:0,r:0,c:0,ru:0,i:0};res.forEach(function(x){t.e+=x.entregados_hoy;t.r+=x.reprogramados;t.c+=x.cancelados;t.ru+=x.en_ruta_ahora;t.i+=x.incidencias;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(Caja,{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',justifyContent:'space-between'}},
+      h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Tu equipo hoy'),h('div',{style:{fontSize:12,color:C.sub}},res.length+' mensajeros · se actualiza solo')),
+      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},Num(t.e,'Entregados',C.verde),Num(t.ru,'En ruta',C.azul),Num(t.r,'Reprog.',C.morado),Num(t.i,'Incidencias',t.i?C.ambar:C.txt))),
+    h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:10}},res.map(function(x,i){
+      var tot=x.entregados_hoy+x.reprogramados+x.cancelados;var ef=pct(x.entregados_hoy,tot);var ult=x.ultima_gestion;var min=ult?(Date.now()-new Date(ult).getTime())/60000:1e9;
+      var colU=min<30?C.verde:min<90?C.ambar:C.rojo;
+      return h('button',{key:x.mensajero,type:'button',onClick:function(){p.ver(x.mensajero);},style:{textAlign:'left',cursor:'pointer',fontFamily:'inherit',color:C.txt,background:'linear-gradient(180deg,'+C.panel2+','+C.panel+')',border:'1px solid '+C.bd,borderTop:'3px solid '+PALETA[i%PALETA.length],borderRadius:16,padding:'12px 14px',display:'flex',flexDirection:'column',gap:8}},
+        h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}},h('b',{style:{fontSize:15}},tit(x.mensajero)),
+          h('span',{style:{fontSize:11,fontWeight:800,color:colU}},ult?'Última gestión '+hace(ult):'Sin gestiones hoy')),
+        h('div',{style:{display:'flex',justifyContent:'space-between'}},Num(x.entregados_hoy,'Entregados',C.verde),Num(x.en_ruta_ahora,'En ruta',C.azul),Num(x.reprogramados,'Reprog.',C.morado),Num(x.incidencias,'Incid.',x.incidencias?C.ambar:C.dim)),
+        h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('div',{style:{flex:1,height:7,borderRadius:5,background:'rgba(255,255,255,.1)',overflow:'hidden'}},h('div',{style:{width:ef+'%',height:'100%',background:ef>=95?C.verde:ef>=85?C.ambar:C.rojo}})),
+          h('span',{style:{fontFamily:'JetBrains Mono',fontSize:11.5,color:C.sub}},tot?'Ef. '+ef+'%':'Ef. —')));})));}
+
+// ── ENTREGAS: cantidades por período ──
+function Entregas(){var _m=useState('semana'),modo=_m[0],setModo=_m[1];var hoy=hoyCL();var _d=useState(lunes(hoy)),desde=_d[0],setDesde=_d[1];var _h=useState(hoy),hasta=_h[0],setHasta=_h[1];
+  var _r=useState(null),res=_r[0],setRes=_r[1];var rg=rangoDe(modo,desde,hasta);
+  useIntervalo(function(){setRes(null);db.rpc('jefe_resumen',{p_desde:rg[0],p_hasta:rg[1]}).then(function(r){if(r.data)setRes(r.data);});},60000,[rg[0],rg[1]]);
+  var th={padding:'8px 10px',fontSize:10.5,fontWeight:900,letterSpacing:.8,color:C.oro,textTransform:'uppercase',textAlign:'right',borderBottom:'1px solid '+C.bd,whiteSpace:'nowrap'};
+  var td={padding:'9px 10px',fontSize:13,textAlign:'right',borderBottom:'1px solid rgba(255,255,255,.05)',fontFamily:'JetBrains Mono'};
+  var dias=[];if(res){for(var s=rg[0];s<=rg[1]&&dias.length<31;s=add(s,1))dias.push(s);}
+  var t={e:0,r:0,c:0,n:0};(res||[]).forEach(function(x){t.e+=x.entregados;t.r+=x.reprogramados;t.c+=x.cancelados;t.n+=x.total;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(Caja,null,h(Periodo,{modo:modo,set:setModo,desde:desde,hasta:hasta,setR:function(a,b){setDesde(a);setHasta(b<a?a:b);}}),
+      h('div',{style:{fontSize:12,color:C.sub,marginTop:8}},'Del '+rg[0].split('-').reverse().join('-')+' al '+rg[1].split('-').reverse().join('-')+' · por fecha de recepción del paquete')),
+    !res?h('div',{style:{color:C.sub,padding:14}},'Cargando…'):
+    h(Caja,{style:{padding:0,overflowX:'auto'}},h('table',{style:{width:'100%',borderCollapse:'collapse',minWidth:560,color:C.txt}},
+      h('thead',null,h('tr',null,h('th',{style:Object.assign({},th,{textAlign:'left'})},'Mensajero'),h('th',{style:th},'Entregados'),h('th',{style:th},'Reprog.'),h('th',{style:th},'Cancel.'),h('th',{style:th},'Total'),h('th',{style:th},'Ef. total'),h('th',{style:th},'Ef. operativa'))),
+      h('tbody',null,res.map(function(x){var op=x.entregados+x.reprogramados+x.cancelados;return h('tr',{key:x.mensajero},
+        h('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:800})},tit(x.mensajero)),h('td',{style:Object.assign({},td,{color:C.verde,fontWeight:800})},x.entregados),h('td',{style:Object.assign({},td,{color:C.morado})},x.reprogramados),
+        h('td',{style:Object.assign({},td,{color:C.rojo})},x.cancelados),h('td',{style:td},x.total),h('td',{style:td},pct(x.entregados,x.total)+'%'),h('td',{style:td},pct(x.entregados,op)+'%'));}),
+        h('tr',null,h('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:900,color:C.oro})},'TOTAL'),h('td',{style:Object.assign({},td,{fontWeight:900,color:C.verde})},t.e),h('td',{style:td},t.r),h('td',{style:td},t.c),h('td',{style:td},t.n),h('td',{style:td},pct(t.e,t.n)+'%'),h('td',{style:td},pct(t.e,t.e+t.r+t.c)+'%'))))),
+    res&&dias.length>1&&h(Caja,{style:{padding:0,overflowX:'auto'}},h('div',{style:{padding:'12px 14px 4px',fontFamily:'Bebas Neue',fontSize:18,letterSpacing:1,color:'#fff'}},'Entregados por día'),
+      h('table',{style:{borderCollapse:'collapse',color:C.txt,minWidth:'100%'}},h('thead',null,h('tr',null,h('th',{style:Object.assign({},th,{textAlign:'left'})},''),dias.map(function(d){var dd=D(d);return h('th',{key:d,style:th},['Do','Lu','Ma','Mi','Ju','Vi','Sá'][dd.getDay()]+' '+dd.getDate());}))),
+        h('tbody',null,res.map(function(x){var mx=Math.max.apply(null,dias.map(function(d){return (x.por_dia||{})[d]||0;}).concat([1]));return h('tr',{key:x.mensajero},h('td',{style:Object.assign({},td,{textAlign:'left',fontFamily:'inherit',fontWeight:800,whiteSpace:'nowrap'})},corto(x.mensajero)),
+          dias.map(function(d){var v=(x.por_dia||{})[d]||0;return h('td',{key:d,style:Object.assign({},td,{background:v?'rgba(95,207,146,'+(0.08+0.32*v/mx)+')':'transparent',color:v?C.txt:C.dim})},v||'·');}));})))));}
+
+// ── FIRMAS EN VIVO: gestiones del equipo con fotos ──
+function Vivo(p){var _l=useState(null),lista=_l[0],setLista=_l[1];var _f=useState(p.filtro||''),fil=_f[0],setFil=_f[1];var _v=useState(null),visor=_v[0],setVisor=_v[1];
+  useEffect(function(){setFil(p.filtro||'');},[p.filtro]);
+  useIntervalo(function(){var desde=new Date(hoyCL()+'T00:00:00-03:00').toISOString();db.rpc('jefe_gestiones',{p_desde:desde,p_limit:200}).then(function(r){if(r.data)setLista(r.data);});},20000,[]);
+  var vis=(lista||[]).filter(function(e){return !fil||String(e.mensajero).toUpperCase()===fil;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h('div',{style:{display:'flex',gap:6,overflowX:'auto',paddingBottom:2}},Chip('Todos',!fil,function(){setFil('');}),(p.equipo||[]).map(function(m){return Chip(corto(m),fil===m,function(){setFil(m);});})),
+    !lista?h('div',{style:{color:C.sub,padding:14}},'Cargando…'):vis.length===0?h(Caja,null,h('div',{style:{color:C.sub}},'Todavía no hay gestiones hoy.')):
+    h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))',gap:10}},vis.map(function(e){var f=fotosDe(e);var es=EST[e.estado]||[e.estado,C.sub];
+      return h(Caja,{key:e.codigo+e.updated_at,style:{padding:12,display:'flex',flexDirection:'column',gap:8,borderLeft:'3px solid '+es[1]}},
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}},h('b',{style:{fontSize:14}},tit(e.mensajero)),h('span',{style:{fontSize:11.5,fontWeight:900,color:es[1]}},es[0].toUpperCase()+' · '+hora(e.updated_at))),
+        h('div',{style:{fontSize:12.5,color:C.sub,lineHeight:1.4}},h('span',{style:{fontFamily:'JetBrains Mono',color:C.txt}},e.codigo),' · '+(e.comuna||''),h('br'),tit(e.destinatario||'')+(e.direccion?' · '+e.direccion:'')),
+        f.nota?h('div',{style:{fontSize:12.5,color:C.txt,background:'rgba(0,0,0,.25)',borderRadius:8,padding:'6px 9px'}},f.nota):null,
+        f.fotos.length?h('div',{style:{display:'flex',gap:6,overflowX:'auto'}},f.fotos.map(function(u,i){return h('img',{key:u,src:u,loading:'lazy',alt:'Foto '+(i+1),onClick:function(){setVisor({fotos:f.fotos,i:i});},style:{width:84,height:84,objectFit:'cover',borderRadius:9,cursor:'zoom-in',border:'1px solid '+C.bd,flexShrink:0}});})):
+          h('div',{style:{fontSize:12,color:e.estado==='entregado'?C.rojo:C.dim,fontWeight:700}},e.estado==='entregado'?'Sin fotos':'Sin fotos (no es entrega)'),
+        f.video?h('a',{href:f.video,target:'_blank',rel:'noopener',style:{fontSize:12.5,fontWeight:800,color:C.oro}},'Ver video de la entrega'):null);})),
+    visor&&h('div',{onClick:function(ev){if(ev.target===ev.currentTarget)setVisor(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(0,0,0,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:10,padding:12}},
+      h('img',{src:visor.fotos[visor.i],alt:'Foto',style:{maxWidth:'100%',maxHeight:'80vh',objectFit:'contain',borderRadius:10}}),
+      h('div',{style:{display:'flex',gap:8}},visor.fotos.length>1&&Chip('Anterior',false,function(){setVisor({fotos:visor.fotos,i:(visor.i-1+visor.fotos.length)%visor.fotos.length});}),
+        Chip('Cerrar',true,function(){setVisor(null);}),visor.fotos.length>1&&Chip('Siguiente',false,function(){setVisor({fotos:visor.fotos,i:(visor.i+1)%visor.fotos.length});}))));}
+
+// ── INCIDENCIAS: solo lectura ──
+function Incidencias(p){var _m=useState('semana'),modo=_m[0],setModo=_m[1];var hoy=hoyCL();var _d=useState(lunes(hoy)),desde=_d[0],setDesde=_d[1];var _h=useState(hoy),hasta=_h[0],setHasta=_h[1];
+  var _r=useState(null),res=_r[0],setRes=_r[1];var _f=useState(''),fil=_f[0],setFil=_f[1];var rg=rangoDe(modo,desde,hasta);
+  useIntervalo(function(){setRes(null);db.rpc('jefe_incidencias',{p_desde:rg[0],p_hasta:rg[1]}).then(function(r){if(r.data)setRes(r.data);});},60000,[rg[0],rg[1]]);
+  var vis=(res||[]).filter(function(x){return !fil||String(x.mensajero).toUpperCase()===fil;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(Caja,null,h(Periodo,{modo:modo,set:setModo,desde:desde,hasta:hasta,setR:function(a,b){setDesde(a);setHasta(b<a?a:b);}}),
+      h('div',{style:{display:'flex',gap:6,overflowX:'auto',marginTop:10}},Chip('Todos',!fil,function(){setFil('');}),(p.equipo||[]).map(function(m){var n=(res||[]).filter(function(x){return String(x.mensajero).toUpperCase()===m;}).length;return Chip(corto(m)+' · '+n,fil===m,function(){setFil(m);});}))),
+    !res?h('div',{style:{color:C.sub,padding:14}},'Cargando…'):vis.length===0?h(Caja,null,h('div',{style:{color:C.verde,fontWeight:800}},'Sin incidencias en este período.')):
+    vis.map(function(x){var ev=Array.isArray(x.evidencias)?x.evidencias:[];var est=x.decision?(x.decision==='descartar'||x.decision==='descartada'?'Descartada':x.decision==='correctiva'?'Correctiva':x.decision==='multa'?'Con descuento':tit(x.decision)):x.resuelto?'Gestionada':'En revisión';
+      return h(Caja,{key:x.id,style:{padding:12,borderLeft:'3px solid '+C.ambar,display:'flex',flexDirection:'column',gap:6}},
+        h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}},h('b',{style:{fontSize:14}},tit(x.mensajero)),h('span',{style:{fontSize:11.5,fontWeight:800,color:C.sub}},String(x.fecha).split('-').reverse().join('-')+' · '+est)),
+        h('div',{style:{fontWeight:800,color:C.ambar,fontSize:13.5}},x.motivo||'Incidencia'),
+        x.comentario?h('div',{style:{fontSize:13,color:C.txt}},x.comentario):null,
+        x.codigo?h('div',{style:{fontSize:12,color:C.sub}},'Código ',h('span',{style:{fontFamily:'JetBrains Mono',color:C.txt}},x.codigo),x.comuna?' · '+x.comuna:''):null,
+        ev.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},ev.map(function(u,i){var url=typeof u==='string'?u:(u&&(u.url||u.publicUrl));return okUrl(url)?h('a',{key:i,href:url,target:'_blank',rel:'noopener',style:{fontSize:12,fontWeight:800,color:C.oro}},'Evidencia '+(i+1)):null;})):null);}),
+    h('div',{style:{fontSize:11.5,color:C.dim}},'Solo lectura. Las decisiones y descuentos los maneja la administración.'));}
+
+// ── MAPA ──
+var COORDS={};
+function Mapa(p){var _f=useState(hoyCL()),fecha=_f[0],setFecha=_f[1];var _l=useState(null),lista=_l[0],setLista=_l[1];var _s=useState(''),fil=_s[0],setFil=_s[1];var _g=useState(''),msg=_g[0],setMsg=_g[1];
+  var ref=useRef(null),mapa=useRef(null),marks=useRef([]),info=useRef(null),sesion=useRef(0);
+  useIntervalo(function(){db.rpc('jefe_mapa',{p_fecha:fecha}).then(function(r){if(r.data)setLista(r.data);});},60000,[fecha]);
+  useEffect(function(){if(!window.google||!window.google.maps||!ref.current||mapa.current)return;mapa.current=new google.maps.Map(ref.current,{center:{lat:-33.45,lng:-70.65},zoom:11,gestureHandling:'greedy',mapTypeControl:false,streetViewControl:false,
+    styles:[{elementType:'geometry',stylers:[{color:'#242a1c'}]},{elementType:'labels.text.fill',stylers:[{color:'#cfc9b2'}]},{elementType:'labels.text.stroke',stylers:[{color:'#15180f'}]},{featureType:'road',elementType:'geometry',stylers:[{color:'#3a4130'}]},{featureType:'water',stylers:[{color:'#16202a'}]},{featureType:'poi',stylers:[{visibility:'off'}]}]});info.current=new google.maps.InfoWindow();});
+  useEffect(function(){var m=mapa.current;if(!m||!lista)return;var mi=++sesion.current;marks.current.forEach(function(x){x.setMap(null);});marks.current=[];
+    var eq=p.equipo||[];var vis=lista.filter(function(e){return !fil||String(e.mensajero).toUpperCase()===fil;});var bounds=new google.maps.LatLngBounds();var n=0;
+    function poner(e,lat,lng){if(mi!==sesion.current)return;var i=Math.max(0,eq.indexOf(String(e.mensajero).toUpperCase()));var col=e.estado==='entregado'?C.verde:e.estado==='reprogramado'?C.morado:e.estado==='cancelado'?C.rojo:PALETA[i%PALETA.length];
+      var mk=new google.maps.Marker({position:{lat:lat,lng:lng},map:m,title:e.codigo,icon:{path:google.maps.SymbolPath.CIRCLE,scale:e.estado==='en_ruta'?7:6,fillColor:col,fillOpacity:.95,strokeColor:'#111',strokeWeight:1.5}});
+      mk.addListener('click',function(){var d=document.createElement('div');d.style.cssText='font-family:DM Sans,sans-serif;color:#222;font-size:13px;max-width:240px';var es=(EST[e.estado]||[e.estado])[0];
+        [[tit(e.mensajero),'700'],[es+' · '+e.codigo,'600'],[(e.direccion||'')+(e.comuna?', '+e.comuna:''),'400']].forEach(function(r){var x=document.createElement('div');x.textContent=r[0];x.style.fontWeight=r[1];d.appendChild(x);});info.current.setContent(d);info.current.open(m,mk);});
+      marks.current.push(mk);bounds.extend({lat:lat,lng:lng});n++;}
+    var falta=[];vis.forEach(function(e){if(e.lat&&e.lng)poner(e,+e.lat,+e.lng);else if(COORDS[e.codigo])poner(e,COORDS[e.codigo].lat,COORDS[e.codigo].lng);else if(e.direccion)falta.push(e);});
+    if(n)m.fitBounds(bounds);
+    var lim=falta.slice(0,120);setMsg(lim.length?'Ubicando '+lim.length+' direcciones…':'');if(!lim.length)return;var g=new google.maps.Geocoder();var k=0;
+    (function sig(){if(mi!==sesion.current)return;if(k>=lim.length){setMsg(falta.length>lim.length?'Se muestran '+(n)+' puntos (hay más sin ubicar).':'');if(n)m.fitBounds(bounds);return;}var e=lim[k++];
+      g.geocode({address:e.direccion+', '+(e.comuna||'')+', Región Metropolitana, Chile'},function(rs,st){if(st==='OK'&&rs[0]){var l=rs[0].geometry.location;COORDS[e.codigo]={lat:l.lat(),lng:l.lng()};poner(e,l.lat(),l.lng());}setTimeout(sig,140);});})();},[lista,fil]);
+  var cuenta=function(est){return (lista||[]).filter(function(e){return (!fil||String(e.mensajero).toUpperCase()===fil)&&e.estado===est;}).length;};
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:10}},
+    h(Caja,{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}},h('input',{type:'date',value:fecha,max:hoyCL(),onChange:function(e){if(e.target.value)setFecha(e.target.value);},style:inpSt}),
+      h('div',{style:{display:'flex',gap:6,overflowX:'auto'}},Chip('Todos',!fil,function(){setFil('');}),(p.equipo||[]).map(function(m,i){return Chip(corto(m),fil===m,function(){setFil(m);},PALETA[i%PALETA.length]);})),
+      h('div',{style:{marginLeft:'auto',display:'flex',gap:10,fontSize:12,fontWeight:800}},h('span',{style:{color:C.verde}},'Entregados '+cuenta('entregado')),h('span',{style:{color:C.morado}},'Reprog. '+cuenta('reprogramado')),h('span',{style:{color:C.azul}},'En ruta '+cuenta('en_ruta')))),
+    msg?h('div',{style:{fontSize:12,color:C.sub}},msg):null,
+    window.google&&window.google.maps?h('div',{ref:ref,style:{height:'62vh',minHeight:360,borderRadius:16,overflow:'hidden',border:'1px solid '+C.bd}}):h(Caja,null,h('div',{style:{color:C.sub}},'El mapa no cargó. Revisa la conexión y recarga.')),
+    h('div',{style:{fontSize:11.5,color:C.dim}},'Verde: entregado · Morado: reprogramado · Rojo: cancelado · Color del mensajero: en ruta o pendiente.'));}
+
+function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),infoE=_i[0],setInfo=_i[1];var _e=useState(''),err=_e[0],setErr=_e[1];
+  var _t=useState(function(){try{return localStorage.getItem('jefe_tab')||'inicio';}catch(e){return 'inicio';}}),tab=_t[0],setTab=_t[1];var _fv=useState(''),filVivo=_fv[0],setFilVivo=_fv[1];
+  useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
+  function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
+  var eq=(infoE&&infoE.equipo)||[];
+  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['incidencias','Incidencias'],['mapa','Mapa']];
+  return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
+    h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
+      h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
+        h('div',{style:{marginRight:'auto',lineHeight:1.1}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:2.5,color:C.oro}},'TRANSPGSO'),
+          h('div',{style:{fontSize:11,letterSpacing:1.6,color:'#d9d3bd',textTransform:'uppercase'}},'Jefe de ruta · '+tit(usuario.nombre||''))),
+        h('button',{type:'button',onClick:props.onLogout,style:{padding:'7px 12px',borderRadius:9,border:'1px solid rgba(232,199,102,.4)',background:'rgba(255,255,255,.06)',color:C.txt,fontWeight:800,cursor:'pointer',fontFamily:'inherit'}},'Salir')),
+      h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'0 max(14px,env(safe-area-inset-left)) 10px',display:'flex',gap:6,overflowX:'auto'}},TABS.map(function(t){return Chip(t[1],tab===t[0],function(){ir(t[0]);});}))),
+    h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'14px max(14px,env(safe-area-inset-left)) 40px'}},
+      err?h(Caja,null,h('div',{style:{color:C.rojo,fontWeight:800}},'No se pudo abrir: '+err)):
+      !infoE?h('div',{style:{color:C.sub}},'Cargando…'):
+      eq.length===0?h(Caja,null,h('div',{style:{color:C.ambar,fontWeight:800}},'Todavía no tienes mensajeros asignados. Pide a la administración que te asigne tu equipo.')):
+      tab==='inicio'?h(Inicio,{equipo:eq,ver:function(m){setFilVivo(m);ir('vivo');}}):
+      tab==='vivo'?h(Vivo,{equipo:eq,filtro:filVivo}):
+      tab==='entregas'?h(Entregas,{equipo:eq}):
+      tab==='incidencias'?h(Incidencias,{equipo:eq}):
+      h(Mapa,{equipo:eq})));
+}
+window.JefeRutaApp=JefeRutaApp;
+})();
