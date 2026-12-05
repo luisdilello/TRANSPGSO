@@ -527,7 +527,7 @@ function RetirosResumenDia(props){
 // Informe de operadores (30-10-2026): piezas reportadas desde Firmas en Vivo con "Agregar al
 // informe". Vista del día y de la semana (lunes a domingo), con copiar códigos / listado y Excel.
 // ═════════════════════════════════════════════════════════════════════════════════════
-function lunesDe(f){var d=new Date(f+'T12:00:00');var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.toISOString().slice(0,10);}
+function lunesDeStr(f){var d=new Date(f+'T12:00:00');var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.toISOString().slice(0,10);}
 function sumarDias(f,n){var d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
 function dmy(f){return f?f.split('-').reverse().join('-'):'';}
 function copiarTexto(txt,toast,msg){
@@ -843,7 +843,7 @@ function ReportesOperadorPanel(props){
         React.createElement('span',{style:{fontSize:11,color:'var(--text-soft)'}},'hasta'),
         React.createElement('input',{type:'date',className:'form-input',value:rHasta,onChange:function(e){if(e.target.value)setRHasta(e.target.value);},style:{width:150}}),
         React.createElement('button',{className:'filter-btn',onClick:function(){setRDesde(fechaHoyCL());setRHasta(fechaHoyCL());}},'Hoy'),
-        React.createElement('button',{className:'filter-btn',onClick:function(){setRDesde(lunesDe(fechaHoyCL()));setRHasta(fechaHoyCL());}},'Esta semana'),
+        React.createElement('button',{className:'filter-btn',onClick:function(){setRDesde(lunesDeStr(fechaHoyCL()));setRHasta(fechaHoyCL());}},'Esta semana'),
         React.createElement('button',{className:'filter-btn',onClick:function(){setRDesde(sumarDias(fechaHoyCL(),-29));setRHasta(fechaHoyCL());}},'30 días'))
     ),
     React.createElement('div',{style:{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap',marginBottom:10}},
