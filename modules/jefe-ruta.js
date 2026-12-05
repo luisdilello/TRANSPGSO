@@ -112,12 +112,44 @@ function Incidencias(p){var _m=useState('semana'),modo=_m[0],setModo=_m[1];var h
         ev.length?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},ev.map(function(u,i){var url=typeof u==='string'?u:(u&&(u.url||u.publicUrl));return okUrl(url)?h('a',{key:i,href:url,target:'_blank',rel:'noopener',style:{fontSize:12,fontWeight:800,color:C.oro}},'Evidencia '+(i+1)):null;})):null);}),
     h('div',{style:{fontSize:11.5,color:C.dim}},'Solo lectura. Las decisiones y descuentos los maneja la administración.'));}
 
+// ── BUSCAR: por código, dirección, destinatario, comuna, teléfono o cliente ──
+function Buscar(p){var _q=useState(''),q=_q[0],setQ=_q[1];var _r=useState(null),res=_r[0],setRes=_r[1];var _c=useState(false),carg=_c[0],setCarg=_c[1];var _v=useState(null),visor=_v[0],setVisor=_v[1];var seq=useRef(0);
+  function limpiar(v){try{return window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(v):v;}catch(e){return v;}}
+  useEffect(function(){var t=String(q).trim();if(t.length<3){setRes(null);return;}var mi=++seq.current;setCarg(true);
+    var tm=setTimeout(function(){db.rpc('jefe_buscar',{p_q:limpiar(t)}).then(function(r){if(mi!==seq.current)return;setCarg(false);setRes(r.data||[]);});},350);return function(){clearTimeout(tm);};},[q]);
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(Caja,null,h('input',{type:'search',autoFocus:true,value:q,placeholder:'Código, dirección, destinatario, comuna, teléfono o cliente',onChange:function(e){setQ(e.target.value);},
+      style:Object.assign({},inpSt,{width:'100%',boxSizing:'border-box',padding:'12px 14px',fontSize:15})}),
+      h('div',{style:{fontSize:11.5,color:C.dim,marginTop:6}},'Busca en los envíos de tu equipo de los últimos 4 meses. Escribe al menos 3 letras o números.')),
+    carg?h('div',{style:{color:C.sub,padding:'0 4px'}},'Buscando…'):
+    res&&res.length===0?h(Caja,null,h('div',{style:{color:C.sub}},'Sin resultados en los envíos de tu equipo.')):
+    res?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))',gap:10}},res.map(function(e){var f=fotosDe(e);var es=EST[e.estado]||[e.estado,C.sub];
+      return h(Caja,{key:e.codigo,style:{padding:12,display:'flex',flexDirection:'column',gap:7,borderLeft:'3px solid '+es[1]}},
+        h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}},h('span',{style:{fontFamily:'JetBrains Mono',fontWeight:800,fontSize:14}},e.codigo),h('span',{style:{fontSize:11.5,fontWeight:900,color:es[1]}},es[0].toUpperCase())),
+        h('div',{style:{fontSize:12.5,color:C.sub,lineHeight:1.45}},
+          h('div',null,h('b',{style:{color:C.txt}},tit(e.destinatario||'Sin destinatario'))),
+          h('div',null,(e.direccion||'')+(e.comuna?' · '+tit(e.comuna):'')),
+          e.referencia?h('div',null,'Ref: '+e.referencia):null,
+          h('div',null,'Mensajero: '+tit(e.mensajero||'')+' · Cliente: '+(e.cliente||'')),
+          h('div',null,'Fecha '+(e.fecha||'')+(e.updated_at?' · último cambio '+new Date(e.updated_at).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''))),
+        f.nota||e.nota?h('div',{style:{fontSize:12.5,color:C.txt,background:'rgba(0,0,0,.25)',borderRadius:8,padding:'6px 9px'}},f.nota||e.nota):null,
+        f.fotos.length?h('div',{style:{display:'flex',gap:6,overflowX:'auto'}},f.fotos.map(function(u,i){return h('img',{key:u,src:u,loading:'lazy',alt:'Foto '+(i+1),onClick:function(){setVisor({fotos:f.fotos,i:i});},style:{width:76,height:76,objectFit:'cover',borderRadius:9,cursor:'zoom-in',border:'1px solid '+C.bd,flexShrink:0}});})):null,
+        f.video?h('a',{href:f.video,target:'_blank',rel:'noopener',style:{fontSize:12.5,fontWeight:800,color:C.oro}},'Ver video de la entrega'):null);})):null,
+    visor&&h('div',{onClick:function(ev){if(ev.target===ev.currentTarget)setVisor(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(0,0,0,.92)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:10,padding:12}},
+      h('img',{src:visor.fotos[visor.i],alt:'Foto',style:{maxWidth:'100%',maxHeight:'80vh',objectFit:'contain',borderRadius:10}}),
+      h('div',{style:{display:'flex',gap:8}},visor.fotos.length>1&&Chip('Anterior',false,function(){setVisor({fotos:visor.fotos,i:(visor.i-1+visor.fotos.length)%visor.fotos.length});}),
+        Chip('Cerrar',true,function(){setVisor(null);}),visor.fotos.length>1&&Chip('Siguiente',false,function(){setVisor({fotos:visor.fotos,i:(visor.i+1)%visor.fotos.length});}))));}
+
 // ── MAPA ──
 var COORDS={};
 function Mapa(p){var _f=useState(hoyCL()),fecha=_f[0],setFecha=_f[1];var _l=useState(null),lista=_l[0],setLista=_l[1];var _s=useState(''),fil=_s[0],setFil=_s[1];var _g=useState(''),msg=_g[0],setMsg=_g[1];
-  var ref=useRef(null),mapa=useRef(null),marks=useRef([]),info=useRef(null),sesion=useRef(0);
+  var ref=useRef(null),mapa=useRef(null),marks=useRef([]),info=useRef(null),sesion=useRef(0),rid=useRef({});
+  var _gm=useState(!!(window.google&&window.google.maps)),gOk=_gm[0],setGOk=_gm[1];var _gt=useState(0),gTry=_gt[0],setGTry=_gt[1];
+  useEffect(function(){if(gOk)return;var t=setInterval(function(){if(window.google&&window.google.maps){setGOk(true);clearInterval(t);}else setGTry(function(x){return x+1;});},500);return function(){clearInterval(t);};},[gOk]);
+  var _u=useState([]),ubic=_u[0],setUbic=_u[1];
+  useIntervalo(function(){db.rpc('jefe_ubicaciones').then(function(r){if(r.data)setUbic(r.data);});},15000,[]);
   useIntervalo(function(){db.rpc('jefe_mapa',{p_fecha:fecha}).then(function(r){if(r.data)setLista(r.data);});},60000,[fecha]);
-  useEffect(function(){if(!window.google||!window.google.maps||!ref.current||mapa.current)return;mapa.current=new google.maps.Map(ref.current,{center:{lat:-33.45,lng:-70.65},zoom:11,gestureHandling:'greedy',mapTypeControl:false,streetViewControl:false,
+  useEffect(function(){if(!gOk||!ref.current||mapa.current)return;mapa.current=new google.maps.Map(ref.current,{center:{lat:-33.45,lng:-70.65},zoom:11,gestureHandling:'greedy',mapTypeControl:false,streetViewControl:false,
     styles:[{elementType:'geometry',stylers:[{color:'#242a1c'}]},{elementType:'labels.text.fill',stylers:[{color:'#cfc9b2'}]},{elementType:'labels.text.stroke',stylers:[{color:'#15180f'}]},{featureType:'road',elementType:'geometry',stylers:[{color:'#3a4130'}]},{featureType:'water',stylers:[{color:'#16202a'}]},{featureType:'poi',stylers:[{visibility:'off'}]}]});info.current=new google.maps.InfoWindow();});
   useEffect(function(){var m=mapa.current;if(!m||!lista)return;var mi=++sesion.current;marks.current.forEach(function(x){x.setMap(null);});marks.current=[];
     var eq=p.equipo||[];var vis=lista.filter(function(e){return !fil||String(e.mensajero).toUpperCase()===fil;});var bounds=new google.maps.LatLngBounds();var n=0;
@@ -130,22 +162,40 @@ function Mapa(p){var _f=useState(hoyCL()),fecha=_f[0],setFecha=_f[1];var _l=useS
     if(n)m.fitBounds(bounds);
     var lim=falta.slice(0,120);setMsg(lim.length?'Ubicando '+lim.length+' direcciones…':'');if(!lim.length)return;var g=new google.maps.Geocoder();var k=0;
     (function sig(){if(mi!==sesion.current)return;if(k>=lim.length){setMsg(falta.length>lim.length?'Se muestran '+(n)+' puntos (hay más sin ubicar).':'');if(n)m.fitBounds(bounds);return;}var e=lim[k++];
-      g.geocode({address:e.direccion+', '+(e.comuna||'')+', Región Metropolitana, Chile'},function(rs,st){if(st==='OK'&&rs[0]){var l=rs[0].geometry.location;COORDS[e.codigo]={lat:l.lat(),lng:l.lng()};poner(e,l.lat(),l.lng());}setTimeout(sig,140);});})();},[lista,fil]);
+      g.geocode({address:e.direccion+', '+(e.comuna||'')+', Región Metropolitana, Chile'},function(rs,st){if(st==='OK'&&rs[0]){var l=rs[0].geometry.location;COORDS[e.codigo]={lat:l.lat(),lng:l.lng()};poner(e,l.lat(),l.lng());}setTimeout(sig,140);});})();},[lista,fil,gOk]);
+  var esHoy=fecha===hoyCL();
+  useEffect(function(){var m=mapa.current;if(!m)return;var eq=p.equipo||[];var vivos={};
+    (esHoy?ubic:[]).forEach(function(u){var nom=String(u.mensajero).toUpperCase();if(fil&&nom!==fil)return;vivos[nom]=1;var i=Math.max(0,eq.indexOf(nom));var col=PALETA[i%PALETA.length];
+      var min=(Date.now()-new Date(u.updated_at).getTime())/60000;var viejo=min>15||u.activo===false;var pos={lat:+u.lat,lng:+u.lng};
+      var ini=tit(nom).split(' ').map(function(x){return x[0]||'';}).join('').slice(0,2);
+      var icon={path:'M0-30c-8 0-14 6-14 14 0 10 14 22 14 22s14-12 14-22c0-8-6-14-14-14z',fillColor:viejo?'#8a8a7a':col,fillOpacity:1,strokeColor:'#111',strokeWeight:2,scale:1.1,labelOrigin:new google.maps.Point(0,-16)};
+      var lab={text:ini,color:'#111',fontWeight:'900',fontSize:'12px'};
+      var mk=rid.current[nom];if(!mk){mk=new google.maps.Marker({map:m,zIndex:9999});mk.addListener('click',function(){var d=document.createElement('div');d.style.cssText='font-family:DM Sans,sans-serif;color:#222;font-size:13px';var x=mk.__d||{};
+        [[tit(x.n),'800'],[x.t,'500']].forEach(function(r){var e=document.createElement('div');e.textContent=r[0];e.style.fontWeight=r[1];d.appendChild(e);});info.current.setContent(d);info.current.open(m,mk);});rid.current[nom]=mk;}
+      mk.setPosition(pos);mk.setIcon(icon);mk.setLabel(lab);mk.setTitle(tit(nom));mk.setMap(m);
+      mk.__d={n:nom,t:(viejo?'Sin señal reciente · ':'En vivo · ')+'ubicación '+hace(u.updated_at)};});
+    Object.keys(rid.current).forEach(function(k){if(!vivos[k])rid.current[k].setMap(null);});},[ubic,fil,esHoy,gOk,lista]);
+  function centrar(u){var m=mapa.current;if(!m)return;m.panTo({lat:+u.lat,lng:+u.lng});m.setZoom(15);var mk=rid.current[String(u.mensajero).toUpperCase()];if(mk)google.maps.event.trigger(mk,'click');}
   var cuenta=function(est){return (lista||[]).filter(function(e){return (!fil||String(e.mensajero).toUpperCase()===fil)&&e.estado===est;}).length;};
   return h('div',{style:{display:'flex',flexDirection:'column',gap:10}},
     h(Caja,{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}},h('input',{type:'date',value:fecha,max:hoyCL(),onChange:function(e){if(e.target.value)setFecha(e.target.value);},style:inpSt}),
       h('div',{style:{display:'flex',gap:6,overflowX:'auto'}},Chip('Todos',!fil,function(){setFil('');}),(p.equipo||[]).map(function(m,i){return Chip(corto(m),fil===m,function(){setFil(m);},PALETA[i%PALETA.length]);})),
       h('div',{style:{marginLeft:'auto',display:'flex',gap:10,fontSize:12,fontWeight:800}},h('span',{style:{color:C.verde}},'Entregados '+cuenta('entregado')),h('span',{style:{color:C.morado}},'Reprog. '+cuenta('reprogramado')),h('span',{style:{color:C.azul}},'En ruta '+cuenta('en_ruta')))),
     msg?h('div',{style:{fontSize:12,color:C.sub}},msg):null,
-    window.google&&window.google.maps?h('div',{ref:ref,style:{height:'62vh',minHeight:360,borderRadius:16,overflow:'hidden',border:'1px solid '+C.bd}}):h(Caja,null,h('div',{style:{color:C.sub}},'El mapa no cargó. Revisa la conexión y recarga.')),
-    h('div',{style:{fontSize:11.5,color:C.dim}},'Verde: entregado · Morado: reprogramado · Rojo: cancelado · Color del mensajero: en ruta o pendiente.'));}
+    esHoy?h('div',{style:{display:'flex',gap:6,overflowX:'auto',paddingBottom:2}},(p.equipo||[]).filter(function(n){return !fil||n===fil;}).map(function(n,i){var u=ubic.find(function(x){return String(x.mensajero).toUpperCase()===n;});var col=PALETA[Math.max(0,(p.equipo||[]).indexOf(n))%PALETA.length];
+      var min=u?(Date.now()-new Date(u.updated_at).getTime())/60000:null;var ok=u&&min<=15&&u.activo!==false;
+      return h('button',{key:n,type:'button',disabled:!u,onClick:function(){if(u)centrar(u);},style:{display:'flex',alignItems:'center',gap:7,padding:'7px 11px',borderRadius:12,border:'1px solid '+C.bd,background:'rgba(255,255,255,.04)',color:C.txt,cursor:u?'pointer':'default',whiteSpace:'nowrap',fontFamily:'inherit',flexShrink:0}},
+        h('span',{style:{width:10,height:10,borderRadius:99,background:ok?col:'#777',boxShadow:ok?'0 0 0 3px rgba(95,207,146,.25)':'none'}}),
+        h('span',{style:{fontWeight:800,fontSize:12.5}},corto(n)),h('span',{style:{fontSize:11,color:ok?C.verde:C.dim,fontWeight:700}},u?(ok?'en vivo · ':'')+hace(u.updated_at):'sin ubicación'));})):null,
+    gOk?h('div',{ref:ref,style:{height:'62vh',minHeight:360,borderRadius:16,overflow:'hidden',border:'1px solid '+C.bd}}):h(Caja,null,h('div',{style:{color:C.sub}},gTry<20?'Cargando mapa…':'El mapa no cargó. Revisa la conexión y recarga.')),
+    h('div',{style:{fontSize:11.5,color:C.dim}},'Pin con iniciales: el mensajero en vivo (gris si su ubicación tiene más de 15 min). Verde: entregado · Morado: reprogramado · Rojo: cancelado · Color del mensajero: en ruta o pendiente.'));}
 
 function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),infoE=_i[0],setInfo=_i[1];var _e=useState(''),err=_e[0],setErr=_e[1];
   var _t=useState(function(){try{return localStorage.getItem('jefe_tab')||'inicio';}catch(e){return 'inicio';}}),tab=_t[0],setTab=_t[1];var _fv=useState(''),filVivo=_fv[0],setFilVivo=_fv[1];
   useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
   function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
   var eq=(infoE&&infoE.equipo)||[];
-  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['incidencias','Incidencias'],['mapa','Mapa']];
+  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar']];
   return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
     h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
       h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -161,6 +211,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
       tab==='vivo'?h(Vivo,{equipo:eq,filtro:filVivo}):
       tab==='entregas'?h(Entregas,{equipo:eq}):
       tab==='incidencias'?h(Incidencias,{equipo:eq}):
+      tab==='buscar'?h(Buscar,{equipo:eq}):
       h(Mapa,{equipo:eq})));
 }
 window.JefeRutaApp=JefeRutaApp;
