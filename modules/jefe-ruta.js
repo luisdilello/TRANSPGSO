@@ -2,7 +2,7 @@
 // (usuarios.equipo). Todo se lee por RPCs security definer (jefe_*), filtradas en el servidor a su equipo.
 (function(){
 var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useRef=React.useRef;
-// db: cliente Supabase global del sistema
+var db=(window.__app&&window.__app.db)||window.db;
 var C={bg:'#12150d',panel:'#1f2318',panel2:'#272c1e',bd:'rgba(255,255,255,.09)',txt:'#f1ecda',sub:'rgba(233,228,210,.68)',dim:'rgba(233,228,210,.42)',oro:'#e8c766',verde:'#5fcf92',ambar:'#f2b45a',rojo:'#ff7f6e',azul:'#7fb2ff',morado:'#c79bff'};
 var EST={entregado:['Entregado',C.verde],reprogramado:['Reprogramado',C.morado],cancelado:['Cancelado',C.rojo],en_ruta:['En ruta',C.azul],en_bodega:['En bodega',C.ambar],en_bodega_fecha:['Por fecha',C.ambar],retorno:['Retorno',C.rojo]};
 var PALETA=['#e8c766','#7fb2ff','#5fcf92','#ff9d6e','#c79bff','#6ee0e0','#ff7fb0','#b8e06e'];
