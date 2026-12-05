@@ -594,7 +594,7 @@ function ReportesOperadorPanel(props){
   // 17-11-2026: 'Pieza gestionada' solo Luis, Yohana o Fernando (puede_clasificar_incidencias).
   var _pg=useState(false),puedeGest=_pg[0],setPuedeGest=_pg[1];
   useEffect(function(){db.rpc('puede_clasificar_incidencias').then(function(r){setPuedeGest(!!(r&&r.data));},function(){});},[]);
-  var desde=modo==='rango'?rDesde:(modo==='dia'?fecha:lunesDeStr(fecha)), hasta=modo==='rango'?rHasta:(modo==='dia'?fecha:sumarDias(lunesDe(fecha),6));
+  var desde=modo==='rango'?rDesde:(modo==='dia'?fecha:lunesDeStr(fecha)), hasta=modo==='rango'?rHasta:(modo==='dia'?fecha:sumarDias(lunesDeStr(fecha),6));
   function cargar(){
     setCargando(true);
     db.from('reportes_operador').select('*').gte('fecha',desde).lte('fecha',hasta).order('created_at',{ascending:true}).limit(5000)
