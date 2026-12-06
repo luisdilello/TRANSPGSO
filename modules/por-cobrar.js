@@ -292,7 +292,7 @@ function NombresBanco(p){var toast=p.toast;var _c=useState(p.clientes[0]||''),cl
 function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[];
   var _m=useState(hoyCL().slice(0,7)),mes=_m[0],setMes=_m[1];var _mv=useState(null),movs=_mv[0],setMovs=_mv[1];var _e=useState([]),envs=_e[0],setEnvs=_e[1];
   var _man=useState({}),man=_man[0],setMan=_man[1];var _ev=useState({}),evid=_ev[0],setEvid=_ev[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];
-  var _pv=useState(null),prev=_pv[0],setPrev=_pv[1];var _dir=useState([]),dir=_dir[0],setDir=_dir[1];var _na=useState(false),verNombres=_na[0],setVerNombres=_na[1];var _el=useState(null),eligiendo=_el[0],setEligiendo=_el[1];var _f=useState('todos'),fil=_f[0],setFil=_f[1];
+  var _pv=useState(null),prev=_pv[0],setPrev=_pv[1];var _dir=useState([]),dir=_dir[0],setDir=_dir[1];var _na=useState(false),verNombres=_na[0],setVerNombres=_na[1];var _el=useState(null),eligiendo=_el[0],setEligiendo=_el[1];var _sm2=useState([]),selM=_sm2[0],setSelM=_sm2[1];var _f=useState('todos'),fil=_f[0],setFil=_f[1];
   var ini=mes+'-01',fin=ccSum(ccSum(mes+'-28',4).slice(0,7)+'-01',-1);
   function cargar(){setMovs(null);
     db.from('movimientos_banco').select('id,fecha,monto,tipo,descripcion,n_documento').gte('fecha',ccSum(ini,-5)).lte('fecha',ccSum(fin,10)).order('fecha').limit(5000).then(function(r){if(r.error){toast('Cartola: '+r.error.message);setMovs([]);return;}setMovs(r.data||[]);});
@@ -312,7 +312,7 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
   // cruce: primero lo elegido a mano, después automático por monto exacto, fecha cercana y nombre
   var cruce=useMemo(function(){var res={},usados={};if(!movs)return res;var byId={};movs.forEach(function(m){byId[m.id]=m;});
     function win(it,m){var dd=ccDias(it.fecha,m.fecha);return it.tipo==='cargo'?(dd>=-12&&dd<=7):(dd>=-3&&dd<=7);}
-    items.forEach(function(it){var x=man[it.ref];if(!x)return;if(x.sin_movimiento){res[it.ref]={estado:'sin',manual:true,nota:x.nota};return;}var m=byId[x.mov_id];if(m){usados[m.id]=(usados[m.id]||[]).concat(it.ref);res[it.ref]={estado:'ok',mov:m,manual:true};}});
+    items.forEach(function(it){var x=man[it.ref];if(!x)return;if(x.sin_movimiento){res[it.ref]={estado:'sin',manual:true,nota:x.nota};return;}var ids=(x.mov_ids&&x.mov_ids.length)?x.mov_ids:(x.mov_id?[x.mov_id]:[]);var ms2=ids.map(function(i){return byId[i];}).filter(Boolean);if(ms2.length){ms2.forEach(function(m){usados[m.id]=(usados[m.id]||[]).concat(it.ref);});var sm=ms2.reduce(function(a,m){return a+(+m.monto);},0);res[it.ref]={estado:Math.abs(sm-it.monto)<=1?'ok':'dif',mov:ms2[0],movs:ms2.length>1?ms2:null,manual:true};}});
     items.forEach(function(it){if(!res[it.ref]&&it.efectivo)res[it.ref]={estado:'efe'};});
     // 1) mismo monto, de esa persona (nombre o RUT del banco) primero
     items.forEach(function(it){if(res[it.ref])return;var mejor=null,ms=1e9;
@@ -325,6 +325,14 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
       movs.forEach(function(m){if(usados[m.id]||m.tipo!=='cargo'||ccEsDe(dir,L[0].quien,m.descripcion)<3)return;var libres=L.filter(function(it){return !res[it.ref]&&win(it,m);});if(libres.length<2)return;
         var N=libres.length,obj=Math.round(+m.monto),hit=0;for(var mask=3;mask<(1<<N);mask++){if((mask&(mask-1))===0)continue;var sum=0;for(var b=0;b<N;b++)if(mask&(1<<b))sum+=libres[b].monto;if(Math.abs(sum-obj)<=1){hit=mask;break;}}
         if(hit){var refs=[];for(var b2=0;b2<N;b2++)if(hit&(1<<b2)){refs.push(libres[b2].ref);}usados[m.id]=refs;refs.forEach(function(r){res[r]={estado:'ok',mov:m,grupo:refs.length};});}});});
+    // 2c) un solo pago hecho en varias transferencias (ej: el mensajero rinde en 2 partes): suma de 2 a 4 movimientos
+    items.forEach(function(it){if(res[it.ref])return;
+      var pool=movs.filter(function(m){return !usados[m.id]&&m.tipo===it.tipo&&+m.monto<it.monto&&win(it,m);}).map(function(m){return {m:m,q:ccEsDe(dir,it.quien,m.descripcion)+(it.quien2?ccEsDe(dir,it.quien2,m.descripcion):0)};});
+      if(it.tipo==='cargo')pool=pool.filter(function(x){return x.q>=3;});
+      pool.sort(function(a,b){return b.q-a.q||Math.abs(ccDias(it.fecha,a.m.fecha))-Math.abs(ccDias(it.fecha,b.m.fecha));});pool=pool.slice(0,24);if(pool.length<2)return;
+      var best=null;function prueba(idx,start,sum){if(best)return;if(idx.length>=2&&Math.abs(sum-it.monto)<=1){if(idx.some(function(i){return pool[i].q>0;}))best=idx.slice();return;}if(idx.length>=4||sum>it.monto)return;
+        for(var j=start;j<pool.length;j++){idx.push(j);prueba(idx,j+1,sum+(+pool[j].m.monto));idx.pop();if(best)return;}}
+      prueba([],0,0);if(best){var ms3=best.map(function(i){return pool[i].m;});ms3.forEach(function(m){usados[m.id]=[it.ref];});res[it.ref]={estado:'ok',mov:ms3[0],movs:ms3,partes:ms3.length};}});
     // 3) abonos de rendición o destinatario: mismo monto aunque el nombre no calce (el titular puede ser otra persona)
     items.forEach(function(it){if(res[it.ref]||it.tipo!=='abono')return;var mejor=null,ms=1e9;movs.forEach(function(m){if(usados[m.id]||m.tipo!=='abono'||Math.abs(+m.monto-it.monto)>1||!win(it,m))return;var s=Math.abs(ccDias(it.fecha,m.fecha));if(s<ms){ms=s;mejor=m;}});
       if(mejor){usados[mejor.id]=[it.ref];res[it.ref]={estado:'ok',mov:mejor,debil:true};}});
@@ -355,7 +363,7 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
       await db.from('cargas_cartola').update({n_nuevos:nuevos}).eq('id',cg.data.id);
       toast('Cartola cargada: '+nuevos+' movimientos nuevos'+(filas.length-nuevos?' ('+(filas.length-nuevos)+' ya estaban)':''));var mm=prev.hasta.slice(0,7);setPrev(null);if(mm!==mes&&ccMeses().indexOf(mm)>=0)setMes(mm);else cargar();}
     catch(e){toast('No se pudo guardar: '+(e.message||e));}setBusy(false);}
-  async function asignar(it,movId,sin){setBusy(true);var r=await db.from('conciliacion_por_cobrar').upsert({ref:it.ref,mov_id:sin?null:movId,sin_movimiento:!!sin,nota:sin?'Sin movimiento en la cartola':null},{onConflict:'ref'});setBusy(false);
+  async function asignar(it,movId,sin){setBusy(true);var ids=Array.isArray(movId)?movId:(movId?[movId]:[]);var r=await db.from('conciliacion_por_cobrar').upsert({ref:it.ref,mov_id:sin?null:(ids[0]||null),mov_ids:sin?null:ids,sin_movimiento:!!sin,nota:sin?'Sin movimiento en la cartola':null},{onConflict:'ref'});setSelM([]);setBusy(false);
     if(r.error){toast(r.error.message);return;}setEligiendo(null);cargar();}
   async function soltar(it){setBusy(true);await db.from('conciliacion_por_cobrar').delete().eq('ref',it.ref);setBusy(false);cargar();}
 
@@ -368,14 +376,18 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
     return h('div',{style:{display:'flex',gap:5,flexWrap:'wrap'}},L.slice(0,4).map(function(c,i){var img=/^image\//.test(c.mime||'');return h('a',{key:i,href:c.url,target:'_blank',rel:'noopener',title:c.nombre||'Evidencia',
       style:{width:46,height:46,borderRadius:8,overflow:'hidden',display:'grid',placeItems:'center',background:'rgba(0,0,0,.3)',border:'1px solid '+K.bd,color:K.oro,fontWeight:900,fontSize:11,textDecoration:'none'}},img?h('img',{src:c.url,alt:'',style:{width:'100%',height:'100%',objectFit:'cover'}}):'PDF');}));}
   function movTxt(m){return h('div',{style:{fontSize:12,lineHeight:1.35}},h('div',{style:{fontWeight:800}},dmy(m.fecha)+' · '+money(m.monto)),h('div',{style:{color:K.sub,fontWeight:700,wordBreak:'break-word'}},m.descripcion+(m.n_documento?' · Doc '+m.n_documento:'')));}
-  function selector(it){var c=cruce[it.ref]||{};var usados={};Object.keys(cruce).forEach(function(k){if(k!==it.ref&&cruce[k].mov&&cruce[k].estado==='ok')usados[cruce[k].mov.id]=1;});
-    var cand=(movs||[]).filter(function(m){return m.tipo===it.tipo&&!usados[m.id]&&Math.abs(ccDias(it.fecha,m.fecha))<=15;}).sort(function(a,b){return Math.abs(+a.monto-it.monto)-Math.abs(+b.monto-it.monto)||Math.abs(ccDias(it.fecha,a.fecha))-Math.abs(ccDias(it.fecha,b.fecha));}).slice(0,25);
+  function selector(it){var usados={};Object.keys(cruce).forEach(function(k){var c2=cruce[k];if(k===it.ref||c2.estado!=='ok')return;(c2.movs||[c2.mov]).forEach(function(m){if(m)usados[m.id]=1;});});
+    var cand=(movs||[]).filter(function(m){return m.tipo===it.tipo&&!usados[m.id]&&Math.abs(ccDias(it.fecha,m.fecha))<=15;}).sort(function(a,b){return Math.abs(+a.monto-it.monto)-Math.abs(+b.monto-it.monto)||Math.abs(ccDias(it.fecha,a.fecha))-Math.abs(ccDias(it.fecha,b.fecha));}).slice(0,30);
+    var suma=0;cand.forEach(function(m){if(selM.indexOf(m.id)>=0)suma+=+m.monto;});var cuadra=selM.length&&Math.abs(suma-it.monto)<=1;
     return h('div',{style:{marginTop:8,padding:10,borderRadius:12,background:'rgba(0,0,0,.25)',border:'1px solid '+K.bdOro}},
-      h('div',{style:{fontSize:11.5,fontWeight:900,color:K.oro,marginBottom:6}},'Elige el movimiento de la cartola ('+(it.tipo==='cargo'?'cargos':'abonos')+' cercanos, primero los de monto más parecido)'),
+      h('div',{style:{fontSize:11.5,fontWeight:900,color:K.oro,marginBottom:6}},'Marca el o los movimientos de la cartola que pagan este monto ('+(it.tipo==='cargo'?'cargos':'abonos')+' cercanos). Si se pagó en partes, marca todas.'),
       cand.length===0?h('div',{style:{fontSize:12,color:K.sub,fontWeight:700}},'No hay movimientos cercanos en la cartola cargada.'):
-      cand.map(function(m){return h('button',{key:m.id,type:'button',disabled:busy,onClick:function(){asignar(it,m.id);},style:{display:'block',width:'100%',textAlign:'left',padding:'7px 9px',marginBottom:5,borderRadius:9,cursor:'pointer',fontFamily:'inherit',
-        border:'1px solid '+(Math.abs(+m.monto-it.monto)<=1?'rgba(143,224,168,.5)':K.bd),background:K.fila,color:K.txt}},movTxt(m));}),
-      h('div',{style:{display:'flex',gap:8,marginTop:6,flexWrap:'wrap'}},boton('No está en la cartola',function(){asignar(it,null,true);},null,busy),boton('Cerrar',function(){setEligiendo(null);})));}
+      cand.map(function(m){var on=selM.indexOf(m.id)>=0;return h('button',{key:m.id,type:'button',disabled:busy,onClick:function(){setSelM(on?selM.filter(function(x){return x!==m.id;}):selM.concat(m.id));},style:{display:'flex',gap:10,alignItems:'center',width:'100%',textAlign:'left',padding:'7px 9px',marginBottom:5,borderRadius:9,cursor:'pointer',fontFamily:'inherit',
+        border:'1px solid '+(on?'#e8c766':Math.abs(+m.monto-it.monto)<=1?'rgba(143,224,168,.5)':K.bd),background:on?K.filaOn:K.fila,color:K.txt}},h('span',{style:{width:18,height:18,borderRadius:5,flex:'0 0 18px',border:'2px solid '+(on?'#e8c766':K.dim),background:on?'#e8c766':'transparent'}}),movTxt(m));}),
+      h('div',{style:{display:'flex',gap:8,marginTop:6,flexWrap:'wrap',alignItems:'center'}},
+        selM.length?h('span',{style:{fontWeight:900,fontSize:12.5,color:cuadra?K.verde:K.ambar}},'Marcados '+money(suma)+(cuadra?' · cuadra':suma<it.monto?' · faltan '+money(it.monto-suma):' · sobran '+money(suma-it.monto))):null,
+        boton(busy?'Guardando…':'Guardar',function(){asignar(it,selM);},'prim',busy||!selM.length),
+        boton('No está en la cartola',function(){asignar(it,null,true);},null,busy),boton('Cerrar',function(){setEligiendo(null);setSelM([]);})));}
 
   return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},
     caja(null,h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'flex-start'}},
@@ -411,11 +423,11 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
                 h('div',{style:{fontWeight:900,fontSize:14,marginTop:5}},tit(it.quien||'')),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700,fontFamily:'JetBrains Mono, monospace'}},it.det),
                 h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,marginTop:2,color:it.tipo==='cargo'?K.azul:K.verde}},(it.tipo==='cargo'?'− ':'+ ')+money(it.monto))),
               h('div',null,h('div',{style:{fontSize:10,fontWeight:900,letterSpacing:1.1,color:K.oro,textTransform:'uppercase',marginBottom:5}},'Evidencia'),thumbs(it)),
-              h('div',{style:{minWidth:0}},h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginBottom:5}},pill(es[0],es[1]),c.manual?pill('Elegido a mano',K.dim):null,c.grupo?pill('1 transferencia paga '+c.grupo+' liquidaciones',K.azul):null,c.debil?pill('Calza el monto, revisa el nombre',K.ambar):null),
-                c.mov?movTxt(c.mov):null,c.estado==='dif'&&c.mov?h('div',{style:{fontSize:12,fontWeight:800,color:K.ambar,marginTop:3}},'Diferencia '+(+c.mov.monto-it.monto>0?'+ ':'− ')+money(Math.abs(+c.mov.monto-it.monto))+' · revisa si es este movimiento'):null,
+              h('div',{style:{minWidth:0}},h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginBottom:5}},pill(es[0],es[1]),c.manual?pill('Elegido a mano',K.dim):null,c.grupo?pill('1 transferencia paga '+c.grupo+' liquidaciones',K.azul):null,c.movs?pill('Pagado en '+c.movs.length+' transferencias',K.azul):null,c.debil?pill('Calza el monto, revisa el nombre',K.ambar):null),
+                c.movs?h('div',null,c.movs.map(function(m){return h('div',{key:m.id,style:{marginBottom:4}},movTxt(m));}),h('div',{style:{fontSize:12,fontWeight:900,color:Math.abs(c.movs.reduce(function(a,m){return a+(+m.monto);},0)-it.monto)<=1?K.verde:K.ambar}},'Suma '+money(c.movs.reduce(function(a,m){return a+(+m.monto);},0)))):c.mov?movTxt(c.mov):null,!c.movs&&c.estado==='dif'&&c.mov?h('div',{style:{fontSize:12,fontWeight:800,color:K.ambar,marginTop:3}},'Diferencia '+(+c.mov.monto-it.monto>0?'+ ':'− ')+money(Math.abs(+c.mov.monto-it.monto))+' · revisa si es este movimiento'):null,
                 h('div',{style:{display:'flex',gap:6,marginTop:7,flexWrap:'wrap'}},
                   c.manual?boton('Quitar elección',function(){soltar(it);},null,busy):null,
-                  boton(c.estado==='ok'?'Cambiar movimiento':'Elegir movimiento',function(){setEligiendo(eligiendo===it.ref?null:it.ref);},null,busy||!movs.length)))),
+                  boton(c.estado==='ok'?'Cambiar movimiento':'Elegir movimiento',function(){setSelM(c.manual&&c.mov?(c.movs||[c.mov]).map(function(m){return m.id;}):[]);setEligiendo(eligiendo===it.ref?null:it.ref);},null,busy||!movs.length)))),
             eligiendo===it.ref?selector(it):null);}))),
     h('div',{style:{fontSize:11.5,color:K.dim,fontWeight:700}},'Un pago a cliente cuadra cuando en la cartola hay una transferencia a su nombre o RUT del banco por el mismo monto (o por la suma de varias liquidaciones), hasta 12 días antes o 7 después de la fecha registrada. Los pagos anotados como efectivo no se buscan en el banco. Lo rendido en efectivo y lo pagado directo al cliente no pasa por la cuenta, por eso no aparece.'));}
 
