@@ -31,12 +31,44 @@ function Periodo(p){var hoy=hoyCL();var ops=[['hoy','Hoy'],['ayer','Ayer'],['sem
 var inpSt={padding:'6px 8px',borderRadius:9,border:'1px solid '+C.bd,background:'rgba(0,0,0,.3)',color:C.txt,fontFamily:'inherit',fontWeight:700,colorScheme:'dark'};
 function rangoDe(modo,d,hs){var hoy=hoyCL();if(modo==='hoy')return [hoy,hoy];if(modo==='ayer'){var a=add(hoy,-1);return [a,a];}if(modo==='semana')return [lunes(hoy),hoy];if(modo==='mes')return [hoy.slice(0,8)+'01',hoy];return [d||hoy,hs||hoy];}
 
+// ── POR COBRAR: dinero que el mensajero cobró y todavía no rinde (queda hasta que la oficina registre la rendición) ──
+function $$(n){return '$'+Math.round(+n||0).toLocaleString('es-CL');}
+var FORMA={efectivo:'Efectivo',transferencia:'Transferencia',debito:'Débito',credito:'Crédito',tarjeta:'Tarjeta'};
+function usePorCobrar(){var _d=useState(null),d=_d[0],setD=_d[1];useIntervalo(function(){db.rpc('jefe_por_cobrar').then(function(r){if(r.data)setD(r.data);});},30000,[]);return d;}
+function diasDesde(iso){if(!iso)return 0;var a=new Date(new Date(iso).toLocaleDateString('en-CA',{timeZone:'America/Santiago'})+'T12:00:00');return Math.round((D(hoyCL())-a)/86400000);}
+function AvisoCobros(p){var d=p.data;if(!d||!(d.por_rendir||[]).length)return null;var mano=0,tr=0,por={};d.por_rendir.forEach(function(x){if(x.destino==='mensajero')mano+=+x.monto||0;else tr+=+x.monto||0;por[x.mensajero]=1;});
+  return h('button',{type:'button',onClick:p.ir,style:{textAlign:'left',width:'100%',cursor:'pointer',fontFamily:'inherit',color:C.txt,background:'linear-gradient(180deg,rgba(255,127,110,.18),rgba(255,127,110,.08))',border:'1px solid rgba(255,127,110,.55)',borderRadius:16,padding:'12px 16px',display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}},
+    h('div',{style:{flex:1,minWidth:200}},h('div',{style:{fontWeight:900,color:C.rojo,fontSize:14}},'Dinero sin rendir · '+d.por_rendir.length+' paquete'+(d.por_rendir.length===1?'':'s')),
+      h('div',{style:{fontSize:12.5,color:C.sub,marginTop:2}},Object.keys(por).map(tit).join(', '))),
+    h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,color:C.rojo,lineHeight:1}},$$(mano)),h('div',{style:{fontSize:11,color:C.sub,fontWeight:700}},'en mano'+(tr?' · + '+$$(tr)+' transf.':''))));}
+function PorCobrar(p){var d=usePorCobrar();var _f=useState(''),fil=_f[0],setFil=_f[1];
+  if(!d)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
+  var pr=(d.por_rendir||[]).filter(function(x){return !fil||x.mensajero===fil;}),er=(d.en_ruta||[]).filter(function(x){return !fil||x.mensajero===fil;});
+  var grupos={};pr.forEach(function(x){(grupos[x.mensajero]=grupos[x.mensajero]||[]).push(x);});
+  function fila(x,rendir){var dd=rendir?diasDesde(x.cobro_at):0;var tr=rendir&&x.destino!=='mensajero';
+    return h('div',{key:x.codigo,style:{display:'flex',gap:10,alignItems:'center',padding:'9px 0',borderTop:'1px solid '+C.bd,flexWrap:'wrap'}},
+      h('div',{style:{flex:1,minWidth:180,fontSize:12.5,color:C.sub,lineHeight:1.4}},h('span',{style:{fontFamily:'JetBrains Mono',color:C.txt,fontWeight:700}},x.codigo),' · '+tit(x.comuna||''),h('br'),
+        [tit(x.destinatario||''),x.cliente||''].filter(Boolean).join(' · '),rendir?h('div',{style:{fontWeight:700,color:tr?C.azul:(dd>=1?C.rojo:C.ambar)}},(FORMA[x.forma]||tit(x.forma||'Sin forma'))+(tr?' a TransPgso · la oficina debe confirmarla':' · cobrado '+(dd===0?'hoy ':dd===1?'ayer ':'hace '+dd+' días ')+hora(x.cobro_at))):h('div',{style:{color:C.azul,fontWeight:700}},'Aún no entregado · '+((EST[x.estado]||[x.estado])[0]))),
+      h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,color:rendir?(tr?C.azul:C.rojo):C.txt}},$$(x.monto)));}
+  var tot=0,mano=0;pr.forEach(function(x){tot+=+x.monto||0;if(x.destino==='mensajero')mano+=+x.monto||0;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h('div',{style:{display:'flex',gap:6,overflowX:'auto',paddingBottom:2}},Chip('Todos',!fil,function(){setFil('');}),(p.equipo||[]).map(function(m){return Chip(corto(m),fil===m,function(){setFil(m);});})),
+    h(Caja,{style:{display:'flex',gap:10,flexWrap:'wrap',justifyContent:'space-between',alignItems:'center'}},
+      h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Por rendir'),h('div',{style:{fontSize:12,color:C.sub}},'Queda aquí hasta que la oficina registre la rendición')),
+      h('div',{style:{display:'flex',gap:8}},Num(pr.length,'Paquetes',pr.length?C.rojo:C.verde),Num($$(mano),'En mano',mano?C.rojo:C.txt),Num($$(tot-mano),'Transf.',C.azul))),
+    pr.length===0?h(Caja,null,h('div',{style:{color:C.verde,fontWeight:800}},'Todo rendido. Nadie del equipo tiene dinero pendiente.')):
+    Object.keys(grupos).map(function(m){var l=grupos[m];var s=0,sm=0;l.forEach(function(x){s+=+x.monto||0;if(x.destino==='mensajero')sm+=+x.monto||0;});
+      return h(Caja,{key:m,style:{borderLeft:'3px solid '+C.rojo}},h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:4}},
+        h('b',{style:{fontSize:15}},tit(m)),h('span',{style:{fontWeight:900,color:C.rojo,fontSize:13}},'Debe entregar '+$$(sm)+(s>sm?' · + '+$$(s-sm)+' transf.':''))),l.map(function(x){return fila(x,true);}));}),
+    er.length?h(Caja,null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.1,color:'#fff'}},'Por cobrar en ruta ('+er.length+')'),h('div',{style:{fontSize:12,color:C.sub,marginBottom:4}},'Paquetes con cobro que todavía no se entregan'),er.map(function(x){return fila(x,false);})):null);}
+
 // ── INICIO: resumen del día por mensajero ──
-function Inicio(p){var _r=useState(null),res=_r[0],setRes=_r[1];var hoy=hoyCL();
+function Inicio(p){var _r=useState(null),res=_r[0],setRes=_r[1];var hoy=hoyCL();var cob=usePorCobrar();
   useIntervalo(function(){db.rpc('jefe_resumen',{p_desde:hoy,p_hasta:hoy}).then(function(r){if(r.data)setRes(r.data);});},30000,[]);
   if(!res)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
   var t={e:0,r:0,c:0,ru:0,i:0};res.forEach(function(x){t.e+=x.entregados_hoy;t.r+=x.reprogramados;t.c+=x.cancelados;t.ru+=x.en_ruta_ahora;t.i+=x.incidencias;});
   return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(AvisoCobros,{data:cob,ir:p.irCobros}),
     h(Caja,{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',justifyContent:'space-between'}},
       h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Tu equipo hoy'),h('div',{style:{fontSize:12,color:C.sub}},res.length+' mensajeros · se actualiza solo')),
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},Num(t.e,'Entregados',C.verde),Num(t.ru,'En ruta',C.azul),Num(t.r,'Reprog.',C.morado),Num(t.i,'Incidencias',t.i?C.ambar:C.txt))),
@@ -195,7 +227,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
   useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
   function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
   var eq=(infoE&&infoE.equipo)||[];
-  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar']];
+  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar']];
   return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
     h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
       h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -207,7 +239,8 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
       err?h(Caja,null,h('div',{style:{color:C.rojo,fontWeight:800}},'No se pudo abrir: '+err)):
       !infoE?h('div',{style:{color:C.sub}},'Cargando…'):
       eq.length===0?h(Caja,null,h('div',{style:{color:C.ambar,fontWeight:800}},'Todavía no tienes mensajeros asignados. Pide a la administración que te asigne tu equipo.')):
-      tab==='inicio'?h(Inicio,{equipo:eq,ver:function(m){setFilVivo(m);ir('vivo');}}):
+      tab==='inicio'?h(Inicio,{equipo:eq,irCobros:function(){ir('cobros');},ver:function(m){setFilVivo(m);ir('vivo');}}):
+      tab==='cobros'?h(PorCobrar,{equipo:eq}):
       tab==='vivo'?h(Vivo,{equipo:eq,filtro:filVivo}):
       tab==='entregas'?h(Entregas,{equipo:eq}):
       tab==='incidencias'?h(Incidencias,{equipo:eq}):
