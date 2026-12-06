@@ -217,6 +217,7 @@ function ModalEvidencia(p){var toast=p.toast;var _t=useState(p.tipo||'cobro'),ti
         return h('button',{key:k,type:'button',onClick:function(){setTipo(k);},style:{textAlign:'left',padding:'10px 12px',borderRadius:12,cursor:'pointer',fontFamily:'inherit',border:'1px solid '+(on?'#e8c766':'rgba(255,255,255,.14)'),background:on?'rgba(232,199,102,.16)':'rgba(0,0,0,.2)',color:K.txt}},
           h('div',{style:{fontWeight:900,fontSize:13,color:on?'#f7dd8c':K.txt}},TIPO_EV[k][0]),h('div',{style:{fontSize:11.5,fontWeight:700,color:K.sub,marginTop:2}},TIPO_EV[k][1]));})),
       h(SelectorArchivos,{archivos:arch,setArchivos:setArch,texto:'Foto o PDF'}),
+      h('div',{style:{fontSize:11.5,fontWeight:700,color:K.sub,marginTop:8}},'En la liquidación que se envía al cliente solo sale la Evidencia de pago. La de cobro y el comprobante de rendición del mensajero son internos.'),
       h('div',{style:{marginTop:16}},eti('Adjuntas'+(lista&&lista.length?' ('+lista.length+')':'')),
         lista==null?h('div',{style:{color:K.sub,fontWeight:700,marginTop:8}},'Cargando…'):lista.length===0?h('div',{style:{color:K.dim,fontWeight:700,marginTop:8,fontSize:13}},'Este paquete aún no tiene evidencia.'):
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))',gap:10,marginTop:8}},lista.map(function(c){var img=/^image\//.test(c.mime||'');
