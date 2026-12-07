@@ -1191,6 +1191,16 @@ tbody td{padding:8px 10px;border-bottom:1px solid #f0e8d0;font-size:12px;vertica
 const hoyGE=fechaHoyCL();
 const lunesStrGE=(()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
 const ayerStrGE=(()=>{const d=new Date(hoyGE+'T12:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+// 07-12-2026: el archivo exportado dice qué es (cliente, período y filtros), ej: Envios_HOME_ELECTRO_Noviembre_2026.xlsx
+function nombreExportGE(){const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const dm=f=>{const p=String(f||'').split('-');return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:String(f||'');};
+  const m=mesFiltro||hoyGE.slice(0,7);
+  const per=periodo==='hoy'?dm(hoyGE):periodo==='ayer'?dm(ayerStrGE):periodo==='semana'?'Semana_'+dm(lunesStrGE)+'_al_'+dm(hoyGE):periodo==='mes'?MES[+m.slice(5,7)-1]+'_'+m.slice(0,4):periodo==='rango'?dm(desde)+'_al_'+dm(hasta):'Todas_las_fechas';
+  const partes=['Envios',filtroCli&&filtroCli!=='todos'?filtroCli:'Todos_los_clientes',per];
+  if(filtroMen&&filtroMen!=='todos')partes.push(filtroMen);
+  if(filtroEst&&filtroEst!=='todos'){try{partes.push(estadoInfo(filtroEst).label);}catch(_){partes.push(filtroEst);}}
+  if(search&&String(search).trim())partes.push('busqueda_'+String(search).trim().slice(0,20));
+  return partes.join('_').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_\-]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'').slice(0,150);}
 function enPeriodoGE(e){
   const fi=(e.fecha||'').slice(0,10);
   if(periodo==='hoy')return fi===hoyGE;
@@ -2091,7 +2101,7 @@ try{const _pc=_listaExport.filter(e=>(Number(e.monto)||0)>0);
     sheets.splice(1,0,{name:'Por cobrar',headers:['#','Código','Cliente','Destinatario','Comuna','Mensajero','Estado','Monto a cobrar','¿Cobrado?','Monto cobrado','Forma de pago','Dónde está el dinero','Rendición del mensajero','Pago al cliente','Fecha de cobro'],rows:_rowsPC,
       totalsRow:['','TOTAL','','','','','',{t:'n',v:_rowsPC.reduce((a,r)=>a+r[7],0),f:'SUBTOTAL(109,H2:H'+(_n+1)+')'},'',{t:'n',v:_rowsPC.reduce((a,r)=>a+r[9],0),f:'SUBTOTAL(109,J2:J'+(_n+1)+')'},'','','','','']});}
 }catch(_e){console.warn('hoja Por cobrar',_e);}
-exportToExcel('Envios_TransPgso_'+fechaHoyCL(),sheets);},onHTMLCliente:exportarHTMLPorCliente,htmlClienteLabel:'Exportar HTML por cliente — Reagendas',extras:[{label:'Revisar direcciones y exportar para Circuit / Spoke',onClick:function(){
+exportToExcel(nombreExportGE(),sheets);},onHTMLCliente:exportarHTMLPorCliente,htmlClienteLabel:'Exportar HTML por cliente — Reagendas',extras:[{label:'Revisar direcciones y exportar para Circuit / Spoke',onClick:function(){
   var lista=(filtrados||[]).filter(function(e){return e.estado==='en_ruta'||e.estado==='en_bodega'||e.estado==='reprogramado'||e.estado==='sin_asignar';});
   if(!lista.length){toast('No hay envíos pendientes (en ruta, en bodega o reprogramados) en la lista filtrada.');return;}
   if(lista.length>600&&!window.confirm('Son '+lista.length+' direcciones; revisarlas en el mapa toma unos minutos. Conviene filtrar por mensajero o comuna. ¿Continuar igual?'))return;
