@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261207130329;
+window.__MODULES_VERSION=20261208204824;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -10799,7 +10799,7 @@ function GananciasRider(_ref_gr){
      quedaban en 0 para el mensajero aunque el admin ya hubiera cargado el ajuste real. */
   React.useEffect(()=>{
     const nombre=usuario.nombre.trim().toUpperCase();
-    const hoy2=new Date();const lunes2=new Date(hoy2);lunes2.setDate(hoy2.getDate()-((hoy2.getDay()+6)%7));const sabado2=new Date(lunes2);sabado2.setDate(lunes2.getDate()+5);const fmt2=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});const semanaActualStr=`${fmt2(lunes2)} al ${fmt2(sabado2)}`;
+    const hoy2=new Date();const lunes2=new Date(hoy2);lunes2.setDate(hoy2.getDate()-((hoy2.getDay()+6)%7));const sabado2=new Date(lunes2);sabado2.setDate(lunes2.getDate()+6);const fmt2=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});const semanaActualStr=`${fmt2(lunes2)} al ${fmt2(sabado2)}`;
     db.from('pagos_mensajeros_semanales').select('data').eq('semana',semanaActualStr).single().then(({data,error})=>{
       if(!error&&data&&data.data&&Array.isArray(data.data.pagos)){
         // Coincidencia EXACTA de nombre normalizado — esta es la misma tabla del bug original

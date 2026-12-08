@@ -32,7 +32,7 @@ async function subir(file,fecha){var c=await comprimir(file);var path=String(fec
 // Adelantos: el gasto con categoría "Adelanto a mensajero" queda también en adelantos_mensajeros
 // (Pagos y Cobros → Adelantos) para descontarlo después. La tabla es un historial: cada fila trae el
 // saldo resultante. codigo='GASTO-<id>' enlaza la fila con el gasto.
-function semanaDe(f){var d=new Date(String(f).slice(0,10)+'T12:00:00');var l=new Date(d);l.setDate(d.getDate()-((d.getDay()+6)%7));var sa=new Date(l);sa.setDate(l.getDate()+5);
+function semanaDe(f){var d=new Date(String(f).slice(0,10)+'T12:00:00');var l=new Date(d);l.setDate(d.getDate()-((d.getDay()+6)%7));var sa=new Date(l);sa.setDate(l.getDate()+6);
   var fm=function(x){return x.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});};return fm(l)+' al '+fm(sa);}
 async function ultimoAdelanto(nombre){var r=await db.from('adelantos_mensajeros').select('id,saldo_pendiente,codigo').eq('mensajero_nombre',nombre).order('updated_at',{ascending:false}).order('id',{ascending:false}).limit(1);return (r.data&&r.data[0])||null;}
 async function sumarAdelanto(nombre,monto,fecha,gastoId,detalle){var u=await ultimoAdelanto(nombre);var prev=u?(+u.saldo_pendiente||0):0;

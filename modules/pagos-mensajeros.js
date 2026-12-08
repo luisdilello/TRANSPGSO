@@ -254,7 +254,7 @@ function calcularSemanaDeFecha(fechaStr){
   var lunes=new Date(d);
   lunes.setDate(d.getDate()-((d.getDay()+6)%7));
   var sabado=new Date(lunes);
-  sabado.setDate(lunes.getDate()+5);
+  sabado.setDate(lunes.getDate()+6);
   var fmt=function(x){return x.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});};
   return fmt(lunes)+' al '+fmt(sabado);
 }
@@ -1887,7 +1887,7 @@ var pp=_ref18.permisosPago||{pagos:true,tarifas:true,cobros:true,retiros:true,pr
 var esSuperAdminPagos=!!_ref18.esSuperAdmin;
 var TABS_PAGOS=[{val:'semanal',label:'Pago Semanal',permAny:['pagos','retiros','consumo','siniestros']},{val:'soporte',label:'Pago de Operadores',soloSuper:true},{val:'tarifas',label:'Tarifas de Pago'},{val:'cobros',label:'Cobros a Clientes'}];
 var tabsVisibles=TABS_PAGOS.filter(function(t){if(t.soloSuper)return esSuperAdminPagos;if(t.permAny)return t.permAny.some(function(k){return pp[k]!==false;});return pp[t.perm||t.val]!==false;});
-const semanaActual=()=>{const hoy=new Date();const lunes=new Date(hoy);lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const sabado=new Date(lunes);sabado.setDate(lunes.getDate()+5);const fmt=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});return`${fmt(lunes)} al ${fmt(sabado)}`;};const _useState34=useState(semanaActual()),semana=_useState34[0],setSemana=_useState34[1];
+const semanaActual=()=>{const hoy=new Date();const lunes=new Date(hoy);lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const sabado=new Date(lunes);sabado.setDate(lunes.getDate()+6);const fmt=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});return`${fmt(lunes)} al ${fmt(sabado)}`;};const _useState34=useState(semanaActual()),semana=_useState34[0],setSemana=_useState34[1];
 
 // Fechas de rango para calcular envíos
 
@@ -1895,7 +1895,7 @@ var _fi=React.useState(()=>{var h=new Date();var lu=new Date(h);lu.setDate(h.get
 
 var fechaInicio=_fi[0];var setFechaInicio=_fi[1];
 
-var _ff=React.useState(()=>{var h=new Date();var lu=new Date(h);lu.setDate(h.getDate()-((h.getDay()+6)%7));var sa=new Date(lu);sa.setDate(lu.getDate()+5);return fechaHoyCL(sa);});
+var _ff=React.useState(()=>{var h=new Date();var lu=new Date(h);lu.setDate(h.getDate()-((h.getDay()+6)%7));var sa=new Date(lu);sa.setDate(lu.getDate()+6);return fechaHoyCL(sa);});
 
 var fechaFin=_ff[0];var setFechaFin=_ff[1];
 
@@ -3878,9 +3878,9 @@ const fmtCLP=n=>`$${Math.round(n).toLocaleString('es-CL')}`;function exportarCom
 
       if(e.target.value&&fechaFin){
 
-        var d1=new Date(e.target.value),d2=new Date(fechaFin);
+        var d1=new Date(e.target.value+"T12:00:00"),d2=new Date(fechaFin+"T12:00:00");
 
-        setSemana(d1.toLocaleDateString("es-CL")+' al '+d2.toLocaleDateString("es-CL"));
+        setSemana(d1.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"})+' al '+d2.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"}));
 
       }
 
@@ -3902,9 +3902,9 @@ const fmtCLP=n=>`$${Math.round(n).toLocaleString('es-CL')}`;function exportarCom
 
       if(fechaInicio&&e.target.value){
 
-        var d1=new Date(fechaInicio),d2=new Date(e.target.value);
+        var d1=new Date(fechaInicio+"T12:00:00"),d2=new Date(e.target.value+"T12:00:00");
 
-        setSemana(d1.toLocaleDateString("es-CL")+' al '+d2.toLocaleDateString("es-CL"));
+        setSemana(d1.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"})+' al '+d2.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"}));
 
       }
 
