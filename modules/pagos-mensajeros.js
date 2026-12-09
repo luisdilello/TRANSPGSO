@@ -1409,6 +1409,13 @@ function CobrosClientesTab(_ref4){
   var pctF=function(x){return (isFinite(x)?x*100:0).toFixed(1).replace('.',',')+'%';};
   var tit=function(s){return String(s||'').toLowerCase().replace(/(^|\s)\S/g,function(m){return m.toUpperCase();});};
   var retPor={};verificacionPiezas.forEach(function(v){retPor[v.nombre]=v;});
+  // 08-12-2026: la tarjeta usa los MISMOS envíos que el detalle facturable. Antes "Retornadas" contaba los
+  // retornos resueltos dentro del período (por fecha real) y "A cobrar" = recibidas − esos retornos, mientras
+  // el cobro usa el estado actual: un envío entregado y después cancelado/siniestro/retorno quedaba
+  // "a cobrar" en la tarjeta pero fuera del cobro (caso HUANG XIUDAN nov-2026: 550 vs 549).
+  var cuentaCli=function(r){var dev=+r.cancelados||0;
+    var cob=0;Object.keys(r.grupos||{}).forEach(function(k){cob+=+r.grupos[k]||0;});Object.keys(r.gruposSeccion||{}).forEach(function(k){cob+=+r.gruposSeccion[k]||0;});
+    return {retornado:dev,aCobrar:cob,otros:Math.max(0,r.total-r.entregados-dev)};};
   var cliPor={};(clientes||[]).forEach(function(c){cliPor[c.nombre]=c;});
   var lista=resumen.filter(function(r){return !q||r.nombre.toUpperCase().indexOf(q.trim().toUpperCase())>=0;}).slice();
   lista.sort(function(a,b){if(orden==='nombre')return a.nombre.localeCompare(b.nombre,'es');if(orden==='envios')return b.total-a.total;if(orden==='efectividad')return b.efectividad-a.efectividad;return b.montoTotal-a.montoTotal;});
@@ -1473,7 +1480,7 @@ function CobrosClientesTab(_ref4){
     cargando?h('div',{className:'info-banner'},'Cargando envíos del período...'):
     !lista.length?h('div',{className:'info-banner'},resumen.length?'Ningún cliente coincide con la búsqueda.':'No hay envíos registrados en este período.'):
     vistaC==='tarjetas'?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(min(100%,380px),1fr))',gap:16,marginBottom:22}},
-      lista.map(function(r,idx){var cd=cliPor[r.nombre]||{};var v=retPor[r.nombre]||{retornado:0,aCobrar:r.total};var rank=resumen.indexOf(r)+1;
+      lista.map(function(r,idx){var cd=cliPor[r.nombre]||{};var v=cuentaCli(r);var rank=resumen.indexOf(r)+1;
         var tipos=TIPOS.filter(function(t){return r.grupos[t[0]];});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
         return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:'1px solid rgba(200,168,75,.35)',borderTop:'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(r.montoNeto?'#c8a84b':'#b03030')+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
           h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:12}},
@@ -1514,7 +1521,7 @@ function CobrosClientesTab(_ref4){
       })):
     h('div',{className:'table-wrap',style:{marginBottom:22}},h('table',null,
       h('thead',null,h('tr',null,['#','Cliente','Recibidas','Entregadas','Retornadas','A cobrar','Efectividad','Neto','IVA','Total a cobrar',''].map(function(c,i){return h('th',{key:i,style:i>1&&i<10?{textAlign:'right'}:null},c);}))),
-      h('tbody',null,lista.map(function(r){var v=retPor[r.nombre]||{retornado:0,aCobrar:r.total};return h('tr',{key:r.nombre},
+      h('tbody',null,lista.map(function(r){var v=cuentaCli(r);return h('tr',{key:r.nombre},
         h('td',{className:'mono'},resumen.indexOf(r)+1),h('td',{style:{fontWeight:700}},r.nombre),
         h('td',{className:'mono',style:{textAlign:'right'}},r.total),h('td',{className:'mono',style:{textAlign:'right',color:'#2e7d4f'}},r.entregados),
         h('td',{className:'mono',style:{textAlign:'right',color:v.retornado?'#b03030':'var(--text-soft)'}},v.retornado),h('td',{className:'mono',style:{textAlign:'right',fontWeight:700}},v.aCobrar),
