@@ -527,10 +527,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       cuerpo+='<div class="sec"><h2>2. Entregas por día</h2><table class="tabla"><thead><tr>'+th('Mensajero')+dl.map(function(d,i){return '<th style="text-align:center">'+['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][i]+' '+dm(d)+'</th>';}).join('')+th('Total',1)+'</tr></thead><tbody>'
         +fs.map(function(f){var o=c.porM[f.m]||{dias:{}};return '<tr>'+td(esc(tit(f.m)))+dl.map(function(d){return '<td style="text-align:center">'+((o.dias||{})[d]||'')+'</td>';}).join('')+td('<b>'+f.n+'</b>',1)+'</tr>';}).join('')
         +'<tr>'+td('Total',0,1)+dl.map(function(d){var tt=fs.reduce(function(a,f){return a+(((c.porM[f.m]||{}).dias||{})[d]||0);},0);return '<td style="text-align:center;font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B">'+tt+'</td>';}).join('')+td(nf(t.n),1,1)+'</tr></tbody></table></div>';
-      var porCli={};base.forEach(function(e){if(eq.indexOf(e.mensajero)<0)return;var o=porCli[e.cliente||'SIN CLIENTE']=porCli[e.cliente||'SIN CLIENTE']||{};o[e.mensajero]=(o[e.mensajero]||0)+1;});
-      cuerpo+='<div class="sec"><h2>3. Entregas por cliente</h2><table class="tabla"><thead><tr>'+th('Cliente')+fs.map(function(f){return '<th style="text-align:center">'+esc(tit(f.m).split(' ')[0])+'</th>';}).join('')+th('Total',1)+'</tr></thead><tbody>'
-        +Object.keys(porCli).sort().map(function(cl){var tt=0;return '<tr>'+td(esc(cl))+fs.map(function(f){var n=porCli[cl][f.m]||0;tt+=n;return '<td style="text-align:center">'+(n||'')+'</td>';}).join('')+td('<b>'+tt+'</b>',1)+'</tr>';}).join('')+'</tbody></table></div>';
-      cuerpo+='<div class="sec"><h2>4. Detalle de pago por mensajero</h2></div>';
+      cuerpo+='<div class="sec"><h2>3. Detalle de pago por mensajero</h2></div>';
       fs.forEach(function(f){var o=reciboOpts(f.m);if(!o)return;cuerpo+='<div class="sec" style="break-inside:avoid"><h3 style="margin:10px 0 6px;font-size:13px">'+esc(tit(f.m))+' <span style="color:#888;font-weight:600">· '+f.n+' entregas · tarifa '+fmt(f.tarifa)+(f.pendiente?' · adelanto pendiente '+fmt(f.pendiente):'')+'</span></h3><table class="tabla"><thead><tr><th>Concepto</th><th style="text-align:right">Detalle</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+o._lin
         +'<tr>'+td('Total a pagar',0,1)+td('',0,1)+td(fmt(f.total),1,1)+'</tr></tbody></table></div>';});
       cuerpo+='<div class="resultado" style="border-color:#2E7D32;background:#F1F8F2"><div class="gr" style="color:#2E7D32">'+fmt(t.total)+'</div><div class="dt"><b>Total a pagar equipo '+esc(j.nombre)+'</b><br>'+fs.length+' mensajeros · '+nf(t.n)+' entregas · semana '+String(sem.num).padStart(2,'0')+' de '+sem.mes+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta)+'</div></div>';
@@ -550,9 +547,6 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var ws2=X.utils.aoa_to_sheet(d);ws2['!cols']=[{wch:22},{wch:70},{wch:22},{wch:12}];X.utils.book_append_sheet(wb,ws2,'DETALLE POR MENSAJERO');
     var dl=[];for(var i=0;i<7;i++)dl.push(sumar(sem.desde,i));var e=[['Fecha'].concat(eq,['Total equipo'])];dl.forEach(function(dd){var tt=0;e.push([dmy(dd)].concat(eq.map(function(m){var n=((c.porM[m]||{}).dias||{})[dd]||0;tt+=n;return n;}),[tt]));});
     X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(e),'ENVIOS POR DIA');
-    var porCli={};base.forEach(function(x){if(eq.indexOf(x.mensajero)<0)return;var o=porCli[x.cliente||'SIN CLIENTE']=porCli[x.cliente||'SIN CLIENTE']||{};o[x.mensajero]=(o[x.mensajero]||0)+1;});
-    var pc=[['Cliente'].concat(eq,['Total equipo'])];Object.keys(porCli).sort().forEach(function(cl){var tt=0;pc.push([cl].concat(eq.map(function(m){var n=porCli[cl][m]||0;tt+=n;return n;}),[tt]));});
-    X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(pc),'ENVIOS POR CLIENTE');
     X.writeFile(wb,'Detalle_pago_'+String(j.nombre).replace(/\s+/g,'_')+'_Semana_'+String(sem.num).padStart(2,'0')+'_'+dm(sem.desde)+'_al_'+dm(sem.hasta)+'.xlsx');}
 
   function hojaEquipo(j){var eq=(j.equipo||[]).map(norm);var fs=c.filas.filter(function(f){return eq.indexOf(f.m)>=0;});
