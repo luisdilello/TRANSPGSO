@@ -46,7 +46,7 @@ function Bloque(p){var agregar=p.api.agregar,guardar=p.api.guardar,borrar=p.api.
             h('td',{style:Object.assign({},td,{width:22})},h('button',{type:'button',title:'Eliminar',onClick:function(){borrar(r);},style:{border:'none',background:'none',color:'#c4c7b4',cursor:'pointer',fontWeight:900}},'×')));}),
           h('tr',null,h('td',{style:Object.assign({},td,{color:'#c4c7b4'})},p.lista.length+1),
             h('td',{style:td},h('input',{list:'cons-nombres',value:nf_.nombre,placeholder:'Nombre',onChange:function(e){setNf(Object.assign({},nf_,{nombre:e.target.value}));},onKeyDown:function(e){if(e.key==='Enter')add();},style:Object.assign({},inp,{border:'1px dashed #e4d494'})})),
-            h('td',{style:td},h('select',{value:nf_.producto,onChange:function(e){setNf(Object.assign({},nf_,{producto:e.target.value}));},style:Object.assign({},inp,{border:'1px dashed #e4d494'})},h('option',{value:''},'Producto'),pr.map(function(x){return h('option',{key:x.nombre,value:x.nombre},x.nombre+' ($'+nf(x.precio)+')');}))),
+            h('td',{style:td},h('select',{value:nf_.producto,onChange:function(e){if(e.target.value==='__nuevo'){p.api.irProductos();return;}setNf(Object.assign({},nf_,{producto:e.target.value}));},style:Object.assign({},inp,{border:'1px dashed #e4d494'})},h('option',{value:''},'Producto'),pr.map(function(x){return h('option',{key:x.nombre,value:x.nombre},x.nombre+' ($'+nf(x.precio)+')');}),h('option',{value:'__nuevo'},'+ Agregar o editar productos…'))),
             h('td',{style:td},h('input',{type:'number',min:1,value:nf_.cantidad,onChange:function(e){setNf(Object.assign({},nf_,{cantidad:e.target.value}));},onKeyDown:function(e){if(e.key==='Enter')add();},style:Object.assign({},inp,{textAlign:'right',border:'1px dashed #e4d494'})})),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#9a9d8a'})},nf((+nf_.cantidad||0)*(precio[nf_.producto]||0))),
             h('td',{colSpan:3,style:td},h(Btn,{prim:true,onClick:add,style:{padding:'4px 10px',fontSize:11}},'Agregar'))),
@@ -94,7 +94,7 @@ function ControlConsumos(props){var toast=props.toast||function(){};
     setRows(function(l){return l.map(function(r){return L.some(function(x){return x.id===r.id;})?Object.assign({},r,{estado:estado},estado==='pendiente'?{desc_semana:null}:{}):r;});});
     db.from('consumos_mensajeros').update(Object.assign({estado:estado},estado==='pendiente'?{desc_semana:null}:{})).in('id',L.map(function(x){return x.id;})).then(function(r){if(r.error){toast('No se guardó: '+r.error.message);setGen(gen+1);}});}
 
-  var api={agregar:agregar,guardar:guardar,borrar:borrar,marcarDia:marcarDia,proveedor:proveedor};
+  var api={agregar:agregar,guardar:guardar,borrar:borrar,marcarDia:marcarDia,proveedor:proveedor,irProductos:function(){setVista('productos');window.scrollTo(0,0);}};
   if(!rows)return h('div',{className:'info-banner',style:{margin:20}},'Cargando consumos…');
   var hoy=hoyCL();
   var fechas={};rows.forEach(function(r){fechas[r.fecha]=1;});extraDias.forEach(function(f){if(f>=desde&&f<=hasta)fechas[f]=1;});if(hoy>=desde&&hoy<=hasta)fechas[hoy]=1;
