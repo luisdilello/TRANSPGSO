@@ -75,7 +75,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   var _eq=useState([]),equipos=_eq[0],setEquipos=_eq[1];var _gu=useState(''),guardado=_gu[0],setGuardado=_gu[1];
   var _ab=useState({}),abiertos=_ab[0],setAbiertos=_ab[1];var _q=useState(''),q=_q[0],setQ=_q[1];
   var _pn=useState({}),prevN=_pn[0],setPrevN=_pn[1];var _bq=useState(''),bq=_bq[0],setBq=_bq[1];var _or=useState('nombre'),orden=_or[0],setOrden=_or[1];var _fl=useState('todos'),filtro=_fl[0],setFiltro=_fl[1];var _pz=useState(true),verPivote=_pz[0],setVerPivote=_pz[1];
-  var _sn=useState([]),sinSis=_sn[0],setSinSis=_sn[1];var sinOtras=useRef({});var _lq=useState(null),liq=_lq[0],setLiq=_lq[1];
+  var _sn=useState([]),sinSis=_sn[0],setSinSis=_sn[1];var sinOtras=useRef({});
   var _sv=useState('pend'),sinVer=_sv[0],setSinVer=_sv[1];var _sq=useState(''),sinQ=_sq[0],setSinQ=_sq[1];var _zp=useState(false),zipeando=_zp[0],setZipeando=_zp[1];
   var tGuardar=useRef(null),cargado=useRef(false);
   useEffect(function(){try{localStorage.setItem('archivo_pago_semana',lunes);}catch(e){}},[lunes]);
@@ -237,7 +237,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       h(Btn,{dark:true,onClick:function(){setLunes(sumar(lunes,-7));}},'‹ Anterior'),
       h('input',{type:'date',value:lunes,onChange:function(e){if(e.target.value)setLunes(lunesDe(e.target.value));},style:{margin:0,width:150,padding:'8px 10px',borderRadius:10,border:'1px solid rgba(255,255,255,.18)',background:'rgba(255,255,255,.06)',color:'#e9eef3',colorScheme:'dark',fontFamily:'inherit'},title:'Cualquier día de la semana'}),
       h(Btn,{dark:true,onClick:function(){setLunes(sumar(lunes,7));}},'Siguiente ›'),
-      h(Btn,{dark:true,disabled:zipeando,onClick:descargarTodas,title:'Un PDF por mensajero, todos en un ZIP'},zipeando?'Generando…':'Liquidaciones (ZIP)'),
+      h(Btn,{dark:true,disabled:zipeando,onClick:descargarTodas,title:'El recibo de pago de cada mensajero en PDF, todos en un ZIP'},zipeando?'Generando '+(zipeando===true?'':zipeando)+'…':'Recibos (ZIP)'),
       h(Btn,{prim:true,onClick:descargar},'Descargar Excel')),
     h('div',{style:{position:'relative',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,marginTop:14}},kpis.map(function(k){
       return h('div',{key:k[0],className:'ap-card',style:{padding:'11px 13px',borderRadius:14,background:'linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02))',border:'1px solid rgba(255,255,255,.1)',backdropFilter:'blur(8px)'}},
@@ -253,7 +253,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
 
   var cuerpo=null;
   if(hoja==='detalle')cuerpo=hojaDetalle();else if(hoja==='resumen')cuerpo=hojaResumen();else if(hoja==='base')cuerpo=hojaBase();else{var jn=hoja.slice(3);var j=equipos.find(function(x){return x.nombre===jn;});cuerpo=j?hojaEquipo(j):null;}
-  return h('div',{className:'ap-wrap',style:{padding:'4px 20px 30px'}},head,cuerpo,liq?modalLiq():null);
+  return h('div',{className:'ap-wrap',style:{padding:'4px 20px 30px'}},head,cuerpo);
 
   // ── DETALLE DE PAGO ──
   function hojaDetalle(){
@@ -274,7 +274,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       h('tbody',null,vis.map(function(f){var exTit='Periferia '+$$(f.exPer)+(f.exCom?' · Comuna '+$$(f.exCom):'')+(f.exRet?' · Retiros '+$$(f.exRet):'')+(f.exAc?' · Acordado '+$$(f.exAc):'')+(f.extraManual?' · Manual '+$$(f.extraManual):'');
         var pn=prevN[f.m]||0;var dd=diasL.map(function(d){return ((c.porM[f.m]||{}).dias||{})[d]||0;});
         return h('tr',{key:f.m,className:'ap-row',style:{opacity:f.pagado?.72:1}},
-          h('td',{style:Object.assign({},tdS,{fontWeight:800,position:'sticky',left:0,zIndex:1,boxShadow:'2px 0 0 '+BD})},h('span',{style:{display:'inline-flex',alignItems:'center',gap:6}},f.m,f.sinTarifa?h('span',{style:{color:'#d64545',fontSize:10.5,fontWeight:900}},'SIN TARIFA'):null,h('button',{type:'button',className:'ap-liq',title:'Ver y descargar la liquidación de '+f.m,onClick:function(){setLiq(f.m);},style:{border:'1px solid '+BD,background:'#f6f8fa',borderRadius:7,padding:'2px 7px',fontSize:10,fontWeight:900,letterSpacing:.4,color:'#1f8f86',cursor:'pointer',fontFamily:'inherit'}},'DETALLE'))),
+          h('td',{style:Object.assign({},tdS,{fontWeight:800,position:'sticky',left:0,zIndex:1,boxShadow:'2px 0 0 '+BD})},h('span',{style:{display:'inline-flex',alignItems:'center',gap:6}},f.m,f.sinTarifa?h('span',{style:{color:'#d64545',fontSize:10.5,fontWeight:900}},'SIN TARIFA'):null,h('button',{type:'button',className:'ap-liq',title:'Recibo de pago de '+f.m+' (Descargar PDF / Imprimir)',onClick:function(){reciboLiq(f.m);},style:{border:'1px solid '+BD,background:'#f6f8fa',borderRadius:7,padding:'2px 7px',fontSize:10,fontWeight:900,letterSpacing:.4,color:'#1f8f86',cursor:'pointer',fontFamily:'inherit'}},'DETALLE'))),
           h('td',{style:tdN,title:pn?'Semana anterior: '+pn:''},nf(f.n),pn?h('span',{style:{fontSize:10,marginLeft:5,color:f.n>=pn?'#1f8f86':'#d64545',fontWeight:800}},(f.n>=pn?'+':'')+(f.n-pn)):null),
           h(Celda,{valor:f.tarifa,manual:f.tarManual,money:false,w:66,title:'Tarifa por envío de esta semana (la de su ficha es '+$$((c.M[f.m]||{}).tarifa||0)+')',onChange:function(v){cambiar(function(n){fila(n,f.m).tarifa=v;});}}),
           h('td',{style:tdN},$$(f.semana)),
@@ -354,102 +354,45 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var tEx=ex.reduce(function(a,x){return a+x[1];},0),tDe=de.reduce(function(a,x){return a+x[1];},0);
     return{f:f,com:com,dias:dias,ex:ex,de:de,tEx:tEx,tDe:tDe};}
   function nomArchivo(m,ext){return 'Liquidacion_'+m.replace(/[^A-Z0-9ÑÁÉÍÓÚ]+/gi,'_')+'_Semana_'+String(sem.num).padStart(2,'0')+'_'+dm(sem.desde)+'_al_'+dm(sem.hasta)+'.'+ext;}
-  function cargarPDF(){if(window.jspdf&&window.jspdf.jsPDF)return Promise.resolve(window.jspdf.jsPDF);return new Promise(function(ok,ko){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=function(){ok(window.jspdf.jsPDF);};sc.onerror=function(){ko(new Error('No cargó el generador de PDF'));};document.head.appendChild(sc);});}
-  // Mismo formato y colores del "Detalle de Pago" de Pagos Mensajeros (crema / dorado, firmas).
-  function liqTabla(m,L){var f=L.f;var rows=L.com.map(function(x){return{comuna:x.comuna,cant:x.n,tarifa:x.tarifa,sub:x.sub};});
-    c.perRows.filter(function(x){return (x.pagaA||x.m)===m&&x.total;}).forEach(function(x){rows.push({comuna:'Periferia'+(x.m!==m?' ('+x.m+')':''),cant:x.cant,tarifa:x.tarifa,sub:x.total});});
-    c.comRows.filter(function(x){return x.m===m&&x.total;}).forEach(function(x){if(x.n1)rows.push({comuna:'Extra '+x.comuna,cant:x.n1,tarifa:x.t1,sub:x.n1*x.t1});if(x.n2)rows.push({comuna:'Extra '+x.comuna+' - Periferia',cant:x.n2,tarifa:x.t2,sub:x.n2*x.t2});});
-    var aj=[];if(f.exRet)aj.push({l:'Retiros del mes',v:f.exRet,pos:true});
-    c.acord.filter(function(x){return norm(x.m)===m&&+x.monto;}).forEach(function(x){aj.push({l:'Extra acordado'+(x.nota?': '+x.nota:''),v:+x.monto,pos:true});});
-    if(f.extraManual)aj.push({l:'Extra / Bono',v:f.extraManual,pos:f.extraManual>0});
-    if(f.consumo)aj.push({l:'Consumo Local',v:-f.consumo,pos:false});
-    f.sinCod.forEach(function(x){aj.push({l:'Siniestro '+x.codigo+(x.cliente?' ('+x.cliente+')':'')+(x.esta<x.saldoAntes?' · parcial, queda $'+nf(x.saldo):''),v:-x.esta,pos:false});});
-    if(f.descuento)aj.push({l:'Descuento de deuda (saldo $'+nf(f.adelanto)+' · queda $'+nf(f.pendiente)+')',v:-f.descuento,pos:false});
-    var bruto=rows.reduce(function(a,x){return a+x.sub;},0),cant=L.com.reduce(function(a,x){return a+x.cant;},0);
-    return{rows:rows,aj:aj,bruto:bruto,cant:f.n,ncom:L.com.length};}
-  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(ch){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
-  function htmlLiq(m,imprimir){var L=liqDatos(m);if(!L)return '';var f=L.f,T=liqTabla(m,L);var logo=((document.querySelector('.logo-img')||{}).src)||'';
-    var semana=dmy(sem.desde)+' al '+dmy(sem.hasta);var fechaPago=f.pagado?dmy(f.pagado):dmy(hoyCL());var est=f.pagado?'PAGADO':'PENDIENTE';
-    var fc=function(n){return (n<0?'-$':'$')+nf(Math.abs(n));};
-    var filasC=T.rows.map(function(x){return '<tr><td>'+esc(x.comuna)+'</td><td class="c">'+x.cant+'</td><td class="r">'+fc(x.tarifa)+'</td><td class="r sub">'+fc(x.sub)+'</td></tr>';}).join('');
-    var filasA=T.aj.map(function(x){return '<tr><td>'+esc(x.l)+'</td><td class="r" style="color:'+(x.pos?'#1a6b3a':'#b03030')+';font-weight:700">'+(x.pos?'+':'')+fc(x.v)+'</td></tr>';}).join('');
-    return '<!DOCTYPE html><html><head><meta charset="UTF-8"/><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>'+
-    '<title>Detalle de Pago - '+esc(m)+'</title><style>'+
-    '*{box-sizing:border-box;margin:0;padding:0;}@page{size:A4;margin:14mm 16mm;}'+
-    'body{font-family:"DM Sans",Arial,sans-serif;padding:26px;background:#FEF8EA;color:#2b2e20;font-size:13px;}'+
-    '.sheet{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(43,46,32,0.08);border:1px solid #ecdfb8;overflow:hidden;}'+
-    '.topbar{height:6px;background:linear-gradient(90deg,#C8A84B,#e4c976,#C8A84B);}.pad{padding:22px 28px;}'+
-    '.header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #f0e6c8;padding-bottom:14px;margin-bottom:16px;}'+
-    '.logo{display:flex;align-items:center;gap:10px;}.logo img{width:46px;height:46px;object-fit:contain;border-radius:8px;}'+
-    '.brand{font-size:19px;font-family:"Bebas Neue",sans-serif;letter-spacing:2px;color:#2b2e20;line-height:1;}.brand-sub{font-size:8px;color:#9a9d8a;letter-spacing:2px;text-transform:uppercase;margin-top:2px;}'+
-    '.titulo{font-size:15px;font-weight:800;color:#C8A84B;letter-spacing:0.5px;}.meta{font-size:11px;color:#7a7d6a;margin-top:3px;}.meta b{color:#2b2e20;}'+
-    '.mens-row{display:flex;align-items:center;justify-content:space-between;background:#FBF6E6;border:1px solid #f0e6c8;border-radius:10px;padding:11px 16px;margin-bottom:16px;}'+
-    '.mens-nombre{font-size:15px;font-weight:800;color:#2b2e20;}.mens-sub{font-size:10px;color:#9a9d8a;letter-spacing:1px;text-transform:uppercase;margin-top:1px;}'+
-    '.badge{padding:4px 14px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:0.5px;}.badge-pagado{background:#e3f3e8;color:#1a6b3a;}.badge-pendiente{background:#fbe6e6;color:#b03030;}'+
-    '.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;}.tile{background:#FBF6E6;border:1px solid #f0e6c8;border-radius:10px;padding:10px 12px;text-align:center;}'+
-    '.tile-label{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#9a9d8a;}.tile-val{font-size:17px;font-weight:800;color:#2b2e20;margin-top:3px;}'+
-    '.section-title{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#7a5500;margin:0 0 8px;padding-bottom:5px;border-bottom:2px solid #C8A84B;}'+
-    'table{width:100%;border-collapse:collapse;margin-bottom:16px;}table th{font-size:9px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#9a9d8a;text-align:left;padding:6px 8px;border-bottom:2px solid #f0e6c8;}'+
-    'table td{font-size:12px;padding:6px 8px;border-bottom:1px solid #f5efdc;}table tr:last-child td{border-bottom:none;}table tr:nth-child(even) td{background:#FCF9EF;}'+
-    '.c{text-align:center;}.r{text-align:right;font-variant-numeric:tabular-nums;}.sub{font-weight:700;color:#2b2e20;}'+
-    '.tfoot td{border-top:2px solid #C8A84B;border-bottom:none;font-weight:800;background:#fff!important;padding-top:8px;}'+
-    '.total-box{background:linear-gradient(135deg,#2b2e20,#1c1e14);color:#fff;border-radius:12px;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;margin:18px 0;}'+
-    '.total-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#C8A84B;font-weight:700;}.total-val{font-size:26px;font-weight:800;}'+
-    '.obs-box{background:#FFFBEF;border:1px solid #e4d494;border-radius:8px;padding:10px 14px;font-size:11px;color:#7a5500;margin-bottom:16px;}'+
-    '.firma-box{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:26px;}.firma-area{border-top:2px solid #C8A84B;padding-top:8px;text-align:center;font-size:9px;color:#9a9d8a;font-weight:700;letter-spacing:1px;text-transform:uppercase;}'+
-    '.firma-nombre{font-size:12px;color:#2b2e20;font-weight:700;text-transform:none;letter-spacing:0;margin-top:2px;}.footer-note{text-align:center;font-size:9px;color:#c4c7b4;margin-top:20px;letter-spacing:0.5px;}'+
-    '@media print{body{padding:0;background:#fff;}.sheet{max-width:100%;border-radius:0;border:none;box-shadow:none;}}'+
-    '</style></head><body><div class="sheet"><div class="topbar"></div><div class="pad">'+
-    '<div class="header"><div class="logo">'+(logo?'<img src="'+esc(logo)+'" onerror="this.style.display=\'none\'"/>':'')+'<div><div class="brand">TRANSPGSO</div><div class="brand-sub">Last Mile Delivery</div></div></div>'+
-    '<div style="text-align:right"><div class="titulo">Detalle de Pago</div><div class="meta">Semana <b>'+semana+'</b></div><div class="meta">Pago: <b>'+fechaPago+'</b></div></div></div>'+
-    '<div class="mens-row"><div><div class="mens-nombre">'+esc(m)+'</div><div class="mens-sub">Mensajero</div></div><span class="badge '+(f.pagado?'badge-pagado':'badge-pendiente')+'">'+est+'</span></div>'+
-    '<div class="tiles"><div class="tile"><div class="tile-label">Paquetes Entregados</div><div class="tile-val">'+T.cant+'</div></div><div class="tile"><div class="tile-label">Comunas</div><div class="tile-val">'+T.ncom+'</div></div><div class="tile"><div class="tile-label">Pago Bruto</div><div class="tile-val">'+fc(T.bruto)+'</div></div></div>'+
-    '<div class="section-title">Detalle por Comuna</div><table><thead><tr><th>Comuna</th><th class="c">Paquetes</th><th class="r">Valor / Paquete</th><th class="r">Subtotal</th></tr></thead><tbody>'+filasC+'</tbody>'+
-    '<tfoot><tr class="tfoot"><td>Total</td><td class="c">'+T.cant+'</td><td></td><td class="r">'+fc(T.bruto)+'</td></tr></tfoot></table>'+
-    (filasA?'<div class="section-title">Ajustes y Descuentos</div><table><tbody>'+filasA+'</tbody></table>':'')+
-    (f.nota?'<div class="obs-box"><strong>Observaciones:</strong> '+esc(f.nota)+'</div>':'')+
-    '<div class="total-box"><div class="total-label">Total Neto a Pagar</div><div class="total-val">'+fc(f.total)+'</div></div>'+
-    '<div class="firma-box"><div class="firma-area">Recibí Conforme<div class="firma-nombre">'+esc(m)+'</div></div><div class="firma-area">Firma Responsable<div class="firma-nombre">TransPgso SpA</div></div></div>'+
-    '<div class="footer-note">Detalle de pago generado automáticamente por TransPgso · '+new Date().toLocaleString('es-CL',{timeZone:'America/Santiago'})+'</div>'+
-    '</div></div>'+(imprimir?'<script>window.onload=function(){setTimeout(function(){window.print();},350);}<\/script>':'')+'</body></html>';}
-  function imprimirLiq(m){var w=window.open('','_blank','width=760,height=900');if(!w){toast('El navegador bloqueó la ventana: permite ventanas emergentes');return;}w.document.write(htmlLiq(m,true));w.document.close();}
-  // PDF directo (para el ZIP): mismo diseño crema / dorado dibujado con jsPDF.
-  function logoData(){try{var im=document.querySelector('.logo-img');if(!im||!im.naturalWidth)return null;var cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);return cv.toDataURL('image/png');}catch(e){return null;}}
-  function pdfLiq(JS,m,logo){var L=liqDatos(m);if(!L)return null;var f=L.f,T=liqTabla(m,L);var doc=new JS({unit:'mm',format:'a4'});var W=210,mg=16,WW=W-2*mg,y;
-    function clp(v){return (v<0?'-$':'$')+nf(Math.abs(v));}
-    function col(hx){return [parseInt(hx.slice(1,3),16),parseInt(hx.slice(3,5),16),parseInt(hx.slice(5,7),16)];}
-    function fill(hx){doc.setFillColor.apply(doc,col(hx));}function txt(hx){doc.setTextColor.apply(doc,col(hx));}function drw(hx){doc.setDrawColor.apply(doc,col(hx));}
-    function chk(hh){if(y+hh>280){doc.addPage();y=18;}}
-    fill('#C8A84B');doc.rect(0,0,W,2.2,'F');y=10;
-    var lx=mg;if(logo){try{doc.addImage(logo,'PNG',mg,y,14,14);lx=mg+17;}catch(e){}}
-    doc.setFont('helvetica','bold');doc.setFontSize(17);txt('#2b2e20');doc.text('TRANSPGSO',lx,y+7.5);doc.setFont('helvetica','normal');doc.setFontSize(6.5);txt('#9a9d8a');doc.text('LAST MILE DELIVERY',lx,y+11.5);
-    doc.setFont('helvetica','bold');doc.setFontSize(13);txt('#C8A84B');doc.text('Detalle de Pago',W-mg,y+4,{align:'right'});
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);txt('#7a7d6a');doc.text('Semana '+dmy(sem.desde)+' al '+dmy(sem.hasta),W-mg,y+9,{align:'right'});doc.text('Pago: '+(f.pagado?dmy(f.pagado):dmy(hoyCL())),W-mg,y+13.5,{align:'right'});
-    y+=18;drw('#f0e6c8');doc.setLineWidth(0.6);doc.line(mg,y,W-mg,y);y+=5;
-    fill('#FBF6E6');drw('#f0e6c8');doc.setLineWidth(0.3);doc.roundedRect(mg,y,WW,13,2,2,'FD');doc.setFont('helvetica','bold');doc.setFontSize(11.5);txt('#2b2e20');doc.text(m,mg+5,y+6);
-    doc.setFont('helvetica','normal');doc.setFontSize(7);txt('#9a9d8a');doc.text('MENSAJERO',mg+5,y+10.2);
-    var est=f.pagado?'PAGADO':'PENDIENTE';fill(f.pagado?'#e3f3e8':'#fbe6e6');doc.roundedRect(W-mg-28,y+3.5,23,6,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);txt(f.pagado?'#1a6b3a':'#b03030');doc.text(est,W-mg-16.5,y+7.6,{align:'center'});
-    y+=18;var tw=(WW-6)/3;[['PAQUETES ENTREGADOS',String(T.cant)],['COMUNAS',String(T.ncom)],['PAGO BRUTO',clp(T.bruto)]].forEach(function(k,i){var x=mg+i*(tw+3);fill('#FBF6E6');drw('#f0e6c8');doc.roundedRect(x,y,tw,16,2,2,'FD');
-      doc.setFont('helvetica','bold');doc.setFontSize(6.8);txt('#9a9d8a');doc.text(k[0],x+tw/2,y+5.5,{align:'center'});doc.setFontSize(13);txt('#2b2e20');doc.text(k[1],x+tw/2,y+12.5,{align:'center'});});
-    y+=23;
-    function titulo(t){chk(14);doc.setFont('helvetica','bold');doc.setFontSize(8);txt('#7a5500');doc.text(t.toUpperCase(),mg,y);drw('#C8A84B');doc.setLineWidth(0.6);doc.line(mg,y+1.8,W-mg,y+1.8);y+=6;}
-    titulo('Detalle por Comuna');
-    var cw=[WW-85,25,30,30];function fila(vals,opt){opt=opt||{};var lines=doc.splitTextToSize(String(vals[0]),cw[0]-3);var hh=Math.max(6.5,lines.length*4+2.5);chk(hh);
-      if(opt.zebra){fill('#FCF9EF');doc.rect(mg,y,WW,hh,'F');}var x=mg;doc.setFont('helvetica',opt.bold?'bold':'normal');doc.setFontSize(opt.head?6.8:9);txt(opt.head?'#9a9d8a':'#2b2e20');
-      vals.forEach(function(v,i){var al=i===0?null:(i===1?'center':'right');if(i===0)doc.text(lines,x+2,y+4.3);else if(v!=='')doc.text(String(v),al==='center'?x+cw[i]/2:x+cw[i]-2,y+4.3,{align:al});x+=cw[i];});
-      if(opt.head){drw('#f0e6c8');doc.setLineWidth(0.6);doc.line(mg,y+hh,W-mg,y+hh);}else if(opt.foot){}else{drw('#f5efdc');doc.setLineWidth(0.2);doc.line(mg,y+hh,W-mg,y+hh);}y+=hh;}
-    fila(['COMUNA','PAQUETES','VALOR / PAQUETE','SUBTOTAL'],{head:true,bold:true});
-    T.rows.forEach(function(r,i){fila([r.comuna,r.cant,clp(r.tarifa),clp(r.sub)],{zebra:i%2===1});});
-    drw('#C8A84B');doc.setLineWidth(0.6);doc.line(mg,y,W-mg,y);fila(['Total',T.cant,'',clp(T.bruto)],{bold:true,foot:true});y+=5;
-    if(T.aj.length){titulo('Ajustes y Descuentos');T.aj.forEach(function(a,i){var lines=doc.splitTextToSize(a.l,WW-40);var hh=Math.max(6.5,lines.length*4+2.5);chk(hh);if(i%2){fill('#FCF9EF');doc.rect(mg,y,WW,hh,'F');}
-      doc.setFont('helvetica','normal');doc.setFontSize(9);txt('#2b2e20');doc.text(lines,mg+2,y+4.3);doc.setFont('helvetica','bold');txt(a.pos?'#1a6b3a':'#b03030');doc.text((a.pos?'+':'')+clp(a.v),W-mg-2,y+4.3,{align:'right'});
-      drw('#f5efdc');doc.setLineWidth(0.2);doc.line(mg,y+hh,W-mg,y+hh);y+=hh;});y+=5;}
-    if(f.nota){var nl=doc.splitTextToSize('Observaciones: '+f.nota,WW-8);var nh=nl.length*4+5;chk(nh);fill('#FFFBEF');drw('#e4d494');doc.setLineWidth(0.3);doc.roundedRect(mg,y,WW,nh,2,2,'FD');doc.setFont('helvetica','normal');doc.setFontSize(8.5);txt('#7a5500');doc.text(nl,mg+4,y+5);y+=nh+5;}
-    chk(20);fill('#2b2e20');doc.roundedRect(mg,y,WW,16,3,3,'F');doc.setFont('helvetica','bold');doc.setFontSize(8);txt('#C8A84B');doc.text('TOTAL NETO A PAGAR',mg+7,y+9.5);doc.setFontSize(17);txt('#ffffff');doc.text(clp(f.total),W-mg-7,y+10.5,{align:'right'});y+=30;
-    chk(16);var fw=(WW-12)/2;[[m,'RECIBÍ CONFORME'],['TransPgso SpA','FIRMA RESPONSABLE']].forEach(function(k,i){var x=mg+i*(fw+12);drw('#C8A84B');doc.setLineWidth(0.6);doc.line(x,y,x+fw,y);doc.setFont('helvetica','bold');doc.setFontSize(6.8);txt('#9a9d8a');doc.text(k[1],x+fw/2,y+4.5,{align:'center'});doc.setFontSize(9);txt('#2b2e20');doc.text(k[0],x+fw/2,y+9,{align:'center'});});
-    var n=doc.getNumberOfPages();for(var pi=1;pi<=n;pi++){doc.setPage(pi);doc.setFont('helvetica','normal');doc.setFontSize(6.8);txt('#c4c7b4');doc.text('Detalle de pago generado automáticamente por TransPgso · '+new Date().toLocaleString('es-CL',{timeZone:'America/Santiago'}),W/2,290,{align:'center'});}
-    return doc;}
-  function descargarPDF(m){cargarPDF().then(function(JS){var d=pdfLiq(JS,m,logoData());if(d)d.save(nomArchivo(m,'pdf'));}).catch(function(e){toast(e.message||String(e));});}
+  // Recibo de pago semanal: el mismo documento oficial de Pago semanal (modules/doc-pdf.js), con
+  // botones Descargar PDF / Imprimir en su pestaña. El ZIP genera esos mismos PDF uno por uno.
+  function tit(x){return String(x||'').toLowerCase().replace(/(^|\s)\S/g,function(z){return z.toUpperCase();});}
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function reciboOpts(m){var L=liqDatos(m);if(!L)return null;var f=L.f;var fmt=function(v){return '$'+nf(v);};
+    var fila=function(a,b,mo,neg){return '<tr><td>'+a+'</td><td style="text-align:right">'+esc(b)+'</td><td style="text-align:right;font-family:JetBrains Mono,monospace'+(neg?';color:#b03030':'')+'">'+(neg?'-':'')+fmt(mo)+'</td></tr>';};
+    var lin=fila('Entregas de la semana',f.n+' × '+fmt(f.tarifa),f.semana);
+    c.perRows.filter(function(x){return (x.pagaA||x.m)===m&&x.total;}).forEach(function(x){lin+=x.m===m?fila('Extra periferia',x.cant+' × '+fmt(x.tarifa),x.total):fila('Periferia abonada',tit(x.m)+': '+x.cant+' × '+fmt(x.tarifa),x.total);});
+    c.comRows.filter(function(x){return x.m===m&&x.total;}).forEach(function(x){if(x.n1)lin+=fila('Extra '+esc(tit(x.comuna)),x.n1+' × '+fmt(x.t1),x.n1*x.t1);if(x.n2)lin+=fila('Extra '+esc(tit(x.comuna))+' - Periferia',x.n2+' × '+fmt(x.t2),x.n2*x.t2);});
+    if(f.exRet)lin+=fila('Retiros del mes','',f.exRet);
+    c.acord.filter(function(x){return norm(x.m)===m&&+x.monto;}).forEach(function(x){lin+=fila('Extra acordado'+(x.nota?' <span style="color:#888">('+esc(x.nota)+')</span>':''),'',+x.monto);});
+    if(f.extraManual)lin+=fila('Extra','',Math.abs(f.extraManual),f.extraManual<0);
+    if(f.consumo)lin+=fila('Consumo','',f.consumo,true);
+    f.sinCod.forEach(function(x){lin+=fila('Siniestro · '+esc(x.codigo)+(x.cliente?' <span style="color:#888">('+esc(x.cliente)+(x.esta<x.saldoAntes?', parcial, queda '+fmt(x.saldo):'')+')</span>':''),dmy(x.fecha),x.esta,true);});
+    if(f.descuento)lin+=fila('Descuento de adelanto','',f.descuento,true);
+    var tc='background:#F5F0E0;border-top:2px solid #C8A84B';
+    var cuerpo='<div class="sec"><h2>1. Detalle del pago</h2><table class="tabla"><thead><tr><th>Concepto</th><th style="text-align:right">Detalle</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+lin
+      +'<tr><td style="font-weight:800;'+tc+'">Total a pagar</td><td style="'+tc+'"></td><td style="text-align:right;font-weight:800;'+tc+';font-family:JetBrains Mono,monospace">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</td></tr></tbody></table></div>';
+    if(f.adelanto||f.pendiente)cuerpo+='<div class="sec"><h2>2. Adelantos</h2><table class="tabla"><tbody>'+fila('Adelanto pendiente anterior','',f.adelanto)+fila('Descontado esta semana','',f.descuento,true)+fila('<b>Adelanto pendiente</b>','',f.pendiente)+'</tbody></table></div>';
+    if(f.nota)cuerpo+='<div class="sec"><h2>Observación</h2><div style="font-size:12.5px">'+esc(f.nota)+'</div></div>';
+    cuerpo+='<div class="resultado" style="border-color:#2E7D32;background:#F1F8F2"><div class="gr" style="color:#2E7D32">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</div><div class="dt"><b>Total a pagar a '+esc(tit(m))+'</b><br>Semana '+String(sem.num).padStart(2,'0')+' de '+sem.mes+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta)+'</div></div>';
+    return{tipo:'RECIBO DE PAGO',folio:'PS-'+sem.desde.replace(/-/g,'').slice(2)+'-'+m.replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:dmy(hoyCL()),
+      titulo:'Recibo de pago semanal',subtitulo:'Semana '+String(sem.num).padStart(2,'0')+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta),
+      metaPares:[['Mensajero',tit(m)],['Entregas',String(f.n)],['Tarifa por entrega',fmt(f.tarifa)],['Período','Lunes '+dmy(sem.desde)+' a domingo '+dmy(sem.hasta),2]],
+      cuerpo:cuerpo,firmas:['TransPgso SpA · Empleador',tit(m)+' · Recibí conforme'],
+      cierre:'Entregas = piezas con estado Entregado y fecha real de entrega dentro de la semana. Adelantos, consumos, extras, siniestros y descuentos según lo registrado en el Archivo de Pago.',
+      nombreArchivo:'Recibo_pago_'+m.replace(/\s+/g,'_')+'_'+sem.desde};}
+  function cargarDoc(){if(window.__docPDF)return Promise.resolve(window.__docPDF);var ld=window.loadScriptOnce;if(ld)return ld('doc-pdf','modules/doc-pdf.js').then(function(){return window.__docPDF;});
+    return new Promise(function(ok,ko){var sc=document.createElement('script');sc.src='modules/doc-pdf.js';sc.onload=function(){ok(window.__docPDF);};sc.onerror=ko;document.head.appendChild(sc);});}
+  function reciboLiq(m){var w=window.open('','_blank');cargarDoc().then(function(D){var o=reciboOpts(m);if(o)D.abrir(w,D.documentoHTML(o));}).catch(function(){try{w&&w.close();}catch(x){}toast('No se pudo generar el recibo');});}
+  // genera el PDF del recibo dentro de un iframe oculto (mismo html2pdf y opciones que el botón Descargar PDF)
+  function pdfRecibo(D,m){return new Promise(function(ok,ko){var o=reciboOpts(m);if(!o){ok(null);return;}var fr=document.createElement('iframe');
+    fr.style.cssText='position:fixed;left:-10000px;top:0;width:820px;height:1200px;border:0;opacity:0;pointer-events:none';document.body.appendChild(fr);var fin=function(v,e){try{fr.remove();}catch(x){}if(e)ko(e);else ok(v);};
+    fr.onload=function(){var fw=fr.contentWindow,n=0;(function esperar(){if(fw.html2pdf&&fw.document.fonts){fw.document.fonts.ready.then(function(){var ac=fw.document.querySelector('.acciones');if(ac)ac.style.display='none';var el=fw.document.getElementById('doc');el.style.boxShadow='none';el.style.margin='0';
+        fw.html2pdf().set({margin:[10,0,14,0],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,x:0,y:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css'],avoid:['.fila','tr','.resultado','.firma','.cierre','.enc','table.meta','h3']}})
+          .from(el).toPdf().get('pdf').then(function(pdf){var t=pdf.internal.getNumberOfPages();for(var i=1;i<=t;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(138,141,122);pdf.text('Página '+i+' de '+t,pdf.internal.pageSize.getWidth()-14,pdf.internal.pageSize.getHeight()-6,{align:'right'});pdf.text('TransPgso SpA · www.transpgso.cl',14,pdf.internal.pageSize.getHeight()-6);}fin(pdf.output('arraybuffer'));}).catch(function(e){fin(null,e);});});}
+      else if(++n>150)fin(null,new Error('No cargó el generador de PDF'));else setTimeout(esperar,100);})();};
+    fr.srcdoc=D.documentoHTML(o);});}
+  function nomRecibo(m){return 'Recibo_pago_'+m.replace(/\s+/g,'_')+'_'+sem.desde+'.pdf';}
   function descargarXLS(m){var L=liqDatos(m);if(!L)return;if(!window.XLSX){toast('El lector de Excel aún no carga');return;}var X=window.XLSX,f=L.f;
     var a=[['LIQUIDACIÓN DE PAGO - TRANSPGSO SpA'],['Mensajero',m],['Semana',String(sem.num).padStart(2,'0')+' de '+sem.mes+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta)],['Estado',f.pagado?'Pagado '+dmy(f.pagado):'Por pagar'],[],
       ['ENVÍOS POR COMUNA'],['Comuna','Envíos','Tarifa','Subtotal']];L.com.forEach(function(x){a.push([x.comuna,x.n,x.tarifa,x.sub]);});a.push(['Total semana',f.n,'',f.semana]);
@@ -459,18 +402,11 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     a.push([]);a.push(['TOTAL A PAGAR','','',f.total]);if(f.adelanto||f.pendiente)a.push(['Adelanto / préstamo',f.adelanto,'Queda pendiente',f.pendiente]);if(f.nota)a.push(['Observación',f.nota]);
     var wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(a);ws['!cols']=[{wch:46},{wch:12},{wch:14},{wch:14},{wch:10},{wch:10},{wch:10}];X.utils.book_append_sheet(wb,ws,'LIQUIDACION');X.writeFile(wb,nomArchivo(m,'xlsx'));}
   function descargarTodas(){if(!window.JSZip){toast('El compresor aún no carga, intenta de nuevo');return;}setZipeando(true);
-    cargarPDF().then(function(JS){var z=new window.JSZip();var lg=logoData();c.filas.filter(function(f){return f.n||f.total;}).forEach(function(f){var d=pdfLiq(JS,f.m,lg);if(d)z.file(nomArchivo(f.m,'pdf'),d.output('arraybuffer'));});
-      return z.generateAsync({type:'blob'});}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download='Liquidaciones_Semana_'+String(sem.num).padStart(2,'0')+'_'+dm(sem.desde)+'_al_'+dm(sem.hasta)+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);setZipeando(false);})
-      .catch(function(e){setZipeando(false);toast('No se generaron: '+(e.message||e));});}
-  function modalLiq(){if(!liqDatos(liq))return null;
-    return h('div',{onClick:function(e){if(e.target===e.currentTarget)setLiq(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(10,14,20,.55)',backdropFilter:'blur(3px)',display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'3vh 14px',overflowY:'auto'}},
-      h('div',{className:'ap-in',style:{width:'100%',maxWidth:760,background:'#FEF8EA',borderRadius:16,overflow:'hidden',boxShadow:'0 30px 70px -20px rgba(0,0,0,.6)'}},
-        h('iframe',{title:'Detalle de pago',srcDoc:htmlLiq(liq,false),style:{display:'block',width:'100%',height:'74vh',border:'none',background:'#FEF8EA'}}),
-        h('div',{style:{display:'flex',gap:8,padding:'12px 16px',flexWrap:'wrap',borderTop:'1px solid #ecdfb8',background:'#fff'}},
-          h(Btn,{prim:true,onClick:function(){descargarPDF(liq);}},'Descargar PDF'),
-          h(Btn,{onClick:function(){imprimirLiq(liq);}},'Imprimir'),
-          h(Btn,{onClick:function(){descargarXLS(liq);}},'Descargar Excel'),
-          h('span',{style:{marginLeft:'auto'}}),h(Btn,{onClick:function(){setLiq(null);}},'Cerrar'))));}
+    var lista=c.filas.filter(function(f){return f.n||f.total;}).map(function(f){return f.m;});var z=new window.JSZip(),i=0;
+    cargarDoc().then(function(D){return new Promise(function(ok,ko){(function sig(){if(i>=lista.length){ok();return;}var m=lista[i++];setZipeando(i+'/'+lista.length);
+        pdfRecibo(D,m).then(function(buf){if(buf)z.file(nomRecibo(m),buf);sig();}).catch(ko);})();});})
+      .then(function(){return z.generateAsync({type:'blob'});}).then(function(b){var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download='Recibos_pago_Semana_'+String(sem.num).padStart(2,'0')+'_'+sem.desde+'_al_'+sem.hasta+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);setZipeando(false);})
+      .catch(function(e){setZipeando(false);toast('No se generaron: '+(e&&e.message||e));});}
 
   // ── SINIESTROS: detalle por mensajero; check = descuenta el saldo completo, casilla = monto parcial ──
   function setSin(x,monto){monto=Math.max(0,Math.round(+monto||0));if(x.saldoAntes>0&&monto>x.saldoAntes)monto=x.saldoAntes;
