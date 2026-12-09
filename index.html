@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261209022647;
+window.__MODULES_VERSION=20261209175354;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -14511,6 +14511,15 @@ registrarHandlerOffline('cierre_flex',async function(payload){
 // se pierda. Devuelve {offline:true} si quedo pendiente de sincronizar, {offline:false} si se
 // guardo al toque. Si el error NO es de red (ej. el servidor la rechazo por una razon real),
 // se relanza tal cual para mostrarlo -- reintentarlo despues no lo va a arreglar solo.
+// 09-12-2026: si la sesión del celular se cayó (el pedido llega sin usuario y la base responde
+// "permission denied for function es_..." / JWT vencido), se intenta renovar la sesión y reintentar una vez;
+// si no se puede, la acción queda guardada en el celular (cola offline, igual que sin señal) y se avisa al
+// mensajero que vuelva a iniciar sesión: al entrar de nuevo se envía sola. Nunca se pierde la entrega.
+function esErrorDeSesion(e){if(!e)return false;var m=String((e&&e.message)||e||'').toLowerCase();return m.indexOf('permission denied for function')>=0||m.indexOf('jwt')>=0||m.indexOf('invalid claim')>=0||m.indexOf('not authenticated')>=0||e.code==='PGRST301'||e.status===401;}
+function avisoSesionCaida(){try{if(document.getElementById('aviso-sesion'))return;var d=document.createElement('div');d.id='aviso-sesion';d.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;background:#3a1414;border:1px solid #c0392b;color:#fff;border-radius:14px;padding:14px 16px;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+  d.innerHTML='Tu sesión se cerró. Lo que guardaste quedó en el celular y se enviará solo cuando vuelvas a entrar.<div style="display:flex;gap:8px;margin-top:10px"><button id="aviso-sesion-ok" style="flex:1;border:none;border-radius:10px;padding:10px;font-weight:800;background:#e8c766;color:#14181d">Volver a iniciar sesión</button><button id="aviso-sesion-x" style="border:none;border-radius:10px;padding:10px 14px;font-weight:800;background:rgba(255,255,255,.12);color:#fff">Después</button></div>';
+  document.body.appendChild(d);document.getElementById('aviso-sesion-x').onclick=function(){d.remove();};document.getElementById('aviso-sesion-ok').onclick=function(){try{localStorage.removeItem('transpgso_v2_session_usuario');localStorage.removeItem('transpgso_v2_session_perfil');}catch(_e){}db.auth.signOut().catch(function(){}).then(function(){location.reload();});};}catch(_e){}}
+window.esErrorDeSesion=esErrorDeSesion;
 async function intentarConColaOffline(tipo,payload,mensajero){
   var _tm=performance.now();
   try{
@@ -14518,6 +14527,13 @@ async function intentarConColaOffline(tipo,payload,mensajero){
     try{window.__metr.add('accion_'+tipo,performance.now()-_tm,{ok:true});}catch(_m){}
     return{offline:false};
   }catch(e){
+    if(esErrorDeSesion(e)){
+      try{var rs=await db.auth.refreshSession();if(rs&&rs.data&&rs.data.session){await HANDLERS_OFFLINE[tipo](payload);try{window.__metr.add('accion_'+tipo,performance.now()-_tm,{ok:true,renovada:true});}catch(_m){}return{offline:false};}}catch(e2){if(!esErrorDeSesion(e2)&&!esErrorDeRed(e2))throw e2;}
+      await encolarAccionOffline(tipo,payload,mensajero);
+      try{window.__logErr&&window.__logErr('sesion_caida','Sesión caída al guardar '+tipo+': quedó en la cola del celular',{codigo:payload&&(payload.codigo||null)});}catch(_l){}
+      avisoSesionCaida();
+      return{offline:true};
+    }
     if(esErrorDeRed(e)){
       await encolarAccionOffline(tipo,payload,mensajero);
       try{window.__metr.add('accion_'+tipo,performance.now()-_tm,{offline:true});}catch(_m){}
@@ -14531,6 +14547,7 @@ let sincronizandoOffline=false;
 // Reintenta todo lo que quedo pendiente, en el orden en que se guardo. Si un item vuelve a
 // fallar por red, se deja en la cola para el proximo intento (no se pierde). Si un handler no
 // esta registrado (build viejo en caché) tambien se deja para mas adelante.
+try{db.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_IN'||ev==='TOKEN_REFRESHED'){setTimeout(function(){try{var av=document.getElementById('aviso-sesion');if(av)av.remove();procesarColaOffline();}catch(_e){}},1500);}});}catch(_e){}
 async function procesarColaOffline(onCambio){
   if(sincronizandoOffline)return;
   sincronizandoOffline=true;
