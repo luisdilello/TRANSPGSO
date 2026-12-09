@@ -1046,14 +1046,14 @@ function AdelantosTab(_ref2){
 // destructure al inicio del archivo), así que se mantiene la misma convención acá.
 function colorEfectividadCobro(v){return v>=0.95?'#2e7d4f':'#b03030';}
 
-function getTipoEnvioCobro(e){
+function getTipoEnvioCobro(e,cd){
   var kg=parseFloat(e.peso)||0;
   var com=(e.comuna||'').toUpperCase();
-  if(com.includes('COLINA'))return'colina';
-  if(com.includes('PADRE HURTADO')||com.includes('HURTADO'))return'ph';
-  if(kg>18)return'18kg';
-  if(kg>10)return'10kg';
-  return'normal';
+  var loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);
+  var w=kg>18?'18kg':(kg>10?'10kg':null);
+  // 08-12-2026: pesado en Colina/PH -> la tarifa más alta de las dos (mismo criterio que generarReciboCobro)
+  if(loc&&w){cd=cd||{};var tl=loc==='colina'?(cd.tarifaColina||cd.tarifa||0):(cd.tarifaPH||cd.tarifa||0);var tw=w==='18kg'?(cd.tarifa18kg||cd.tarifa10kg||cd.tarifa||0):(cd.tarifa10kg||cd.tarifa||0);return tw>tl?w:loc;}
+  return loc||w||'normal';
 }
 
 // Agrupa envíos de un período por cliente y calcula cuánto habría que cobrarle a cada uno,
@@ -1068,8 +1068,8 @@ function getTipoEnvioCobro(e){
 // porqué). Antes esta vista rápida solo contaba estado==='entregado' como facturable, lo que
 // además de subestimar el cobro dejaba "en_bodega_cancelado" completamente invisible (ni
 // entregado, ni cancelado, ni retorno).
-var ESTADOS_FACTURABLE_RESUMEN=['entregado','en_ruta','en_bodega','reprogramado','siniestro','en_bodega_fecha'];
-var ESTADOS_NO_FACTURABLE_RESUMEN=['cancelado','en_bodega_cancelado','retorno'];
+var ESTADOS_FACTURABLE_RESUMEN=['entregado','en_ruta','en_bodega','reprogramado','en_bodega_fecha'];
+var ESTADOS_NO_FACTURABLE_RESUMEN=['cancelado','en_bodega_cancelado','retorno','siniestro'];// 08-12-2026: siniestro no se cobra
 function calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente){
   tarifasSeccionPorCliente=tarifasSeccionPorCliente||{};
   var porCliente={};
@@ -1087,7 +1087,7 @@ function calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente)
       if(e.seccion&&tarsSecCli[e.seccion]!==undefined){
         g.gruposSeccion[e.seccion]=(g.gruposSeccion[e.seccion]||0)+1;
       }else{
-        var t=getTipoEnvioCobro(e);
+        var t=getTipoEnvioCobro(e,(clientes||[]).find(function(x){return x.nombre===c;}));
         if(t==='10kg')g.grupos.d10kg++;else if(t==='18kg')g.grupos.d18kg++;else if(t==='colina')g.grupos.colina++;else if(t==='ph')g.grupos.ph++;else g.grupos.normal++;
       }
     }
@@ -1218,6 +1218,8 @@ function CobrosClientesTab(_ref4){
   }
 
   var periodo=rangoActivo();
+  var _recE=React.useState(0),recEnv=_recE[0],setRecEnv=_recE[1];
+  var _pes=React.useState(null),modPes=_pes[0],setModPes=_pes[1];
 
   React.useEffect(function(){
     var cancelado=false;
@@ -1228,7 +1230,7 @@ function CobrosClientesTab(_ref4){
       if(!cancelado){setEnvios(data||[]);setCargando(false);}
     }).catch(function(e){console.warn('Error cargando envíos para Cobros a Clientes:',e.message);if(!cancelado)setCargando(false);});
     return function(){cancelado=true;};
-  },[periodo.desde,periodo.hasta]);
+  },[periodo.desde,periodo.hasta,recEnv]);
 
   // FIX 2026-10-03 (Secciones): tarifas de sección configuradas por cliente (ver
   // secciones_tarifa_cliente) -- se cargan una sola vez, no por período, porque son pocas filas y
@@ -1398,6 +1400,16 @@ function CobrosClientesTab(_ref4){
     }
   }
 
+  // 08-12-2026: paquetes pesados. El sistema no recibe el peso real, así que Luis los marcaba a mano en su Excel
+  // (XL = más de 10 kg, XXL = más de 18 kg). Aquí se pegan los códigos y queda guardado en envios.peso
+  // (11 o 19 kg), que es lo que usa el cobro para aplicar la tarifa de >10 kg o >18 kg de cada cliente.
+  async function guardarPesados(){var m=modPes;var cods=Array.from(new Set(String(m.txt||'').split(/[^A-Za-z0-9]+/).map(function(x){return x.trim().toUpperCase();}).filter(function(x){return x.length>=6;})));
+    if(!cods.length){toast&&toast('Pega al menos un código');return;}
+    setModPes(Object.assign({},m,{busy:true}));var peso=m.tipo==='18'?19:m.tipo==='10'?11:null;var ok=[],no=[];
+    for(var i=0;i<cods.length;i+=150){var l=cods.slice(i,i+150);var r=await db.from('envios').update({peso:peso}).in('codigo',l).select('codigo,cliente');
+      if(r.error){setModPes(Object.assign({},m,{busy:false}));toast&&toast('Error: '+r.error.message);return;}(r.data||[]).forEach(function(x){ok.push(x);});}
+    cods.forEach(function(c){if(!ok.some(function(x){return x.codigo===c;}))no.push(c);});
+    setModPes(Object.assign({},m,{busy:false,res:{ok:ok,no:no}}));setRecEnv(function(x){return x+1;});}
   var tiposPeriodo=[{val:'dia',label:'Día'},{val:'semana',label:'Semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
   // ── UI (08-11-2026: rediseño completo) ──
   var h=React.createElement;
@@ -1465,6 +1477,17 @@ function CobrosClientesTab(_ref4){
             h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:11.5,color:'#efe9d6',marginBottom:3}},h('span',{style:{fontWeight:700,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},tit(r.nombre)),h('span',{style:{fontFamily:'JetBrains Mono'}},pctF(w))),
             h('div',{style:{height:8,borderRadius:6,background:'rgba(255,255,255,.08)',overflow:'hidden'}},h('div',{className:'dx-rise',style:{height:'100%',width:(w*100)+'%',borderRadius:6,transformOrigin:'left',background:i===0?'linear-gradient(90deg,#7ee0ad,#2e9d62)':'linear-gradient(90deg,#f0d27a,#b08a2e)',boxShadow:'0 0 10px rgba(232,199,102,.35)'}})));}),
           !top.length?h('div',{style:{fontSize:12,color:'rgba(233,228,210,.6)'}},'Sin datos en el período.'):null))),
+    modPes?h('div',{onClick:function(e){if(e.target===e.currentTarget&&!modPes.busy)setModPes(null);},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(20,22,14,.6)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}},
+      h('div',{style:{background:'#fffdf6',borderRadius:18,padding:20,width:'min(560px,100%)',maxHeight:'90vh',overflowY:'auto',boxShadow:'0 30px 60px rgba(0,0,0,.35)'}},
+        h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1}},'Marcar paquetes pesados'),
+        h('div',{style:{fontSize:12.5,color:'var(--text-soft)',margin:'4px 0 12px'}},'Pega los códigos (uno por línea o separados por coma). Se cobran con la tarifa de más de 10 kg o más de 18 kg de cada cliente.'),
+        h('div',{style:{display:'flex',gap:6,marginBottom:10,flexWrap:'wrap'}},[['10','Más de 10 kg (XL)'],['18','Más de 18 kg (XXL)'],['0','Quitar marca (normal)']].map(function(o){var a=modPes.tipo===o[0];return h('button',{key:o[0],type:'button',onClick:function(){setModPes(Object.assign({},modPes,{tipo:o[0],res:null}));},style:{padding:'7px 12px',borderRadius:10,cursor:'pointer',fontWeight:800,fontSize:12.5,border:'1px solid '+(a?'#c8a84b':'rgba(43,46,32,.15)'),background:a?'#f6e9bf':'#fff'}},o[1]);})),
+        h('textarea',{value:modPes.txt,onChange:function(e){setModPes(Object.assign({},modPes,{txt:e.target.value,res:null}));},rows:8,placeholder:'48435571863\nPGSO000001348',className:'form-input',style:{width:'100%',boxSizing:'border-box',fontFamily:'JetBrains Mono, monospace',fontSize:12.5}}),
+        modPes.res?h('div',{style:{marginTop:10,fontSize:12.5}},h('div',{style:{color:'#2e7d4f',fontWeight:800}},modPes.res.ok.length+' marcados'+(modPes.res.ok.length?': '+Object.entries(modPes.res.ok.reduce(function(a,x){a[x.cliente]=(a[x.cliente]||0)+1;return a;},{})).map(function(kv){return kv[0]+' '+kv[1];}).join(', '):'')),
+          modPes.res.no.length?h('div',{style:{color:'#b03030',fontWeight:800,marginTop:4}},'No encontrados ('+modPes.res.no.length+'): '+modPes.res.no.join(', ')):null):null,
+        h('div',{style:{display:'flex',gap:8,justifyContent:'flex-end',marginTop:14}},
+          h('button',{type:'button',className:'btn-futurista btn-f-ghost',disabled:modPes.busy,onClick:function(){setModPes(null);}},'Cerrar'),
+          h('button',{type:'button',className:'btn-futurista btn-f-gold',disabled:modPes.busy,onClick:guardarPesados},modPes.busy?'Guardando...':'Guardar')))):null,
     // ── barra de herramientas ──
     h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginBottom:16}},
       h('input',{className:'form-input',placeholder:'Buscar cliente',value:q,onChange:function(e){setQ(e.target.value);},style:{margin:0,maxWidth:260}}),
@@ -1472,6 +1495,7 @@ function CobrosClientesTab(_ref4){
       h('div',{style:{display:'inline-flex',gap:2,padding:3,borderRadius:10,background:'rgba(43,46,32,.07)'}},[['tarjetas','Tarjetas'],['tabla','Tabla']].map(function(o){var a=vistaC===o[0];return h('button',{key:o[0],type:'button',onClick:function(){setVistaC(o[0]);},style:{padding:'6px 12px',borderRadius:8,border:'none',cursor:'pointer',fontWeight:800,fontSize:12,background:a?'#fff':'transparent',boxShadow:a?'0 2px 6px rgba(0,0,0,.1)':'none'}},o[1]);})),
       h('div',{style:{flex:1}}),
       descargandoZip?h('span',{style:{fontSize:11.5,color:'var(--text-soft)'}},'Generando '+zipProgreso+'…'):null,
+      h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){setModPes({txt:'',tipo:'18',busy:false,res:null});},style:{padding:'8px 14px'}},'Marcar pesados'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarPDF,style:{padding:'8px 14px'}},'Exportar PDF'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarHTML,style:{padding:'8px 14px'}},'Exportar HTML'),
       h('button',{type:'button',className:'btn-futurista btn-f-gold',disabled:descargandoZip||!resumen.length,onClick:descargarTodosZip,style:{padding:'8px 14px'}},descargandoZip?'Generando...':'Descargar todos (ZIP)')),

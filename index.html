@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261208213108;
+window.__MODULES_VERSION=20261208214403;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2374,7 +2374,9 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       // pasar este parámetro.
                       tituloDoc=tituloDoc||'Recibo de Cobro';
                       ajusteMonto=parseFloat(ajusteMonto)||0;ajusteNota=ajusteNota||'';
-                      function getTipo(e){const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();if(com.includes('COLINA'))return'colina';if(com.includes('PADRE HURTADO')||com.includes('HURTADO'))return'ph';if(kg>18)return'18kg';if(kg>10)return'10kg';return'normal';}
+                      // 08-12-2026: un paquete pesado en Colina o Padre Hurtado se cobra con la tarifa más alta de las dos (antes ganaba siempre la comuna y se perdía el recargo por peso, ej. ANDES).
+                      function getTipo(e){const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();const loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);const w=kg>18?'18kg':(kg>10?'10kg':null);
+                        if(loc&&w){const cd=cliData||{};const tl=loc==='colina'?(cd.tarifaColina||cd.tarifa||0):(cd.tarifaPH||cd.tarifa||0);const tw=w==='18kg'?(cd.tarifa18kg||cd.tarifa10kg||cd.tarifa||0):(cd.tarifa10kg||cd.tarifa||0);return tw>tl?w:loc;}return loc||w||'normal';}
                       // ============================================================================
                       // REGLA DE FACTURACIÓN (fijada con Luis el 2026-09-07/08, tras el cuadre
                       // manual de SUPER XIYU): el almacén de origen del cliente solo ve entregado
@@ -2391,14 +2393,14 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       // cancelado o de retorno... deben ir juntas").
                       // No Facturable = un solo grupo: Cancelado + En Bodega Cancelado + Retorno
                       // (sin importar el paso interno, todos restan igual).
-                      const ESTADOS_NO_FACTURABLE=['cancelado','en_bodega_cancelado','retorno'];
+                      const ESTADOS_NO_FACTURABLE=['cancelado','en_bodega_cancelado','retorno','siniestro'];// 08-12-2026: siniestro no se cobra (regla de Luis en todos sus recibos manuales); su valor se descuenta aparte desde Siniestros
                       // Facturable = Entregado + todo lo que sigue pendiente de resolución al momento
                       // del cierre (en ruta / en bodega / reprogramado) + Siniestro (se cobra a
                       // tarifa base, con su propio descuento aparte más abajo). Si un pendiente
                       // termina cayendo en el grupo No Facturable, no se corrige el mes ya facturado
                       // -- se resta como "ajuste de período anterior" en el recibo donde eso ocurra
                       // (ver bloque de ajuste automático más abajo).
-                      const ESTADOS_FACTURABLE=['entregado','en_ruta','en_bodega','reprogramado','siniestro','en_bodega_fecha'];
+                      const ESTADOS_FACTURABLE=['entregado','en_ruta','en_bodega','reprogramado','en_bodega_fecha'];
                       const entregados=enviosCli.filter(e=>e.estado==='entregado');// KPI real de efectividad (entrega física, no facturación)
                       const facturables=enviosCli.filter(e=>ESTADOS_FACTURABLE.includes(e.estado));
                       const noFacturables=enviosCli.filter(e=>ESTADOS_NO_FACTURABLE.includes(e.estado));
