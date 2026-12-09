@@ -64,6 +64,14 @@ function ControlConsumos(props){var toast=props.toast||function(){};
   var _n=useState([]),nombres=_n[0],setNombres=_n[1];var _v=useState('dias'),vista=_v[0],setVista=_v[1];var _x=useState([]),extraDias=_x[0],setExtraDias=_x[1];
   var _s=useState(function(){return lunesDe(hoyCL());}),semRes=_s[0],setSemRes=_s[1];var _q=useState(''),q=_q[0],setQ=_q[1];var _g=useState(0),gen=_g[0],setGen=_g[1];
   var _pf=useState(null),pendFuera=_pf[0],setPendFuera=_pf[1];
+  var _ad=useState(null),adm=_ad[0],setAdm=_ad[1];var _sa=useState(function(){return lunesDe(hoyCL());}),semAdm=_sa[0],setSemAdm=_sa[1];var _np=useState(''),nuevaP=_np[0],setNuevaP=_np[1];
+  // Cobro a administrativos: personas marcadas como administrativo (consumos_personas); su consumo se cobra por semana (lunes a domingo) + lo pendiente de antes.
+  useEffect(function(){if(vista!=='admin')return;var vivo=true;setAdm(null);var dom=sumar(semAdm,6);
+    db.from('consumos_personas').select('*').then(function(rp){var per=((rp&&rp.data)||[]).filter(function(x){return x.administrativo!==false;}).map(function(x){return x.nombre;});
+      if(!per.length){if(vivo)setAdm({per:[],rows:[]});return;}
+      return db.from('consumos_mensajeros').select('*').in('mensajero_nombre',per).lte('fecha',dom).or('estado.eq.pendiente,and(fecha.gte.'+semAdm+',fecha.lte.'+dom+')').order('fecha',{ascending:true}).limit(3000).then(function(r){if(vivo)setAdm({per:per,rows:(r&&r.data)||[]});});})
+    .catch(function(e){if(vivo){toast('No se pudo cargar: '+(e.message||e));setAdm({per:[],rows:[]});}});
+    return function(){vivo=false;};},[vista,semAdm,gen]);
   var quien=((window.__app||{}).perfil||{}).nombre||'';
   var desde=mes+'-01',hasta=iso(new Date(+mes.slice(0,4),+mes.slice(5,7),0));
   useEffect(function(){var vivo=true;setRows(null);
@@ -126,10 +134,10 @@ function ControlConsumos(props){var toast=props.toast||function(){};
       kpi('Pagado / descontado',$$(tMes-tPend),'','#7fd6a4'),
       kpi('Por pagar al proveedor',$$(tProvPend),listaF.filter(function(f){return !(dias[f]&&dias[f].proveedor_pagado)&&rows.some(function(r){return r.fecha===f;});}).length+' día(s)',ORO),
       pendAnt?kpi('Pendiente de meses anteriores',$$(pendAnt),(pendFuera||[]).length+' registro(s)','#ff8f86'):null),
-    h('div',{style:{display:'flex',gap:4,marginTop:12,padding:4,borderRadius:11,background:'rgba(0,0,0,.25)',width:'fit-content'}},[['dias','Días del mes'],['semana','Por mensajero'],['productos','Productos y precios']].map(function(t){var on=vista===t[0];
+    h('div',{style:{display:'flex',gap:4,marginTop:12,padding:4,borderRadius:11,background:'rgba(0,0,0,.25)',width:'fit-content'}},[['dias','Días del mes'],['semana','Por mensajero'],['admin','Cobro administrativos'],['productos','Productos y precios']].map(function(t){var on=vista===t[0];
       return h('button',{key:t[0],type:'button',onClick:function(){setVista(t[0]);},style:{padding:'7px 13px',border:'none',borderRadius:8,background:on?'linear-gradient(135deg,#f6dd8a,#c9a242)':'transparent',color:on?'#14181d':'rgba(233,228,210,.78)',fontWeight:900,fontSize:12,cursor:'pointer',fontFamily:'inherit'}},t[1]);})));
 
-  var cuerpo=vista==='dias'?vistaDias():vista==='semana'?vistaSemana():vistaProductos();
+  var cuerpo=vista==='dias'?vistaDias():vista==='semana'?vistaSemana():vista==='admin'?vistaAdmin():vistaProductos();
   return h('div',{style:{padding:'4px 20px 30px'}},head,
     h('datalist',{id:'cons-nombres'},nombres.map(function(n){return h('option',{key:n,value:n});})),cuerpo);
 
@@ -173,6 +181,44 @@ function ControlConsumos(props){var toast=props.toast||function(){};
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#1a6b3a'})},$$(o.pag)),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:800})},$$(o.pend+o.pag)));}),
           h('tr',null,h('td',{colSpan:2,style:Object.assign({},td,{fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},'TOTAL SEMANA'),[tp,tg,tp+tg].map(function(v,i){return h('td',{key:i,style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},$$(v));})))));}
+
+  // ── COBRO ADMINISTRATIVOS (semanal) ──
+  function vistaAdmin(){var si=semInfo(semAdm),dom=si.dom;
+    var cab=h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',padding:'10px 14px',background:CREMA,borderBottom:'2px solid '+ORO}},
+      h(Btn,{onClick:function(){setSemAdm(sumar(semAdm,-7));}},'‹'),h('div',{style:{fontWeight:900}},'Semana '+String(si.num).padStart(2,'0')+' de '+si.mes+' · '+dmy(si.lunes)+' al '+dmy(dom)),h(Btn,{onClick:function(){setSemAdm(sumar(semAdm,7));}},'›'),
+      h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a7d6a'}},'Consumo de la semana + lo que quedó pendiente de antes. "Cobrado" lo pasa a PAGADO.'));
+    if(!adm)return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,overflow:'hidden'}},cab,h('div',{style:{padding:16,color:'#7a7d6a'}},'Cargando…'));
+    var por={};adm.per.forEach(function(n){por[n]={n:n,items:[],pend:0,sem:0,cob:0};});
+    adm.rows.forEach(function(r){var o=por[norm(r.mensajero_nombre)];if(!o)return;o.items.push(r);var m=+r.monto||0;if(r.fecha>=si.lunes)o.sem+=m;if(r.estado==='pendiente')o.pend+=m;else o.cob+=m;});
+    var ks=adm.per.slice().sort();var tp=ks.reduce(function(a,k){return a+por[k].pend;},0);
+    function cobrar(o,v){var L=o.items.filter(function(r){return v?r.estado==='pendiente':(r.estado==='pagado'&&!!r.cobrado_fecha);});if(!L.length)return;var cam=v?{estado:'pagado',cobrado_fecha:hoyCL()}:{estado:'pendiente',cobrado_fecha:null};
+      db.from('consumos_mensajeros').update(cam).in('id',L.map(function(x){return x.id;})).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);else{toast(v?'Marcado como cobrado':'Vuelto a pendiente');setGen(gen+1);}});}
+    function quitar(n){db.from('consumos_personas').update({administrativo:false}).eq('nombre',n).then(function(){setGen(gen+1);});}
+    function agregarP(){var n=norm(nuevaP);if(!n)return;db.from('consumos_personas').upsert({nombre:n,administrativo:true},{onConflict:'nombre'}).then(function(r){if(r.error)toast('No se agregó: '+r.error.message);else{setNuevaP('');setGen(gen+1);}});}
+    return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,overflow:'hidden'}},cab,
+      h('table',{style:{borderCollapse:'collapse',width:'100%'}},h('thead',null,h('tr',null,['Administrativo','Detalle','Consumo semana','Por cobrar','Cobrado','',''].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:i>=2&&i<=4?'right':'left'})},x);}))),
+        h('tbody',null,ks.map(function(k){var o=por[k];return h('tr',{key:k},h('td',{style:Object.assign({},td,{fontWeight:800,whiteSpace:'nowrap'})},k),
+            h('td',{style:Object.assign({},td,{fontSize:11.5,color:'#5c5f4e'})},o.items.length?o.items.map(function(r){return dm(r.fecha)+' '+r.producto+(r.cantidad>1?' x'+r.cantidad:'')+' $'+nf(r.monto)+(r.estado==='pagado'?' (cobrado)':'');}).join(' · '):'Sin consumo'),
+            h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO})},$$(o.sem)),
+            h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,color:o.pend?'#b03030':'#9a9d8a'})},$$(o.pend)),
+            h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#1a6b3a'})},$$(o.cob)),
+            h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},o.pend?h(Btn,{prim:true,onClick:function(){cobrar(o,true);},style:{padding:'4px 10px',fontSize:11}},'Cobrado'):(o.cob?h(Btn,{onClick:function(){cobrar(o,false);},style:{padding:'4px 10px',fontSize:11}},'Deshacer'):null),' ',o.items.length?h(Btn,{onClick:function(){reciboAdm(o,si);},style:{padding:'4px 10px',fontSize:11}},'Detalle (PDF)'):null),
+            h('td',{style:Object.assign({},td,{width:24})},h('button',{type:'button',title:'Quitar de administrativos',onClick:function(){quitar(k);},style:{border:'none',background:'none',color:'#c4c7b4',cursor:'pointer',fontWeight:900}},'×')));}),
+          h('tr',null,h('td',{colSpan:3,style:Object.assign({},td,{fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},'TOTAL POR COBRAR'),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},$$(tp)),h('td',{colSpan:3,style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO})})))),
+      h('div',{style:{padding:10,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},
+        h('input',{list:'cons-nombres',value:nuevaP,onChange:function(e){setNuevaP(e.target.value);},placeholder:'Nombre del administrativo',style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:240,fontFamily:'inherit'}}),
+        h(Btn,{prim:true,onClick:agregarP},'Agregar administrativo'),
+        h('span',{style:{fontSize:11.5,color:'#7a7d6a'}},'Usa el mismo nombre con que se anota en los días.')));}
+  function reciboAdm(o,si){var w=window.open('','_blank');var ld=window.loadScriptOnce?window.loadScriptOnce('doc-pdf','modules/doc-pdf.js'):Promise.resolve();
+    ld.then(function(){var D=window.__docPDF;var e=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;');};var tot=o.items.reduce(function(a,r){return a+(+r.monto||0);},0);
+      var lin=o.items.map(function(r){return '<tr><td>'+dmy(r.fecha)+'</td><td>'+e(r.producto)+'</td><td style="text-align:right">'+r.cantidad+' × $'+nf(r.precio_unitario)+'</td><td style="text-align:right;font-family:JetBrains Mono,monospace">$'+nf(r.monto)+'</td><td>'+(r.estado==='pendiente'?'Por cobrar':'Cobrado')+'</td></tr>';}).join('');
+      var cuerpo='<div class="sec"><h2>1. Detalle de consumo</h2><table class="tabla"><thead><tr><th>Fecha</th><th>Producto</th><th style="text-align:right">Cant. × precio</th><th style="text-align:right">Monto</th><th>Estado</th></tr></thead><tbody>'+lin
+        +'<tr><td colspan="3" style="font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B">Total</td><td style="text-align:right;font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B;font-family:JetBrains Mono,monospace">$'+nf(tot)+'</td><td style="background:#F5F0E0;border-top:2px solid #C8A84B"></td></tr></tbody></table></div>'
+        +'<div class="resultado" style="border-color:#b03030;background:#fdf3f3"><div class="gr" style="color:#b03030">$'+nf(o.pend)+'</div><div class="dt"><b>Por cobrar a '+e(o.n)+'</b><br>Semana '+String(si.num).padStart(2,'0')+' de '+si.mes+' · del '+dmy(si.lunes)+' al '+dmy(si.dom)+'</div></div>';
+      D.abrir(w,D.documentoHTML({tipo:'COBRO DE CONSUMO',folio:'CC-'+si.lunes.replace(/-/g,'').slice(2)+'-'+o.n.replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:dmy(hoyCL()),titulo:'Cobro de consumo semanal',subtitulo:'Semana '+String(si.num).padStart(2,'0')+' · del '+dmy(si.lunes)+' al '+dmy(si.dom),
+        metaPares:[['Nombre',o.n],['Consumo de la semana','$'+nf(o.sem)],['Por cobrar','$'+nf(o.pend)]],cuerpo:cuerpo,firmas:['TransPgso SpA',o.n+' · Recibí conforme'],
+        cierre:'Consumo de pastelitos y bebidas registrado en el Control de consumos. Incluye lo que haya quedado pendiente de semanas anteriores.',nombreArchivo:'Cobro_consumo_'+o.n.replace(/\s+/g,'_')+'_'+si.lunes}));})
+    .catch(function(){try{w&&w.close();}catch(x){}toast('No se pudo generar el detalle');});}
 
   // ── PRODUCTOS Y PRECIOS (la hoja LISTAS) ──
   function vistaProductos(){function upd(p,c){setProds(prods.map(function(x){return x.id===p.id?Object.assign({},x,c):x;}));db.from('consumos_productos').update(c).eq('id',p.id).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
