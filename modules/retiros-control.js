@@ -4,7 +4,9 @@
 //   PLANILLA RETIROS: directorio de clientes de retiro (dirección, comuna, mensajero a cargo, suplente, canal, tipo Fijo/Se confirma/Ocasional),
 //   CONTROL PAGOS DE RETIRO A MENSAJEROS (retiros del mes × tarifa de cada uno, o monto fijo mensual) y cobro a clientes (retiros < 5 piezas × 1.190).
 // Todo vive en la tabla retiros (la misma que ve el mensajero en su app para marcar Retirado y subir respaldos) + retiros_clientes + retiros_tarifas.
-// El pago al mensajero (pago_mensajero) entra al Archivo de Pago; el cobro (cobro) entra al recibo de cobro del cliente.
+// Pago al mensajero: igual que Consumos, se marca "A pago" (por línea, por día o el mes completo) y lo marcado entra al Archivo de Pago;
+// al marcar Pagado al mensajero allí, sus retiros quedan con pago_semana = esa semana. El cobro (cobro) entra al recibo de cobro del cliente.
+// (09-12-2026, Luis: sin columnas Retirado / En bodega / Respaldos y sin "cargar retiros fijos"; acceso solo Luis y Yohana.)
 (function(){
 if(window.ControlRetiros)return;
 var R=React,h=R.createElement,useState=R.useState,useEffect=R.useEffect;
@@ -37,7 +39,7 @@ function NuevaFila(p){var _f=useState({cliente:'',direccion:'',mensajero:'',t1:'
     h('td',{style:td},h('input',{value:f.direccion,placeholder:'Dirección',onChange:function(e){setF(Object.assign({},f,{direccion:e.target.value}));},style:Object.assign({},inp,dash)})),
     h('td',{style:td},h('input',{list:'ret-mensajeros',value:f.mensajero,placeholder:'Mensajero',onChange:function(e){setF(Object.assign({},f,{mensajero:e.target.value}));},style:Object.assign({},inp,dash)})),
     h('td',{style:td}),h('td',{style:td},h('input',{type:'number',min:0,value:f.t1,placeholder:'0',onChange:function(e){setF(Object.assign({},f,{t1:e.target.value}));},onKeyDown:function(e){if(e.key==='Enter')add();},style:Object.assign({},inp,dash,{textAlign:'right'})})),
-    h('td',{colSpan:7,style:td},h(Btn,{prim:true,onClick:add,style:{padding:'4px 10px',fontSize:11}},'Agregar retiro')));}
+    h('td',{colSpan:5,style:td},h(Btn,{prim:true,onClick:add,style:{padding:'4px 10px',fontSize:11}},'Agregar retiro')));}
 
 function ControlRetiros(props){var toast=props.toast||function(){};
   var _m=useState(function(){return hoyCL().slice(0,7);}),mes=_m[0],setMes=_m[1];
@@ -70,13 +72,14 @@ function ControlRetiros(props){var toast=props.toast||function(){};
     var reg={fecha:fecha,cliente:cliN,direccion:f.direccion||null,mensajero:m,confirmado:true,piezas:t1,retirado:false,en_bodega:false,respaldos:false,pago_mensajero:pagoDe(m),cobro:cobroDe(cliN,t1,0),orden:orden,origen:'sistema',creado_por:quien};
     return db.from('retiros').insert(reg).select().single().then(function(r){if(r.error){toast('No se agregó: '+r.error.message);return false;}setRows(function(l){return l.concat([r.data]);});return true;});}
   function borrar(x){setRows(function(l){return l.filter(function(r){return r.id!==x.id;});});db.from('retiros').delete().eq('id',x.id).then(function(r){if(r.error){toast('No se eliminó: '+r.error.message);setGen(gen+1);}});}
-  function cargarFijos(fecha){var dw=new Date(fecha+'T12:00:00').getDay();if(dw===0){toast('Domingo no hay retiros fijos');return;}
-    var ya=(rows||[]).filter(function(r){return r.fecha===fecha;}).map(function(r){return norm(r.cliente);});
-    var L=dir.filter(function(x){return x.activo!==false&&(x.tipo==='Fijo LUN-SAB'||(x.tipo==='Fijo LUN-VIE'&&dw!==6))&&ya.indexOf(norm(x.cliente))<0;});
-    if(!L.length){toast('Los retiros fijos de este día ya están cargados');return;}
-    var orden=(rows||[]).filter(function(r){return r.fecha===fecha;}).reduce(function(a,r){return Math.max(a,+r.orden||0);},0);
-    var regs=L.map(function(x,i){var m=norm(x.mensajero);return{fecha:fecha,cliente:x.cliente,direccion:x.direccion||null,mensajero:m,confirmado:true,piezas:null,retirado:false,en_bodega:false,respaldos:false,pago_mensajero:pagoDe(m),cobro:0,orden:orden+i+1,origen:'sistema',creado_por:quien};});
-    db.from('retiros').insert(regs).select().then(function(r){if(r.error){toast('No se cargaron: '+r.error.message);return;}setRows(function(l){return l.concat(r.data||[]);});toast(regs.length+' retiros fijos cargados');});}
+  function marcarPago(L,v){L=L.filter(function(r){return !r.pago_semana&&!!r.a_pago!==v;});if(!L.length)return;var ids=L.map(function(x){return x.id;});
+    setRows(function(l){return l.map(function(r){return ids.indexOf(r.id)>=0?Object.assign({},r,{a_pago:v}):r;});});
+    var lotes=[];for(var i=0;i<ids.length;i+=200)lotes.push(ids.slice(i,i+200));
+    Promise.all(lotes.map(function(b){return db.from('retiros').update({a_pago:v}).in('id',b);})).then(function(rs){if(rs.some(function(r){return r.error;})){toast('No se guardó todo');setGen(gen+1);}});}
+  function diaPagoChk(L){var eleg=L.filter(function(r){return !r.pago_semana;});var on=eleg.filter(function(r){return r.a_pago;}).length;var ya=L.length-eleg.length;if(!L.length)return null;var all=eleg.length&&on===eleg.length;
+    return h('label',{title:'Marca o desmarca todo el día para el pago a mensajeros',style:{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:20,border:'1px solid '+(all?'#cfe7d6':'#e4d494'),background:all?'#e3f3e8':'#fff',fontSize:11.5,fontWeight:900,color:all?'#1a6b3a':'#7a5500',cursor:eleg.length?'pointer':'default'}},
+      h('input',{type:'checkbox',checked:!!all||(!eleg.length&&ya>0),disabled:!eleg.length,ref:function(el){if(el)el.indeterminate=!!(on&&!all);},onChange:function(e){marcarPago(eleg,e.target.checked);}}),
+      'A pago',h('span',{style:{fontWeight:700,color:'#9a9d8a'}},(eleg.length?on+' de '+eleg.length:'')+(ya?' · '+ya+' ya pagado(s)':'')));}
 
   if(!rows)return h('div',{className:'info-banner',style:{margin:20}},'Cargando retiros…');
   var hoy=hoyCL();var listaF=[];for(var dd=desde;dd<=hasta;dd=sumar(dd,1))listaF.push(dd);
@@ -88,7 +91,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
   var porC={};rows.forEach(function(r){if(!(+r.cobro>0))return;var k=r.cliente;var o=porC[k]=porC[k]||{c:k,n:0,total:0};o.n++;o.total+=(+r.cobro||0);});
   var totPago=Object.keys(porM).reduce(function(a,k){return a+porM[k].total;},0),totCobro=Object.keys(porC).reduce(function(a,k){return a+porC[k].total;},0);
   var totPiezas=rows.reduce(function(a,r){return a+(+r.piezas||0)+(+r.piezas_t2||0);},0);
-  var sinRetirar=rows.filter(function(r){return r.fecha<hoy&&!r.retirado;}).length;
+  var elegMes=rows.filter(function(r){return !r.pago_semana;});var marcadoPago=elegMes.filter(function(r){return r.a_pago;}).reduce(function(a,r){return a+(+r.pago_mensajero||0);},0);var mesTodo=elegMes.length&&elegMes.every(function(r){return r.a_pago;});
   var kpi=function(l,v,s,col){return h('div',{style:{flex:'1 1 160px',padding:'11px 13px',borderRadius:13,background:'linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03))',border:'1px solid rgba(255,255,255,.1)'}},
     h('div',{style:{fontSize:9.5,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase',color:'rgba(233,228,210,.62)'}},l),h('div',{style:{fontFamily:MONO,fontWeight:800,fontSize:19,color:col||'#fff',marginTop:2}},v),s?h('div',{style:{fontSize:11,color:'rgba(233,228,210,.6)'}},s):null);};
   var head=h('div',{style:{borderRadius:18,padding:'16px 18px',marginBottom:14,background:'radial-gradient(120% 120% at 20% 0%,#3b402c,#1a1d13)',border:'1px solid rgba(200,168,75,.38)',color:'#fff'}},
@@ -103,7 +106,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
       kpi('Retiros del mes',nf(rows.length),nf(totPiezas)+' piezas'),
       kpi('Pago a mensajeros',$$(totPago),'por retiro + montos fijos',ORO),
       kpi('Cobro a clientes',$$(totCobro),Object.keys(porC).reduce(function(a,k){return a+porC[k].n;},0)+' retiros con menos de '+cfg.min_piezas+' piezas','#7fd6a4'),
-      kpi('Sin marcar retirado',nf(sinRetirar),'días anteriores a hoy',sinRetirar?'#ff8f86':'#7fd6a4')),
+      kpi('Marcado a pago',$$(marcadoPago),elegMes.filter(function(r){return r.a_pago;}).length+' de '+elegMes.length+' retiros sin pagar','#ffb86b')),
     h('div',{style:{display:'flex',gap:4,marginTop:12,padding:4,borderRadius:11,background:'rgba(0,0,0,.25)',width:'fit-content',flexWrap:'wrap'}},[['dias','Días del mes'],['resumen','Resumen del mes'],['clientes','Clientes de retiro'],['tarifas','Tarifas de mensajeros']].map(function(t){var on=vista===t[0];
       return h('button',{key:t[0],type:'button',onClick:function(){setVista(t[0]);},style:{padding:'7px 13px',border:'none',borderRadius:8,background:on?'linear-gradient(135deg,#f6dd8a,#c9a242)':'transparent',color:on?'#14181d':'rgba(233,228,210,.78)',fontWeight:900,fontSize:12,cursor:'pointer',fontFamily:'inherit'}},t[1]);})));
   var listas=h(R.Fragment,null,h('datalist',{id:'ret-clientes'},dir.map(function(x){return h('option',{key:x.cliente,value:x.cliente});}).concat(clis.filter(function(c){return !D[norm(c)];}).map(function(c){return h('option',{key:'c'+c,value:c});}))),
@@ -116,42 +119,39 @@ function ControlRetiros(props){var toast=props.toast||function(){};
       h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:12}},
         h('input',{value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar cliente o mensajero',style:{padding:'8px 12px',borderRadius:9,border:'1px solid '+BD,minWidth:220,fontFamily:'inherit'}}),
         (hoy>=desde&&hoy<=hasta)?h(Btn,{onClick:function(){var el=document.getElementById('ret-'+hoy);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},'Ir a hoy'):null,
+        elegMes.length?h(Btn,{prim:!mesTodo,onClick:function(){marcarPago(elegMes,!mesTodo);},title:'Marca todos los retiros sin pagar de '+MESES[mm-1]+' para que entren al Archivo de Pago'},mesTodo?'Quitar el mes completo del pago':'Marcar mes completo a pago'):null,
         h('label',{style:{display:'flex',alignItems:'center',gap:6,fontSize:12,fontWeight:700,color:'#5c5f4e'}},h('input',{type:'checkbox',checked:soloCon,onChange:function(e){setSoloCon(e.target.checked);}}),'Solo días con retiros'),
-        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a7d6a'}},'Cobro = '+$$(cfg.tarifa_minima)+' si el retiro tiene menos de '+cfg.min_piezas+' piezas · Pago = tarifa del mensajero')),
+        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a7d6a'}},'"A pago" (mes, día o línea) = entra al próximo pago en el Archivo de Pago · Cobro = '+$$(cfg.tarifa_minima)+' si tiene menos de '+cfg.min_piezas+' piezas')),
       listaF.map(function(f){return h(R.Fragment,{key:f},Dia(f,t));}));}
   function Dia(f,filtro){var d=new Date(f+'T12:00:00');var L=rows.filter(function(r){return r.fecha===f&&(!filtro||(norm(r.cliente)+' '+norm(r.mensajero)).indexOf(filtro)>=0);});
     if((filtro||soloCon)&&!L.length)return null;
     var pz=L.reduce(function(a,r){return a+(+r.piezas||0)+(+r.piezas_t2||0);},0),cb=L.reduce(function(a,r){return a+(+r.cobro||0);},0),pg=L.reduce(function(a,r){return a+(+r.pago_mensajero||0);},0);
-    var pend=L.filter(function(r){return !r.retirado;}).length;
     return h('div',{id:'ret-'+f,style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,marginBottom:14,overflow:'hidden',boxShadow:'0 8px 24px -18px rgba(43,46,32,.4)'}},
       h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'9px 14px',background:CREMA,borderBottom:'2px solid '+ORO}},
         h('div',{style:{fontWeight:900,fontSize:14.5,textTransform:'uppercase',letterSpacing:.5,color:OSC}},DIAS[d.getDay()]+' '+dmy(f)),
         f===hoy?h('span',{style:{fontSize:10.5,fontWeight:900,color:'#1a6b3a',background:'#e3f3e8',borderRadius:20,padding:'2px 9px'}},'HOY'):null,
-        h('span',{style:{fontSize:11.5,color:'#7a7d6a',fontWeight:700}},L.length+' retiros · '+nf(pz)+' piezas'+(L.length&&pend?' · '+pend+' sin marcar retirado':'')),
-        d.getDay()!==0?h(Btn,{onClick:function(){cargarFijos(f);},style:{padding:'4px 10px',fontSize:11}},'Cargar retiros fijos'):null,
+        h('span',{style:{fontSize:11.5,color:'#7a7d6a',fontWeight:700}},L.length+' retiros · '+nf(pz)+' piezas'),
+        diaPagoChk(L),
         h('span',{style:{marginLeft:'auto',fontSize:12,fontWeight:800,fontFamily:MONO,color:'#1a6b3a'}},'Cobro '+$$(cb)),h('span',{style:{fontSize:12,fontWeight:800,fontFamily:MONO,color:'#7a5500'}},'Pago '+$$(pg))),
-      h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse',width:'100%',minWidth:1180}},
-        h('thead',null,h('tr',null,['N°','Cliente','Retiros confirmados','Mensajero','Confirmado','Piezas turno 1','Piezas turno 2','Retirado','En bodega','Respaldos','Cobro cliente','Pago mensajero',''].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:(i>=4&&i<=9)?'center':(i>=10&&i<=11)?'right':'left'})},x);}))),
-        h('tbody',null,L.map(function(r,i){var fts=fotosDe(r);var sinCli=!clis.some(function(c){return norm(c)===norm(r.cliente);});
-          return h('tr',{key:r.id,style:{background:r.retirado?'#fff':'#fffdf6'}},h('td',{style:Object.assign({},td,{color:'#9a9d8a',width:24})},i+1),
+      h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse',width:'100%',minWidth:980}},
+        h('thead',null,h('tr',null,['N°','Cliente','Retiros confirmados','Mensajero','Confirmado','Piezas turno 1','Piezas turno 2','Cobro cliente','Pago mensajero','A pago',''].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:(i===4||i===9)?'center':(i>=5&&i<=8)?'right':'left'})},x);}))),
+        h('tbody',null,L.map(function(r,i){var sinCli=!clis.some(function(c){return norm(c)===norm(r.cliente);});
+          return h('tr',{key:r.id,style:{background:'#fff'}},h('td',{style:Object.assign({},td,{color:'#9a9d8a',width:24})},i+1),
             h('td',{style:Object.assign({},td,{minWidth:170})},h('input',{list:'ret-clientes',defaultValue:r.cliente,title:sinCli?'No coincide con un cliente del sistema: no se cobra':'',onBlur:function(e){var v=e.target.value.trim();if(v&&v!==r.cliente)guardar(r,{cliente:(clis.find(function(c){return norm(c)===norm(v);}))||v.toUpperCase()});},style:Object.assign({},inp,{fontWeight:800,color:sinCli?'#9a6a00':OSC})})),
             h('td',{style:Object.assign({},td,{minWidth:180})},h('input',{defaultValue:r.direccion||'',onBlur:function(e){if(e.target.value!==(r.direccion||''))guardar(r,{direccion:e.target.value});},style:inp})),
             h('td',{style:Object.assign({},td,{minWidth:160})},h('input',{list:'ret-mensajeros',defaultValue:r.mensajero||'',onBlur:function(e){var v=norm(e.target.value);if(v!==norm(r.mensajero))guardar(r,{mensajero:v});},style:Object.assign({},inp,{fontWeight:700})})),
             h(Chk,{v:r.confirmado,on:function(v){guardar(r,{confirmado:v});}}),
             h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,defaultValue:r.piezas==null?'':r.piezas,onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas)guardar(r,{piezas:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
             h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,defaultValue:r.piezas_t2==null?'':r.piezas_t2,onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas_t2)guardar(r,{piezas_t2:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
-            h(Chk,{v:r.retirado,on:function(v){guardar(r,{retirado:v});}}),
-            h(Chk,{v:r.en_bodega,on:function(v){guardar(r,{en_bodega:v});}}),
-            h(Chk,{v:r.respaldos,on:function(v){guardar(r,{respaldos:v});},extra:fts.length?h('a',{href:fts[0],target:'_blank',rel:'noopener',title:fts.length+' foto(s) del mensajero',style:{marginLeft:4,fontSize:10.5,fontWeight:800,color:'#1f6f9a'}},fts.length+' foto'+(fts.length>1?'s':'')):null}),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:700,color:+r.cobro?'#1a6b3a':'#c4c7b4'})},+r.cobro?nf(r.cobro):'—'),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:700,color:+r.pago_mensajero?'#7a5500':'#c4c7b4'})},+r.pago_mensajero?nf(r.pago_mensajero):'—'),
+            h('td',{style:Object.assign({},td,{textAlign:'center',width:90})},h('input',{type:'checkbox',checked:!!(r.a_pago||r.pago_semana),disabled:!!r.pago_semana,title:r.pago_semana?'Ya pagado en el Archivo de Pago':'Entra al próximo pago del mensajero',onChange:function(e){marcarPago([r],e.target.checked);}}),r.pago_semana?h('div',{style:{fontSize:9.5,color:'#7a7d6a'}},'Pagado sem '+r.pago_semana.slice(8,10)+'-'+r.pago_semana.slice(5,7)):null),
             h('td',{style:Object.assign({},td,{width:22})},h('button',{type:'button',title:'Eliminar',onClick:function(){borrar(r);},style:{border:'none',background:'none',color:'#c4c7b4',cursor:'pointer',fontWeight:900}},'×')));}),
           filtro?null:h(NuevaFila,{fecha:f,n:L.length+1,dir:D,agregar:agregar,toast:toast}),
           L.length?h('tr',null,h('td',{colSpan:5,style:Object.assign({},td,{fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},'TOTAL · '+L.length+' retiros'),
             h('td',{colSpan:2,style:Object.assign({},td,{textAlign:'center',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},nf(pz)+' piezas'),
-            h('td',{colSpan:3,style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO,fontSize:11.5,fontWeight:800,color:pend?'#b03030':'#1a6b3a',textAlign:'center'})},pend?pend+' sin retirar':'Todo retirado'),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},nf(cb)),
-            h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},nf(pg)),h('td',{style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO})})):null))));}
+            h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},nf(pg)),h('td',{colSpan:2,style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO,textAlign:'center',fontSize:11,fontWeight:800,color:'#7a5500'})},L.filter(function(r){return r.a_pago||r.pago_semana;}).length+' de '+L.length+' a pago')):null))));}
 
   function vistaResumen(){var ks=Object.keys(porM).sort(),kc=Object.keys(porC).sort();
     var caja=function(tit,heads,body,foot){return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,overflow:'hidden',flex:'1 1 460px',minWidth:0}},
@@ -165,7 +165,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
       caja('COBRO DE RETIROS A CLIENTES (MENOS DE '+cfg.min_piezas+' PIEZAS) · '+MESES[mm-1].toUpperCase(),['Cliente','Total retiros','Valor','Total a cobrar'],kc.map(function(k){var o=porC[k];return h('tr',{key:k},h('td',{style:Object.assign({},td,{fontWeight:800})},k),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO})},nf(o.n)),
           h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#7a7d6a'})},$$(cfg.tarifa_minima)),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:800})},$$(o.total)));}),
         tf(['TOTAL',nf(kc.reduce(function(a,k){return a+porC[k].n;},0)),'',$$(totCobro)])),
-      h('div',{style:{flexBasis:'100%',fontSize:11.5,color:'#7a7d6a'}},'El pago por retiro de cada mensajero se suma en el Archivo de Pago (por defecto en la última semana del mes). Los montos fijos mensuales (ej. Guillermo) se muestran aquí pero no entran solos al Archivo de Pago. El cobro sale en el recibo de cobro de cada cliente.'));}
+      h('div',{style:{flexBasis:'100%',fontSize:11.5,color:'#7a7d6a'}},'El pago de los retiros marcados "A pago" se suma en el Archivo de Pago de la semana que estés pagando. Los montos fijos mensuales (ej. Guillermo) se muestran aquí pero no entran solos al Archivo de Pago. El cobro sale en el recibo de cobro de cada cliente.'));}
 
   function vistaClientes(){function upd(x,c){setDir(dir.map(function(d){return d.cliente===x.cliente?Object.assign({},d,c):d;}));db.from('retiros_clientes').update(c).eq('cliente',x.cliente).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
     var _n='';function add(){var n=window.__retNuevoCli;n=norm(n);if(!n){toast('Escribe el nombre del cliente');return;}db.from('retiros_clientes').insert({cliente:(clis.find(function(c){return norm(c)===n;}))||n,orden:dir.length+1,tipo:'Se confirma'}).select().single().then(function(r){if(r.error)toast('No se agregó: '+r.error.message);else setDir(dir.concat([r.data]));});}
@@ -179,7 +179,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
           h('td',{style:Object.assign({},td,{minWidth:130})},h('select',{value:x.tipo||'',onChange:function(e){upd(x,{tipo:e.target.value||null});},style:inp},h('option',{value:''},'—'),TIPOS.map(function(t){return h('option',{key:t,value:t},t);}))),
           h('td',{style:Object.assign({},td,{width:70})},h('input',{type:'number',defaultValue:x.orden,onBlur:function(e){var v=+e.target.value||0;if(v!==+x.orden)upd(x,{orden:v});},style:Object.assign({},inp,{textAlign:'right'})})));})))),
       h('div',{style:{padding:10,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('input',{list:'ret-clientes',placeholder:'Nuevo cliente de retiro',onChange:function(e){window.__retNuevoCli=e.target.value;},style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:240,fontFamily:'inherit'}}),h(Btn,{prim:true,onClick:add},'Agregar cliente'),
-        h('span',{style:{fontSize:11.5,color:'#7a7d6a'}},'"Fijo LUN-SAB" y "Fijo LUN-VIE" se cargan con el botón "Cargar retiros fijos" de cada día. Nombre en ámbar = no coincide con un cliente del sistema (no se cobra).')));}
+        h('span',{style:{fontSize:11.5,color:'#7a7d6a'}},'Al escribir un cliente en un día, se completan solos su dirección y mensajero a cargo. Nombre en ámbar = no coincide con un cliente del sistema (no se cobra).')));}
 
   function vistaTarifas(){function upd(x,c){setTars(tars.map(function(t){return t.mensajero===x.mensajero?Object.assign({},t,c):t;}));db.from('retiros_tarifas').update(c).eq('mensajero',x.mensajero).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
     function add(){var n=norm(window.__retNuevoMen);if(!n){toast('Escribe el mensajero');return;}db.from('retiros_tarifas').insert({mensajero:n,tarifa:1000,fijo_mensual:0}).select().single().then(function(r){if(r.error)toast('No se agregó: '+r.error.message);else setTars(tars.concat([r.data]));});}
@@ -196,8 +196,8 @@ function ControlRetiros(props){var toast=props.toast||function(){};
         h('span',{style:{fontSize:11.5,color:'#7a7d6a',flexBasis:'100%'}},'Mensajero sin fila = $1.000 por retiro. Valor 0 = no se le paga por retiro (ej. Ely). Monto fijo mensual = se le paga ese monto en el mes y no por retiro (ej. Guillermo). Un cambio de tarifa se aplica a los retiros nuevos; para recalcular el mes usa "Aplicar tarifas".')));}
 
   function exportar(){if(!window.XLSX){toast('El lector de Excel aún no carga');return;}var X=window.XLSX,wb=X.utils.book_new();
-    var a=[['Fecha','Cliente','Retiros confirmados','Mensajero','Confirmado','Piezas TURNO 1','Piezas TURNO 2','Retirado','En bodega','Respaldos','Cobro a Cliente','Pago Mensajero']];
-    rows.forEach(function(r){a.push([dmy(r.fecha),r.cliente,r.direccion||'',r.mensajero||'',r.confirmado?'SÍ':'NO',r.piezas==null?'':+r.piezas,r.piezas_t2==null?'':+r.piezas_t2,r.retirado?'SÍ':'NO',r.en_bodega?'SÍ':'NO',r.respaldos?'SÍ':'NO',+r.cobro||'',+r.pago_mensajero||'']);});
+    var a=[['Fecha','Cliente','Retiros confirmados','Mensajero','Confirmado','Piezas TURNO 1','Piezas TURNO 2','Cobro a Cliente','Pago Mensajero','A pago']];
+    rows.forEach(function(r){a.push([dmy(r.fecha),r.cliente,r.direccion||'',r.mensajero||'',r.confirmado?'SÍ':'NO',r.piezas==null?'':+r.piezas,r.piezas_t2==null?'':+r.piezas_t2,+r.cobro||'',+r.pago_mensajero||'',r.pago_semana?'Pagado sem '+dmy(r.pago_semana):(r.a_pago?'SÍ':'NO')]);});
     var ws=X.utils.aoa_to_sheet(a);ws['!cols']=[{wch:11},{wch:22},{wch:30},{wch:22},{wch:10},{wch:13},{wch:13},{wch:9},{wch:10},{wch:10},{wch:13},{wch:13}];X.utils.book_append_sheet(wb,ws,MESES[mm-1].toUpperCase());
     var p=[['CONTROL PAGOS DE RETIRO A MENSAJEROS'],['MES','MENSAJEROS','TOTAL RETIROS','TARIFA','TOTAL A PAGAR']];Object.keys(porM).sort().forEach(function(k){var o=porM[k];p.push([MESES[mm-1].toUpperCase(),k,o.n,o.fijo?'FIJO':o.tarifa,o.total]);});p.push(['','','','TOTAL',totPago]);
     p.push([]);p.push(['COBRO A CLIENTES (MENOS DE '+cfg.min_piezas+' PIEZAS)']);p.push(['MES','CLIENTES','TOTAL RETIROS','VALOR','TOTAL A PAGAR']);Object.keys(porC).sort().forEach(function(k){var o=porC[k];p.push([MESES[mm-1].toUpperCase(),k,o.n,cfg.tarifa_minima,o.total]);});p.push(['','','','TOTAL',totCobro]);
