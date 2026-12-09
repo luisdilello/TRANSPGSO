@@ -145,6 +145,21 @@ function Incidencias(p){var _m=useState('semana'),modo=_m[0],setModo=_m[1];var h
     h('div',{style:{fontSize:11.5,color:C.dim}},'Solo lectura. Las decisiones y descuentos los maneja la administración.'));}
 
 // ── BUSCAR: por código, dirección, destinatario, comuna, teléfono o cliente ──
+// 09-12-2026: Pagos del equipo -- el detalle de pago de cada mensajero del equipo que Luis publica desde el Archivo de Pago (al marcar Pagado).
+function Pagos(p){var _l=useState(null),lista=_l[0],setLista=_l[1];var _d=useState(null),doc=_d[0],setDoc=_d[1];
+  useEffect(function(){db.from('pagos_publicados').select('semana,mensajero,total,pagado,doc').order('semana',{ascending:false}).limit(400).then(function(r){setLista((r&&r.data)||[]);}).catch(function(){setLista([]);});},[]);
+  function dmy(f){return f?String(f).slice(0,10).split('-').reverse().join('-'):'';}
+  function abrir(x){var ld=window.loadScriptOnce?window.loadScriptOnce('doc-pdf','modules/doc-pdf.js'):Promise.resolve();ld.then(function(){setDoc(window.__docPDF.documentoHTML(x.doc));}).catch(function(){});}
+  if(doc)return h('div',{style:{position:'fixed',inset:0,zIndex:9000,background:C.bg,display:'flex',flexDirection:'column'}},h('div',{style:{display:'flex',alignItems:'center',gap:10,padding:'10px 14px',background:C.panel,color:C.txt}},h('button',{type:'button',onClick:function(){setDoc(null);},style:{border:'none',background:'rgba(255,255,255,.1)',color:C.txt,borderRadius:10,padding:'8px 14px',fontWeight:800}},'Volver'),h('b',null,'Detalle de pago')),
+    h('iframe',{title:'Detalle de pago',srcDoc:doc,style:{flex:1,border:'none',background:'#fff',width:'100%'}}));
+  if(lista===null)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
+  if(!lista.length)return h('div',{style:{color:C.sub,padding:20}},'Aún no hay pagos publicados de tu equipo.');
+  var sem={};lista.forEach(function(x){(sem[x.semana]=sem[x.semana]||[]).push(x);});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},Object.keys(sem).sort().reverse().map(function(k){var L=sem[k].sort(function(a,b){return a.mensajero.localeCompare(b.mensajero);});var tot=L.reduce(function(a,x){return a+(+x.total||0);},0);
+    return h('div',{key:k,style:{background:C.panel,border:'1px solid '+C.bd,borderRadius:14,overflow:'hidden'}},
+      h('div',{style:{display:'flex',alignItems:'center',padding:'10px 14px',borderBottom:'1px solid '+C.bd}},h('b',{style:{color:C.txt}},'Semana del '+dmy(k)+' al '+dmy(add(k,6))),h('span',{style:{marginLeft:'auto',color:C.oro,fontWeight:900}},'$'+Math.round(tot).toLocaleString('es-CL'))),
+      L.map(function(x){return h('button',{key:x.mensajero,type:'button',onClick:function(){abrir(x);},style:{display:'flex',width:'100%',alignItems:'center',gap:10,padding:'11px 14px',border:'none',borderBottom:'1px solid '+C.bd,background:'transparent',color:C.txt,cursor:'pointer',textAlign:'left'}},
+        h('span',{style:{flex:1,fontWeight:700}},x.mensajero),h('span',{style:{color:C.sub,fontSize:12}},'Pagado '+dmy(x.pagado)),h('span',{style:{fontWeight:900,color:C.oro,minWidth:90,textAlign:'right'}},'$'+Math.round(+x.total||0).toLocaleString('es-CL')));}));}));}
 function Buscar(p){var _q=useState(''),q=_q[0],setQ=_q[1];var _r=useState(null),res=_r[0],setRes=_r[1];var _c=useState(false),carg=_c[0],setCarg=_c[1];var _v=useState(null),visor=_v[0],setVisor=_v[1];var seq=useRef(0);
   function limpiar(v){try{return window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(v):v;}catch(e){return v;}}
   useEffect(function(){var t=String(q).trim();if(t.length<3){setRes(null);return;}var mi=++seq.current;setCarg(true);
@@ -227,7 +242,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
   useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
   function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
   var eq=(infoE&&infoE.equipo)||[];
-  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar']];
+  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar'],['pagos','Pagos']];
   return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
     h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
       h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -245,6 +260,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
       tab==='entregas'?h(Entregas,{equipo:eq}):
       tab==='incidencias'?h(Incidencias,{equipo:eq}):
       tab==='buscar'?h(Buscar,{equipo:eq}):
+      tab==='pagos'?h(Pagos,{equipo:eq}):
       h(Mapa,{equipo:eq})));
 }
 window.JefeRutaApp=JefeRutaApp;
