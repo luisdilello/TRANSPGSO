@@ -3,7 +3,8 @@
 //   MONTO = CANT. × precio del producto (LISTAS → "Productos y precios"). ESTADO: PENDIENTE / PAGADO.
 //   Al pie de cada bloque: TOTAL y "N pendiente(s)"; en pastelitos, el pago al proveedor del día (PAGADO AIXA / POR PAGAR).
 // Todo queda en consumos_mensajeros (bloque, estado, desc_semana) y entra solo al Archivo de Pago:
-//   el consumo de una semana = lo PENDIENTE con fecha hasta el domingo + lo ya descontado en esa semana (desc_semana).
+//   el consumo que se descuenta = lo marcado "A descuento" (check por día o por línea) que siga pendiente + lo ya descontado en esa semana (desc_semana).
+//   (09-12-2026: el corte no es por fecha; Luis elige qué días van a descuento.) Se muestra el mes completo, todos los días.
 //   Al marcar Pagado al mensajero en el Archivo de Pago, sus consumos pendientes pasan a PAGADO con DESC. SEMANA = esa semana.
 (function(){
 if(window.ControlConsumos)return;
@@ -34,13 +35,14 @@ function Bloque(p){var agregar=p.api.agregar,guardar=p.api.guardar,borrar=p.api.
       h('div',{style:{padding:'7px 12px',fontSize:11,fontWeight:900,letterSpacing:1.2,color:'#7a5500',background:'#FCF9EF',display:'flex',alignItems:'center',gap:8}},p.titulo,
         p.lista.length?h('span',{style:{marginLeft:'auto',display:'flex',gap:6}},h('button',{type:'button',onClick:function(){marcarDia(p.fecha,p.bloque,'pagado');},style:{border:'1px solid #cfe7d6',background:'#f1f8f2',color:'#1a6b3a',borderRadius:6,fontSize:10,fontWeight:800,padding:'2px 7px',cursor:'pointer'}},'Todo pagado'),h('button',{type:'button',onClick:function(){marcarDia(p.fecha,p.bloque,'pendiente');},style:{border:'1px solid #f0caca',background:'#fbeeee',color:'#b03030',borderRadius:6,fontSize:10,fontWeight:800,padding:'2px 7px',cursor:'pointer'}},'Todo pendiente')):null),
       h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
-        h('thead',null,h('tr',null,['N°','Nombre','Producto','Cant.','Monto ($)','Desc. semana','Estado',''].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:i===3||i===4?'right':'left'})},x);}))),
+        h('thead',null,h('tr',null,['N°','Nombre','Producto','Cant.','Monto ($)','Desc.','Desc. semana','Estado',''].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:i===3||i===4?'right':'left'})},x);}))),
         h('tbody',null,p.lista.map(function(r,i){var pend=r.estado==='pendiente';
           return h('tr',{key:r.id},h('td',{style:Object.assign({},td,{color:'#9a9d8a',width:26})},i+1),
             h('td',{style:Object.assign({},td,{minWidth:170})},h('input',{list:'cons-nombres',defaultValue:r.mensajero_nombre,onBlur:function(e){var v=norm(e.target.value);if(v&&v!==r.mensajero_nombre)guardar(r,{mensajero_nombre:v});},style:Object.assign({},inp,{fontWeight:700})})),
             h('td',{style:Object.assign({},td,{minWidth:120})},h('select',{value:r.producto||'',onChange:function(e){guardar(r,{producto:e.target.value});},style:inp},(pr.some(function(x){return x.nombre===r.producto;})?[]:[h('option',{key:'_',value:r.producto||''},r.producto||'')]).concat(pr.map(function(x){return h('option',{key:x.nombre,value:x.nombre},x.nombre);})))),
             h('td',{style:Object.assign({},td,{width:56})},h('input',{type:'number',min:1,defaultValue:r.cantidad,onBlur:function(e){var v=Math.max(1,+e.target.value||1);if(v!==+r.cantidad)guardar(r,{cantidad:v});},style:Object.assign({},inp,{textAlign:'right'})})),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:700})},nf(r.monto)),
+            h('td',{style:Object.assign({},td,{width:40,textAlign:'center'})},h('input',{type:'checkbox',checked:!!(r.a_descuento||r.desc_semana),disabled:!!r.desc_semana,title:r.desc_semana?'Ya descontado en el pago':'Va a descuento en el próximo pago',onChange:function(e){p.api.marcarDesc([r],e.target.checked);}})),
             h('td',{style:Object.assign({},td,{fontSize:11,color:'#7a7d6a',whiteSpace:'nowrap'})},r.desc_semana?'Sem '+dm(r.desc_semana)+' al '+dm(sumar(r.desc_semana,6)):'—'),
             h('td',{style:Object.assign({},td,{minWidth:112})},h('select',{value:r.estado,onChange:function(e){guardar(r,{estado:e.target.value});},style:Object.assign({},inp,{fontWeight:900,fontSize:11,color:pend?'#b03030':'#1a6b3a',background:pend?'#fbe6e6':'#e3f3e8',borderRadius:20,padding:'4px 8px'})},h('option',{value:'pendiente'},'PENDIENTE'),h('option',{value:'pagado'},'PAGADO'))),
             h('td',{style:Object.assign({},td,{width:22})},h('button',{type:'button',title:'Eliminar',onClick:function(){borrar(r);},style:{border:'none',background:'none',color:'#c4c7b4',cursor:'pointer',fontWeight:900}},'×')));}),
@@ -49,10 +51,10 @@ function Bloque(p){var agregar=p.api.agregar,guardar=p.api.guardar,borrar=p.api.
             h('td',{style:td},h('select',{value:nf_.producto,onChange:function(e){if(e.target.value==='__nuevo'){p.api.irProductos();return;}setNf(Object.assign({},nf_,{producto:e.target.value}));},style:Object.assign({},inp,{border:'1px dashed #e4d494'})},h('option',{value:''},'Producto'),pr.map(function(x){return h('option',{key:x.nombre,value:x.nombre},x.nombre+' ($'+nf(x.precio)+')');}),h('option',{value:'__nuevo'},'+ Agregar o editar productos…'))),
             h('td',{style:td},h('input',{type:'number',min:1,value:nf_.cantidad,onChange:function(e){setNf(Object.assign({},nf_,{cantidad:e.target.value}));},onKeyDown:function(e){if(e.key==='Enter')add();},style:Object.assign({},inp,{textAlign:'right',border:'1px dashed #e4d494'})})),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#9a9d8a'})},nf((+nf_.cantidad||0)*(precio[nf_.producto]||0))),
-            h('td',{colSpan:3,style:td},h(Btn,{prim:true,onClick:add,style:{padding:'4px 10px',fontSize:11}},'Agregar'))),
+            h('td',{colSpan:4,style:td},h(Btn,{prim:true,onClick:add,style:{padding:'4px 10px',fontSize:11}},'Agregar'))),
           h('tr',null,h('td',{colSpan:4,style:Object.assign({},td,{fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},'TOTAL'),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO})},nf(tot)),
-            h('td',{colSpan:3,style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO,fontSize:11.5,fontWeight:800,color:pend?'#b03030':'#1a6b3a'})},pend+' pendiente(s)',
+            h('td',{colSpan:4,style:Object.assign({},td,{background:CREMA,borderTop:'2px solid '+ORO,fontSize:11.5,fontWeight:800,color:pend?'#b03030':'#1a6b3a'})},pend+' pendiente(s)',
               p.prov!=null?h('select',{value:p.prov?'si':'no',onChange:function(e){proveedor(p.fecha,e.target.value==='si');},title:'Pago al proveedor de este día',style:{marginLeft:8,fontSize:10.5,fontWeight:900,borderRadius:20,padding:'3px 8px',border:'1px solid '+(p.prov?'#cfe7d6':'#f0d9a6'),background:p.prov?'#e3f3e8':'#fff6df',color:p.prov?'#1a6b3a':'#9a6a00',fontFamily:'inherit'}},h('option',{value:'si'},'PAGADO AIXA'),h('option',{value:'no'},'POR PAGAR')):null))))));}
 
 
@@ -90,15 +92,18 @@ function ControlConsumos(props){var toast=props.toast||function(){};
   function borrar(x){setRows(function(l){return l.filter(function(r){return r.id!==x.id;});});db.from('consumos_mensajeros').delete().eq('id',x.id).then(function(r){if(r.error){toast('No se eliminó: '+r.error.message);setGen(gen+1);}});}
   function proveedor(fecha,v){setDias(function(d){var n=Object.assign({},d);n[fecha]=Object.assign({},n[fecha]||{fecha:fecha},{proveedor_pagado:v});return n;});
     db.from('consumos_dias').upsert({fecha:fecha,proveedor_pagado:v,updated_at:new Date().toISOString()},{onConflict:'fecha'}).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
+  function marcarDesc(L,v){L=L.filter(function(r){return !r.desc_semana&&!!r.a_descuento!==v;});if(!L.length)return;var ids=L.map(function(x){return x.id;});
+    setRows(function(l){return l.map(function(r){return ids.indexOf(r.id)>=0?Object.assign({},r,{a_descuento:v}):r;});});
+    db.from('consumos_mensajeros').update({a_descuento:v}).in('id',ids).then(function(r){if(r.error){toast('No se guardó: '+r.error.message);setGen(gen+1);}});}
   function marcarDia(fecha,bloque,estado){var L=(rows||[]).filter(function(r){return r.fecha===fecha&&r.bloque===bloque&&r.estado!==estado;});if(!L.length)return;
     setRows(function(l){return l.map(function(r){return L.some(function(x){return x.id===r.id;})?Object.assign({},r,{estado:estado},estado==='pendiente'?{desc_semana:null}:{}):r;});});
     db.from('consumos_mensajeros').update(Object.assign({estado:estado},estado==='pendiente'?{desc_semana:null}:{})).in('id',L.map(function(x){return x.id;})).then(function(r){if(r.error){toast('No se guardó: '+r.error.message);setGen(gen+1);}});}
 
-  var api={agregar:agregar,guardar:guardar,borrar:borrar,marcarDia:marcarDia,proveedor:proveedor,irProductos:function(){setVista('productos');window.scrollTo(0,0);}};
+  var api={marcarDesc:marcarDesc,agregar:agregar,guardar:guardar,borrar:borrar,marcarDia:marcarDia,proveedor:proveedor,irProductos:function(){setVista('productos');window.scrollTo(0,0);}};
   if(!rows)return h('div',{className:'info-banner',style:{margin:20}},'Cargando consumos…');
   var hoy=hoyCL();
   var fechas={};rows.forEach(function(r){fechas[r.fecha]=1;});extraDias.forEach(function(f){if(f>=desde&&f<=hasta)fechas[f]=1;});if(hoy>=desde&&hoy<=hasta)fechas[hoy]=1;
-  var listaF=Object.keys(fechas).sort();
+  for(var dd=desde;dd<=hasta;dd=sumar(dd,1))fechas[dd]=1;var listaF=Object.keys(fechas).sort();
   var tMes=rows.reduce(function(a,r){return a+(+r.monto||0);},0),tPend=rows.filter(function(r){return r.estado==='pendiente';}).reduce(function(a,r){return a+(+r.monto||0);},0);
   var pendAnt=(pendFuera||[]).reduce(function(a,r){return a+(+r.monto||0);},0);
   var tProvPend=listaF.filter(function(f){return !(dias[f]&&dias[f].proveedor_pagado);}).reduce(function(a,f){return a+rows.filter(function(r){return r.fecha===f;}).reduce(function(s,r){return s+(+r.monto||0);},0);},0);
@@ -117,6 +122,7 @@ function ControlConsumos(props){var toast=props.toast||function(){};
     h('div',{style:{display:'flex',gap:10,flexWrap:'wrap',marginTop:12}},
       kpi('Consumo del mes',$$(tMes),rows.length+' registros'),
       kpi('Pendiente de descontar',$$(tPend),rows.filter(function(r){return r.estado==='pendiente';}).length+' pendiente(s)','#ffb86b'),
+      kpi('Marcado a descuento',$$(rows.filter(function(r){return r.a_descuento&&r.estado==='pendiente'&&!r.desc_semana;}).reduce(function(a,r){return a+(+r.monto||0);},0)),'entra en el próximo pago','#ff8f86'),
       kpi('Pagado / descontado',$$(tMes-tPend),'','#7fd6a4'),
       kpi('Por pagar al proveedor',$$(tProvPend),listaF.filter(function(f){return !(dias[f]&&dias[f].proveedor_pagado)&&rows.some(function(r){return r.fecha===f;});}).length+' día(s)',ORO),
       pendAnt?kpi('Pendiente de meses anteriores',$$(pendAnt),(pendFuera||[]).length+' registro(s)','#ff8f86'):null),
@@ -132,20 +138,24 @@ function ControlConsumos(props){var toast=props.toast||function(){};
     return h('div',null,
       h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:12}},
         h('input',{value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar nombre',style:{padding:'8px 12px',borderRadius:9,border:'1px solid '+BD,minWidth:200,fontFamily:'inherit'}}),
-        h('span',{style:{fontSize:12,color:'#7a7d6a'}},'Agregar otro día:'),
-        h('input',{type:'date',value:'',min:desde,max:hasta,onChange:function(e){var v=e.target.value;if(v&&extraDias.indexOf(v)<0)setExtraDias(extraDias.concat([v]));},style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,fontFamily:'inherit'}}),
-        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a7d6a'}},'MONTO = CANT. × precio · PENDIENTE = se descuenta en el pago · PAGADO = ya pagado o descontado')),
-      listaF.slice().reverse().map(function(f){return h(R.Fragment,{key:f},Dia({fecha:f,filtro:t}));}));}
+        (hoy>=desde&&hoy<=hasta)?h(Btn,{onClick:function(){var el=document.getElementById('cons-'+hoy);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},'Ir a hoy'):null,
+        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a7d6a'}},'Check "A descuento" (por día o por línea) = entra en el próximo pago · MONTO = CANT. × precio · PAGADO = ya pagado o descontado')),
+      listaF.map(function(f){return h(R.Fragment,{key:f},Dia({fecha:f,filtro:t}));}));}
   function Dia(p){var f=p.fecha,d=new Date(f+'T12:00:00'),si=semInfo(f);var prov=!!(dias[f]&&dias[f].proveedor_pagado);
     var rp=rows.filter(function(r){return r.fecha===f&&r.bloque!=='bebidas'&&(!p.filtro||norm(r.mensajero_nombre).indexOf(p.filtro)>=0);}),rb=rows.filter(function(r){return r.fecha===f&&r.bloque==='bebidas'&&(!p.filtro||norm(r.mensajero_nombre).indexOf(p.filtro)>=0);});
     if(p.filtro&&!rp.length&&!rb.length)return null;
-    return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,marginBottom:14,overflow:'hidden',boxShadow:'0 8px 24px -18px rgba(43,46,32,.4)'}},
+    return h('div',{id:'cons-'+f,style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,marginBottom:14,overflow:'hidden',boxShadow:'0 8px 24px -18px rgba(43,46,32,.4)'}},
       h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'10px 14px',background:CREMA,borderBottom:'2px solid '+ORO}},
         h('div',{style:{fontWeight:900,fontSize:14.5,textTransform:'uppercase',letterSpacing:.5,color:OSC}},DIAS[d.getDay()]+' '+dmy(f)),
         h('span',{style:{fontSize:11.5,color:'#7a7d6a',fontWeight:700}},'Semana '+String(si.num).padStart(2,'0')+' de '+si.mes+' ('+dm(si.lunes)+' al '+dm(si.dom)+')'),
         f===hoy?h('span',{style:{fontSize:10.5,fontWeight:900,color:'#1a6b3a',background:'#e3f3e8',borderRadius:20,padding:'2px 9px'}},'HOY'):null,
+        (function(){var todos=rows.filter(function(r){return r.fecha===f;});var eleg=todos.filter(function(r){return !r.desc_semana;});var on=eleg.filter(function(r){return r.a_descuento;}).length;var ya=todos.length-eleg.length;
+          if(!todos.length)return null;var all=eleg.length&&on===eleg.length;
+          return h('label',{title:'Marca o desmarca todo el día para descuento en el pago',style:{display:'flex',alignItems:'center',gap:6,padding:'4px 10px',borderRadius:20,border:'1px solid '+(all?'#e2a1a1':'#e4d494'),background:all?'#fbe6e6':'#fff',fontSize:11.5,fontWeight:900,color:all?'#b03030':'#7a5500',cursor:eleg.length?'pointer':'default'}},
+            h('input',{type:'checkbox',checked:!!all||(!eleg.length&&ya>0),disabled:!eleg.length,ref:function(el){if(el)el.indeterminate=!!(on&&!all);},onChange:function(e){marcarDesc(eleg,e.target.checked);}}),
+            'A descuento',h('span',{style:{fontWeight:700,color:'#9a9d8a'}},(eleg.length?on+' de '+eleg.length:'')+(ya?' · '+ya+' ya descontado(s)':'')));})(),
         h('span',{style:{marginLeft:'auto',fontSize:13,fontWeight:900,fontFamily:MONO}},$$(rp.concat(rb).reduce(function(a,r){return a+(+r.monto||0);},0)))),
-      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(520px,1fr))',gap:0}},
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(700px,1fr))',gap:0}},
         h(Bloque,{fecha:f,bloque:'pastelitos',titulo:'PASTELITOS',lista:rp,prov:prov,pr:prodsDe('pastelitos'),precio:precio,api:api}),
         h(Bloque,{fecha:f,bloque:'bebidas',titulo:f.split('-').reverse().join('/')+' BEBIDAS',lista:rb,pr:prodsDe('bebidas'),precio:precio,api:api})));}
   // ── POR MENSAJERO: lo que se descuenta en cada semana ──
@@ -179,9 +189,9 @@ function ControlConsumos(props){var toast=props.toast||function(){};
   function exportar(){if(!window.XLSX){toast('El lector de Excel aún no carga');return;}var X=window.XLSX,wb=X.utils.book_new();
     var a=[['CONTROL DE CONSUMOS · '+MESES[mm-1].toUpperCase()+' '+y],[]];
     listaF.forEach(function(f){var d=new Date(f+'T12:00:00');['pastelitos','bebidas'].forEach(function(b){var L=rows.filter(function(r){return r.fecha===f&&(b==='bebidas'?r.bloque==='bebidas':r.bloque!=='bebidas');});if(!L.length)return;
-      a.push([DIAS[d.getDay()].toUpperCase()+' '+dmy(f)+' · '+b.toUpperCase()]);a.push(['N°','NOMBRE','PRODUCTO','CANT.','MONTO ($)','DESC. SEMANA','ESTADO']);
-      L.forEach(function(r,i){a.push([i+1,r.mensajero_nombre,r.producto,+r.cantidad,+r.monto,r.desc_semana?dmy(r.desc_semana)+' al '+dmy(sumar(r.desc_semana,6)):'',r.estado==='pendiente'?'PENDIENTE':'PAGADO']);});
-      a.push(['TOTAL','','','',L.reduce(function(s,r){return s+(+r.monto||0);},0),'',L.filter(function(r){return r.estado==='pendiente';}).length+' pendiente(s)'+(b==='pastelitos'?' · '+((dias[f]&&dias[f].proveedor_pagado)?'PAGADO AIXA':'POR PAGAR'):'')]);a.push([]);});});
+      a.push([DIAS[d.getDay()].toUpperCase()+' '+dmy(f)+' · '+b.toUpperCase()]);a.push(['N°','NOMBRE','PRODUCTO','CANT.','MONTO ($)','A DESCUENTO','DESC. SEMANA','ESTADO']);
+      L.forEach(function(r,i){a.push([i+1,r.mensajero_nombre,r.producto,+r.cantidad,+r.monto,(r.a_descuento||r.desc_semana)?'SÍ':'NO',r.desc_semana?dmy(r.desc_semana)+' al '+dmy(sumar(r.desc_semana,6)):'',r.estado==='pendiente'?'PENDIENTE':'PAGADO']);});
+      a.push(['TOTAL','','','',L.reduce(function(s,r){return s+(+r.monto||0);},0),'','',L.filter(function(r){return r.estado==='pendiente';}).length+' pendiente(s)'+(b==='pastelitos'?' · '+((dias[f]&&dias[f].proveedor_pagado)?'PAGADO AIXA':'POR PAGAR'):'')]);a.push([]);});});
     var ws=X.utils.aoa_to_sheet(a);ws['!cols']=[{wch:8},{wch:24},{wch:16},{wch:7},{wch:11},{wch:24},{wch:26}];X.utils.book_append_sheet(wb,ws,MESES[mm-1].toUpperCase());
     var por={};rows.forEach(function(r){var k=norm(r.mensajero_nombre);var o=por[k]=por[k]||[0,0];o[r.estado==='pendiente'?0:1]+=(+r.monto||0);});
     var b=[['NOMBRE','PENDIENTE','PAGADO','TOTAL']];Object.keys(por).sort().forEach(function(k){b.push([k,por[k][0],por[k][1],por[k][0]+por[k][1]]);});X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(b),'POR NOMBRE');

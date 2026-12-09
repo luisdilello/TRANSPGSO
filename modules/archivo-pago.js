@@ -85,7 +85,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       rpcTodo('archivo_pago_base',{p_desde:sem.desde,p_hasta:sem.hasta}),
       db.from('mensajeros').select('nombre,tarifa,extra_periferia,periferia_paga_a,extra_comuna,extra_comuna_tarifa,extra_comuna_tarifa_periferia,activo'),
       db.from('clientes').select('nombre,tarifa,tarifa_colina,tarifa_ph,tarifa_10kg,tarifa_18kg,paga_iva'),
-      db.from('consumos_mensajeros').select('id,mensajero_nombre,monto,fecha,producto,cantidad,precio_unitario,estado,desc_semana,bloque').or('desc_semana.eq.'+sem.desde+',and(estado.eq.pendiente,desc_semana.is.null,fecha.lte.'+sem.hasta+')').limit(3000),
+      db.from('consumos_mensajeros').select('id,mensajero_nombre,monto,fecha,producto,cantidad,precio_unitario,estado,desc_semana,bloque,a_descuento').or('desc_semana.eq.'+sem.desde+',and(a_descuento.eq.true,estado.eq.pendiente,desc_semana.is.null)').limit(3000),
       db.from('retiros').select('mensajero,pago_mensajero,piezas,fecha,cliente').gte('fecha',sem.mesIso+'-01').lte('fecha',sem.hasta).neq('mensajero',''),
       db.from('archivo_pago_semana').select('datos').eq('semana',sem.desde).maybeSingle(),
       db.from('archivo_pago_semana').select('datos').eq('semana',sumar(sem.desde,-7)).maybeSingle(),
@@ -110,7 +110,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       db.from('archivo_pago_semana').upsert({semana:sem.desde,datos:n,updated_at:new Date().toISOString()},{onConflict:'semana'}).then(function(r){setGuardado(r.error?'No se guardó: '+r.error.message:'Guardado');});},700);}
     return n;});}
   // Consumos (módulo Consumos): al marcar Pagado, lo pendiente de ese mensajero pasa a PAGADO con DESC. SEMANA = esta semana; al desmarcar, vuelve a PENDIENTE.
-  function syncConsumo(f,v){if(f.consManual)return;var L=consList.filter(function(x){return norm(x.mensajero_nombre)===f.m&&(v?(x.estado==='pendiente'&&!x.desc_semana):x.desc_semana===sem.desde);});if(!L.length)return;
+  function syncConsumo(f,v){if(f.consManual)return;var L=consList.filter(function(x){return norm(x.mensajero_nombre)===f.m&&(v?(x.a_descuento&&x.estado==='pendiente'&&!x.desc_semana):x.desc_semana===sem.desde);});if(!L.length)return;
     var cam=v?{estado:'pagado',desc_semana:sem.desde}:{estado:'pendiente',desc_semana:null};
     db.from('consumos_mensajeros').update(cam).in('id',L.map(function(x){return x.id;})).then(function(r){if(r.error)toast('No se actualizaron los consumos: '+r.error.message);else setConsList(function(l){return l.map(function(x){return L.some(function(y){return y.id===x.id;})?Object.assign({},x,cam):x;});});});}
   function fila(n,nombre){n.filas=n.filas||{};n.filas[nombre]=n.filas[nombre]||{};return n.filas[nombre];}
@@ -293,7 +293,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
           h(Celda,{valor:f.descuento,onChange:function(v){cambiar(function(n){fila(n,f.m).descuento=v||0;});}}),
           h('td',{style:Object.assign({},tdN,{color:f.pendiente?'#c26a12':'#9aa5b1',fontWeight:f.pendiente?800:400})},$$(f.pendiente)),
           h(Celda,{valor:f.extra,manual:!!f.extraManual,title:exTit+' · Lo que escribas aquí se suma como extra manual',onChange:function(v){cambiar(function(n){fila(n,f.m).extra=(v==null?0:v)-(f.extra-f.extraManual);});}}),
-          h(Celda,{valor:f.consumo,manual:f.consManual,title:'Consumo. Por defecto, lo pendiente en Consumos (pastelitos y bebidas) hasta el domingo de esta semana',onChange:function(v){cambiar(function(n){fila(n,f.m).consumo=v;});}}),
+          h(Celda,{valor:f.consumo,manual:f.consManual,title:'Consumo. Por defecto, lo marcado "A descuento" en Consumos que siga pendiente',onChange:function(v){cambiar(function(n){fila(n,f.m).consumo=v;});}}),
           h('td',{style:Object.assign({},tdN,{color:f.siniestros?'#b4232a':'#9aa5b1',fontWeight:f.siniestros?800:400,cursor:'pointer'}),title:f.sinCod.length?f.sinCod.map(function(x){return x.codigo+': '+$$(x.esta);}).join('\n'):'Sin siniestros esta semana. Se eligen en la tabla de siniestros (abajo)',onClick:function(){var el=document.getElementById('ap-sin');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},$$(f.siniestros),f.sinCod.length?h('span',{style:{fontSize:9.5,marginLeft:4,color:'#b4232a'}},'('+f.sinCod.length+')'):null),
           h('td',{style:Object.assign({},tdN,{color:f.multas?'#b4232a':'#9aa5b1',fontWeight:f.multas?800:400,cursor:'pointer'}),title:f.mulL.length?f.mulL.map(function(x){return dm(x.fecha)+' '+x.motivo+': '+$$(x.monto);}).join('\n'):'Sin multas esta semana',onClick:function(){var el=document.getElementById('ap-mul');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},$$(f.multas),f.mulL.length?h('span',{style:{fontSize:9.5,marginLeft:4,color:'#b4232a'}},'('+f.mulL.length+')'):null),
           h('td',{style:Object.assign({},tdN,{fontWeight:900,fontSize:13,background:'linear-gradient(90deg,#effaf7,#e3f6f1)',color:f.total<0?'#d64545':'#12352f'})},$$(f.total)),
