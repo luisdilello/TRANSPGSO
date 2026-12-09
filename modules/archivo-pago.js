@@ -252,7 +252,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var t=bq.trim().toUpperCase();
     var vis=c.filas.filter(function(f){if(t&&f.m.indexOf(t)<0)return false;if(filtro==='pend')return !f.pagado&&f.total;if(filtro==='pag')return !!f.pagado;if(filtro==='adel')return f.adelanto||f.pendiente;if(filtro==='extra')return f.extra;return true;});
     vis=vis.slice().sort(function(a,b){if(orden==='total')return b.total-a.total;if(orden==='envios')return b.n-a.n;if(orden==='extra')return b.extra-a.extra;return a.m.localeCompare(b.m);});
-    var cols=['Mensajeros','Envíos','Tarifa','Total semana','Total adelanto','Descuento','Préstamo pendiente','Extra','Consumo','Total a pagar','Por día','Pagado','Observación',''];
+    var cols=['Mensajeros','Envíos (vs sem. ant.)','Tarifa','Total semana','Total adelanto','Descuento','Préstamo pendiente','Extra','Consumo','Total a pagar','Por día','Pagado','Observación',''];
     var tabla=h(Caja,null,h('div',{className:'ap-scroll',style:{overflowX:'auto',maxHeight:'76vh',overflowY:'auto'}},h('table',{style:{borderCollapse:'separate',borderSpacing:0,width:'100%'}},
       h('thead',null,h('tr',null,cols.map(function(x,i){return h('th',{key:i,style:Object.assign({},thS,{textAlign:i>0&&i<10?'right':'left'},i===0?{left:0,zIndex:3}:{})},x);}))),
       h('tbody',null,vis.map(function(f){var exTit='Periferia '+$$(f.exPer)+(f.exCom?' · Comuna '+$$(f.exCom):'')+(f.exRet?' · Retiros '+$$(f.exRet):'')+(f.exAc?' · Acordado '+$$(f.exAc):'')+(f.extraManual?' · Manual '+$$(f.extraManual):'');
