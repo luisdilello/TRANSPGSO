@@ -3148,7 +3148,7 @@ async function calcularEnviosSemana(){
     // no está usando esta función.
     var todosAsignados=(criterioEf.bonoActivo||criterioEf.descuentoActivo)?await fetchPaginadoParalelo(function(cursor,limite){
       return db.from('envios').select('id,codigo,mensajero,estado,fecha')
-        .gte('fecha',fechaInicio).lte('fecha',fechaFin).neq('estado','en_bodega').neq('estado','eliminado')
+        .gte('fecha',fechaInicio).lte('fecha',fechaFin).neq('estado','en_bodega').neq('estado','eliminado').neq('estado','en_bodega_fecha')
         .gt('id',cursor).order('id',{ascending:true}).limit(limite);
     }):[];
     var conteoAsignados={};
