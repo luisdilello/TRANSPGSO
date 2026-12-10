@@ -573,39 +573,55 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   // 10-12-2026: exportar el consumo pendiente (Excel / HTML / PDF) en tabla ordenada por fecha, con
   // subtotal por día, resumen por mensajero y total general.
   function exportarConsumo(L,fmt){
+    function bq(x){var b=String(x.bloque||'').trim().toLowerCase();return b?b.charAt(0).toUpperCase()+b.slice(1):'Sin bloque';}
+    function u(x){return +x.cantidad||1;}function m(x){return +x.monto||0;}
+    function sum(l,f){return l.reduce(function(a,x){return a+f(x);},0);}
     var A=L.slice().sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha))||String(a.mensajero_nombre).localeCompare(String(b.mensajero_nombre))||String(a.producto||'').localeCompare(String(b.producto||''));});
-    var dias=[],porDia={},porMen={};A.forEach(function(x){var d=String(x.fecha).slice(0,10);if(!porDia[d]){porDia[d]={l:[],t:0,n:0};dias.push(d);}porDia[d].l.push(x);porDia[d].t+=(+x.monto||0);porDia[d].n+=(+x.cantidad||1);
-      var k=norm(x.mensajero_nombre);var o=porMen[k]=porMen[k]||{t:0,n:0,d:d,h:d,dias:{}};o.t+=(+x.monto||0);o.n+=(+x.cantidad||1);o.dias[d]=1;if(d<o.d)o.d=d;if(d>o.h)o.h=d;});
-    var tot=A.reduce(function(a,x){return a+(+x.monto||0);},0),uni=A.reduce(function(a,x){return a+(+x.cantidad||1);},0);
-    var ks=Object.keys(porMen).sort();var desde=dias[0],hasta=dias[dias.length-1];
+    var bloques=[],porB={};A.forEach(function(x){var b=bq(x);if(!porB[b]){porB[b]=[];bloques.push(b);}porB[b].push(x);});bloques.sort();
+    var dias=[];A.forEach(function(x){var d=String(x.fecha).slice(0,10);if(dias.indexOf(d)<0)dias.push(d);});dias.sort();
+    var ks=[];A.forEach(function(x){var k=norm(x.mensajero_nombre);if(ks.indexOf(k)<0)ks.push(k);});ks.sort();
+    function grp(l,kf){var o={};l.forEach(function(x){var k=kf(x);(o[k]=o[k]||[]).push(x);});return o;}
+    function fd(x){return String(x.fecha).slice(0,10);}function fm(x){return norm(x.mensajero_nombre);}
+    var tot=sum(A,m),uni=sum(A,u),desde=dias[0],hasta=dias[dias.length-1];
     var nomArch='Consumo_pendiente_'+desde+'_a_'+hasta;
     if(fmt==='xlsx'){if(typeof XLSX==='undefined'){toast('El generador de Excel aún no carga, intenta de nuevo');return;}
       var wb=XLSX.utils.book_new();
-      var r1=[['CONSUMO SIN COBRAR · desde '+fDia(desde)+' hasta '+fDia(hasta)],[],['Fecha','Día','Mensajero','Producto','Cantidad','Precio unitario','Monto']];
-      dias.forEach(function(d){porDia[d].l.forEach(function(x){r1.push([dmy(d),fDia(d).split(' ')[0],x.mensajero_nombre,x.producto||'',+x.cantidad||1,+x.precio_unitario||0,+x.monto||0]);});
-        r1.push(['','','Subtotal '+fDia(d),'',porDia[d].n,'',porDia[d].t]);r1.push([]);});
-      r1.push(['','','TOTAL GENERAL','',uni,'',tot]);
-      var w1=XLSX.utils.aoa_to_sheet(r1);w1['!cols']=[{wch:12},{wch:6},{wch:26},{wch:30},{wch:10},{wch:14},{wch:12}];XLSX.utils.book_append_sheet(wb,w1,'Detalle por día');
-      var r2=[['Fecha','Día','Unidades','Mensajeros','Total']];dias.forEach(function(d){var ms={};porDia[d].l.forEach(function(x){ms[norm(x.mensajero_nombre)]=1;});r2.push([dmy(d),fDia(d).split(' ')[0],porDia[d].n,Object.keys(ms).length,porDia[d].t]);});
-      r2.push(['TOTAL','',uni,ks.length,tot]);var w2=XLSX.utils.aoa_to_sheet(r2);w2['!cols']=[{wch:12},{wch:6},{wch:11},{wch:11},{wch:12}];XLSX.utils.book_append_sheet(wb,w2,'Totales por día');
-      var r3=[['Mensajero','Desde','Hasta','Días con consumo','Unidades','Total']];ks.forEach(function(k){var o=porMen[k];r3.push([k,dmy(o.d),dmy(o.h),Object.keys(o.dias).length,o.n,o.t]);});
-      r3.push(['TOTAL',dmy(desde),dmy(hasta),dias.length,uni,tot]);var w3=XLSX.utils.aoa_to_sheet(r3);w3['!cols']=[{wch:26},{wch:12},{wch:12},{wch:16},{wch:11},{wch:12}];XLSX.utils.book_append_sheet(wb,w3,'Por mensajero');
+      function hoja(n,rows,cols){var w=XLSX.utils.aoa_to_sheet(rows);w['!cols']=cols.map(function(c){return{wch:c};});XLSX.utils.book_append_sheet(wb,w,n.slice(0,31));}
+      var r0=[['CONSUMO SIN COBRAR · desde '+fDia(desde)+' hasta '+fDia(hasta)],[],['Bloque','Unidades','Total']];
+      bloques.forEach(function(b){r0.push([b,sum(porB[b],u),sum(porB[b],m)]);});r0.push(['TOTAL',uni,tot]);r0.push([]);
+      r0.push(['Mensajero'].concat(bloques).concat(['Total']));
+      ks.forEach(function(k){var l=A.filter(function(x){return fm(x)===k;});r0.push([k].concat(bloques.map(function(b){return sum(l.filter(function(x){return bq(x)===b;}),m);})).concat([sum(l,m)]));});
+      r0.push(['TOTAL'].concat(bloques.map(function(b){return sum(porB[b],m);})).concat([tot]));
+      hoja('Resumen',r0,[26].concat(bloques.map(function(){return 13;})).concat([13]));
+      var r1=[['Fecha','Día'].concat(bloques).concat(['Total'])];
+      dias.forEach(function(d){var l=A.filter(function(x){return fd(x)===d;});r1.push([dmy(d),fDia(d).split(' ')[0]].concat(bloques.map(function(b){return sum(l.filter(function(x){return bq(x)===b;}),m);})).concat([sum(l,m)]));});
+      r1.push(['TOTAL',''].concat(bloques.map(function(b){return sum(porB[b],m);})).concat([tot]));
+      hoja('Totales por día',r1,[12,6].concat(bloques.map(function(){return 13;})).concat([13]));
+      bloques.forEach(function(b){var l=porB[b],g=grp(l,fd);var r=[[b.toUpperCase()+' · detalle por día'],[],['Fecha','Día','Mensajero','Producto','Cantidad','Precio unitario','Monto']];
+        Object.keys(g).sort().forEach(function(d){g[d].forEach(function(x){r.push([dmy(d),fDia(d).split(' ')[0],x.mensajero_nombre,x.producto||'',u(x),+x.precio_unitario||0,m(x)]);});r.push(['','','Subtotal '+fDia(d),'',sum(g[d],u),'',sum(g[d],m)]);r.push([]);});
+        r.push(['','','TOTAL '+b.toUpperCase(),'',sum(l,u),'',sum(l,m)]);
+        hoja(b,r,[12,6,26,30,10,14,12]);});
       XLSX.writeFile(wb,nomArch+'.xlsx');return;}
     var w=fmt==='pdf'?window.open('','_blank'):null;
-    cargarDoc().then(function(D){var e=D.esc,R='text-align:right;font-family:JetBrains Mono,monospace',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B';
-      var det='<table class="tabla"><thead><tr><th>Fecha</th><th>Mensajero</th><th>Producto</th><th style="text-align:right">Cant.</th><th style="text-align:right">P. unit.</th><th style="text-align:right">Monto</th></tr></thead><tbody>';
-      dias.forEach(function(d){porDia[d].l.forEach(function(x,i){det+='<tr><td>'+(i===0?'<b>'+e(fDia(d))+'</b>':'')+'</td><td>'+e(x.mensajero_nombre)+'</td><td>'+e(x.producto||'')+'</td><td style="'+R+'">'+(+x.cantidad||1)+'</td><td style="'+R+'">'+$$(+x.precio_unitario||0)+'</td><td style="'+R+'">'+$$(+x.monto||0)+'</td></tr>';});
-        det+='<tr><td colspan="3" style="'+TS+'">Subtotal '+e(fDia(d))+'</td><td style="'+TS+';'+R+'">'+porDia[d].n+'</td><td style="'+TS+'"></td><td style="'+TS+';'+R+'">'+$$(porDia[d].t)+'</td></tr>';});
-      det+='<tr><td colspan="3" style="'+TS+';background:#2B2E20;color:#fff">TOTAL GENERAL</td><td style="'+TS+';background:#2B2E20;color:#fff;'+R+'">'+uni+'</td><td style="'+TS+';background:#2B2E20"></td><td style="'+TS+';background:#2B2E20;color:#fff;'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
-      var pd='<table class="tabla"><thead><tr><th>Fecha</th><th style="text-align:right">Unidades</th><th style="text-align:right">Total</th></tr></thead><tbody>'+dias.map(function(d){return '<tr><td>'+e(fDia(d))+'</td><td style="'+R+'">'+porDia[d].n+'</td><td style="'+R+'">'+$$(porDia[d].t)+'</td></tr>';}).join('')
-        +'<tr><td style="'+TS+'">Total</td><td style="'+TS+';'+R+'">'+uni+'</td><td style="'+TS+';'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
-      var pm='<table class="tabla"><thead><tr><th>Mensajero</th><th>Período</th><th style="text-align:right">Días</th><th style="text-align:right">Unidades</th><th style="text-align:right">Total</th></tr></thead><tbody>'+ks.map(function(k){var o=porMen[k];return '<tr><td><b>'+e(k)+'</b></td><td>'+e(o.d===o.h?fDia(o.d):fDia(o.d)+' a '+fDia(o.h))+'</td><td style="'+R+'">'+Object.keys(o.dias).length+'</td><td style="'+R+'">'+o.n+'</td><td style="'+R+'">'+$$(o.t)+'</td></tr>';}).join('')
-        +'<tr><td colspan="3" style="'+TS+'">Total</td><td style="'+TS+';'+R+'">'+uni+'</td><td style="'+TS+';'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
+    cargarDoc().then(function(D){var e=D.esc,R='text-align:right;font-family:JetBrains Mono,monospace',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B',TN='font-weight:800;background:#2B2E20;color:#fff';
+      function th(t,r){return '<th'+(r?' style="text-align:right"':'')+'>'+e(t)+'</th>';}
+      var rb='<table class="tabla"><thead><tr>'+th('Bloque')+th('Unidades',1)+th('Total',1)+'</tr></thead><tbody>'+bloques.map(function(b){return '<tr><td><b>'+e(b)+'</b></td><td style="'+R+'">'+sum(porB[b],u)+'</td><td style="'+R+'">'+$$(sum(porB[b],m))+'</td></tr>';}).join('')
+        +'<tr><td style="'+TN+'">Total</td><td style="'+TN+';'+R+'">'+uni+'</td><td style="'+TN+';'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
+      var cruz='<table class="tabla"><thead><tr>'+th('Mensajero')+bloques.map(function(b){return th(b,1);}).join('')+th('Total',1)+'</tr></thead><tbody>'+ks.map(function(k){var l=A.filter(function(x){return fm(x)===k;});return '<tr><td><b>'+e(k)+'</b></td>'+bloques.map(function(b){var v=sum(l.filter(function(x){return bq(x)===b;}),m);return '<td style="'+R+'">'+(v?$$(v):'—')+'</td>';}).join('')+'<td style="'+R+';font-weight:800">'+$$(sum(l,m))+'</td></tr>';}).join('')
+        +'<tr><td style="'+TS+'">Total</td>'+bloques.map(function(b){return '<td style="'+TS+';'+R+'">'+$$(sum(porB[b],m))+'</td>';}).join('')+'<td style="'+TS+';'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
+      var pd='<table class="tabla"><thead><tr>'+th('Fecha')+bloques.map(function(b){return th(b,1);}).join('')+th('Total',1)+'</tr></thead><tbody>'+dias.map(function(d){var l=A.filter(function(x){return fd(x)===d;});return '<tr><td>'+e(fDia(d))+'</td>'+bloques.map(function(b){var v=sum(l.filter(function(x){return bq(x)===b;}),m);return '<td style="'+R+'">'+(v?$$(v):'—')+'</td>';}).join('')+'<td style="'+R+';font-weight:800">'+$$(sum(l,m))+'</td></tr>';}).join('')
+        +'<tr><td style="'+TS+'">Total</td>'+bloques.map(function(b){return '<td style="'+TS+';'+R+'">'+$$(sum(porB[b],m))+'</td>';}).join('')+'<td style="'+TS+';'+R+'">'+$$(tot)+'</td></tr></tbody></table>';
+      var n=3,cuerpo=D.seccionHTML(1,'Totales por bloque',rb)+D.seccionHTML(2,'Por mensajero y bloque',cruz)+D.seccionHTML(3,'Totales por día y bloque',pd);
+      bloques.forEach(function(b){var l=porB[b],g=grp(l,fd);
+        var det='<table class="tabla"><thead><tr>'+th('Fecha')+th('Mensajero')+th('Producto')+th('Cant.',1)+th('P. unit.',1)+th('Monto',1)+'</tr></thead><tbody>';
+        Object.keys(g).sort().forEach(function(d){g[d].forEach(function(x,i){det+='<tr><td>'+(i===0?'<b>'+e(fDia(d))+'</b>':'')+'</td><td>'+e(x.mensajero_nombre)+'</td><td>'+e(x.producto||'')+'</td><td style="'+R+'">'+u(x)+'</td><td style="'+R+'">'+$$(+x.precio_unitario||0)+'</td><td style="'+R+'">'+$$(m(x))+'</td></tr>';});
+          det+='<tr><td colspan="3" style="'+TS+'">Subtotal '+e(fDia(d))+'</td><td style="'+TS+';'+R+'">'+sum(g[d],u)+'</td><td style="'+TS+'"></td><td style="'+TS+';'+R+'">'+$$(sum(g[d],m))+'</td></tr>';});
+        det+='<tr><td colspan="3" style="'+TN+'">Total '+e(b)+'</td><td style="'+TN+';'+R+'">'+sum(l,u)+'</td><td style="'+TN+'"></td><td style="'+TN+';'+R+'">'+$$(sum(l,m))+'</td></tr></tbody></table>';
+        cuerpo+=D.seccionHTML(++n,b+' · detalle por día',det);});
       var html=D.documentoHTML({tipo:'CONSUMO DE MENSAJEROS',folio:'CM-'+desde.replace(/-/g,'').slice(2)+'-'+hasta.replace(/-/g,'').slice(2),fechaDoc:dmy(hoyCL()),
         titulo:'Consumo sin cobrar',subtitulo:'Desde el '+fDia(desde)+' hasta el '+fDia(hasta),
-        metaPares:[['Total',$$(tot)],['Unidades',String(uni)],['Mensajeros',String(ks.length)],['Días con consumo',String(dias.length)]],
-        cuerpo:D.seccionHTML(1,'Totales por día',pd)+D.seccionHTML(2,'Resumen por mensajero',pm)+D.seccionHTML(3,'Detalle por día',det),
-        cierre:'Consumo registrado en Consumos con estado pendiente y aún no descontado en ningún pago semanal.',nombreArchivo:nomArch});
+        metaPares:[['Total',$$(tot)]].concat(bloques.slice(0,2).map(function(b){return [b,$$(sum(porB[b],m))];})).concat([['Mensajeros',String(ks.length)]]).concat(bloques.slice(2).map(function(b){return [b,$$(sum(porB[b],m))];})).concat([['Unidades',String(uni)],['Días con consumo',String(dias.length)]]),
+        cuerpo:cuerpo,cierre:'Consumo registrado en Consumos con estado pendiente y aún no descontado en ningún pago semanal, separado por bloque.',nombreArchivo:nomArch});
       if(fmt==='html'){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=nomArch+'.html';document.body.appendChild(a);a.click();a.remove();return;}
       D.abrir(w,html);var t0=Date.now(),iv=setInterval(function(){try{if(w&&w.html2pdf&&w.descargarPDF){clearInterval(iv);w.descargarPDF();}else if(Date.now()-t0>15000)clearInterval(iv);}catch(x){clearInterval(iv);}},400);
     }).catch(function(){try{w&&w.close();}catch(x){}toast('No se pudo generar el documento');});}
@@ -619,6 +635,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}},
         h('div',{style:{flex:'1 1 320px',minWidth:0}},
           h('div',{style:{fontWeight:900,fontSize:13,color:'#6b4e0a'}},'Todo el consumo sin cobrar: '+$$(tot)+' · '+L.length+(L.length===1?' producto':' productos')),
+          (function(){var B={};L.forEach(function(x){var b=String(x.bloque||'').trim().toLowerCase()||'sin bloque';B[b]=(B[b]||0)+(+x.monto||0);});return h('div',{style:{fontSize:12,color:'#6b4e0a',marginTop:2,fontWeight:800}},Object.keys(B).sort().map(function(b){return (b.charAt(0).toUpperCase()+b.slice(1))+' '+$$(B[b]);}).join('  ·  '));})(),
           h('div',{style:{fontSize:12,color:'#6b4e0a',marginTop:3,fontWeight:700}},'Pendiente desde el ',h('b',null,fDia(desde)),' hasta el ',h('b',null,fDia(hasta)),' · al cargarlo queda como pagado en Consumos y se descuenta en esta semana')),
         h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}},
           h('span',{style:{fontSize:11,fontWeight:800,color:'#9a7d2a'}},'Exportar'),
