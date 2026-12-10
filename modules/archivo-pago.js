@@ -165,15 +165,17 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var comPor={};comRows.forEach(function(x){comPor[x.m]=(comPor[x.m]||0)+x.total;});
     // siniestros a descontar (tabla siniestros + lo elegido esta semana)
     var SD=D.sinDesc||{};var sinRows=[],sinPor={},sinCod={};var vistos={};
-    sinSis.forEach(function(s){vistos[s.codigo]=1;var ev=s.envios||{};var valor=s.valor_actualizado!=null?+s.valor_actualizado:(s.valor!=null&&+s.valor>0?+s.valor:(+ev.valor_siniestro||0));var otras=sinOtras.current[s.codigo]||0;var esta=SD[s.codigo]?(+SD[s.codigo].monto||0):0;
+    sinSis.forEach(function(s){vistos[s.codigo]=1;var ev=s.envios||{};var valor=s.valor_actualizado!=null?+s.valor_actualizado:(s.valor!=null&&+s.valor>0?+s.valor:(+ev.valor_siniestro||0));var otras=sinOtras.current[s.codigo]||0;var esta=0;
       var noDebe=s.resolucion==='sin_descuento'&&!esta;var sa=noDebe?0:Math.max(0,valor-otras);
       sinRows.push({id:s.id,codigo:s.codigo,m:norm(s.mensajero)||'SIN MENSAJERO',fecha:s.fecha_siniestro,cliente:s.cliente||ev.cliente||'',destinatario:ev.destinatario||'',nota:s.nota||'',resolucion:s.resolucion,pago:s.pago_cliente||'no_pagado',estadoSis:ev.estado||'',estadoDrive:s.estado_drive||'',valorOrig:s.valor!=null?+s.valor:null,valorAct:s.valor_actualizado!=null?+s.valor_actualizado:null,valor:valor,otras:otras,saldoAntes:sa,esta:esta,saldo:noDebe?0:Math.max(0,valor-otras-esta),desc:!!s.descontado_mensajero});});
-    Object.keys(SD).forEach(function(cod){if(vistos[cod])return;var x=SD[cod];sinRows.push({id:null,codigo:cod,m:norm(x.m),fecha:'',cliente:'',destinatario:'',nota:'',valor:+x.monto||0,otras:0,saldoAntes:+x.monto||0,esta:+x.monto||0,saldo:0,desc:false});});
+    Object.keys({}).forEach(function(cod){if(vistos[cod])return;var x=SD[cod];sinRows.push({id:null,codigo:cod,m:norm(x.m),fecha:'',cliente:'',destinatario:'',nota:'',valor:+x.monto||0,otras:0,saldoAntes:+x.monto||0,esta:+x.monto||0,saldo:0,desc:false});});
     var rulPor={},rulL={};rulSis.forEach(function(g){var k=norm(g.mensajero);var m=+g.monto||0;if(!m)return;rulPor[k]=(rulPor[k]||0)+m;(rulL[k]=rulL[k]||[]).push(g);});
     var MD=D.multas||{};var mulRows=[],mulPor={},mulL={};
     multSis.forEach(function(x){var k=norm(x.mensajero);var inc=x.descontado_semana===sem.desde?true:(MD[x.id]!=null?!!MD[x.id]:x.fecha>='2026-11-30');var det=(x.reps||[]).map(function(r){return (r.codigo&&r.codigo!=='—'?r.codigo:'')+(r.comentario?(r.codigo?': ':'')+r.comentario:'')+(r.decision==='multa'&&r.decision_monto?' ($'+nf(r.decision_monto)+')':'');}).filter(Boolean);
       var o={id:x.id,m:k,fecha:x.fecha,motivo:x.motivo||'',nota:x.nota||'',det:det,monto:+x.monto||0,inc:inc,manual:MD[x.id]!=null};mulRows.push(o);if(inc&&o.monto){mulPor[k]=(mulPor[k]||0)+o.monto;(mulL[k]=mulL[k]||[]).push(o);}});
-    sinRows.forEach(function(x){if(x.esta>0){sinPor[x.m]=(sinPor[x.m]||0)+x.esta;(sinCod[x.m]=sinCod[x.m]||[]).push(x);}});
+    // 10-12-2026: el descuento de siniestros en la nómina lo escribe Luis a mano (columna Siniestros); la tabla
+    // de siniestros solo marca en verde lo cobrado al mensajero.
+    Object.keys(F).forEach(function(k){if(F[k]&&F[k].siniestros!=null&&+F[k].siniestros)sinPor[k]=+F[k].siniestros;});
     // filas de pago
     var nombres={};Object.keys(porM).forEach(function(k){nombres[k]=1;});Object.keys(F).forEach(function(k){if(F[k]&&F[k].agregado)nombres[k]=1;});
     Object.keys(perPagoA).concat(Object.keys(retPor),Object.keys(acPor),Object.keys(sinPor),Object.keys(mulPor),Object.keys(rulPor)).forEach(function(k){if(k)nombres[k]=1;});
@@ -184,7 +186,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       var exAuto=(perPagoA[k]||0)+(comPor[k]||0)+(retPor[k]||0)+(acPor[k]||0)+(rulPor[k]||0);var extra=exAuto+(f.extra||0);
       var cons=f.consumo!=null?f.consumo:(consSis[k]||0);
       return{m:k,n:o.n,tarifa:tar,tarManual:f.tarifa!=null,semana:semT,adelanto:adel,adelManual:f.adelanto!=null,adelAuto:Math.max(0,prevPend),descuento:desc,pendiente:adel-desc,
-        extra:extra,extraManual:f.extra||0,exPer:perPagoA[k]||0,exCom:comPor[k]||0,exRet:retPor[k]||0,exAc:acPor[k]||0,exRul:rulPor[k]||0,rulL:rulL[k]||[],consumo:cons,consManual:f.consumo!=null,siniestros:sinPor[k]||0,sinCod:sinCod[k]||[],multas:mulPor[k]||0,mulL:mulL[k]||[],
+        extra:extra,extraManual:f.extra||0,exPer:perPagoA[k]||0,exCom:comPor[k]||0,exRet:retPor[k]||0,exAc:acPor[k]||0,exRul:rulPor[k]||0,rulL:rulL[k]||[],consumo:cons,consManual:f.consumo!=null,siniestros:sinPor[k]||0,sinManual:f.siniestros!=null,sinCod:[],multas:mulPor[k]||0,mulL:mulL[k]||[],
         total:semT-desc-cons-(sinPor[k]||0)-(mulPor[k]||0)+extra,nota:f.nota||'',pagado:f.pagado||null,sinTarifa:!tar&&o.n>0};});
     filas.sort(function(a,b){return a.m.localeCompare(b.m);});
     var tot={n:0,semana:0,adelanto:0,descuento:0,pendiente:0,extra:0,consumo:0,siniestros:0,multas:0,total:0};filas.forEach(function(f){Object.keys(tot).forEach(function(k){tot[k]+=(+f[k]||0);});});
@@ -322,7 +324,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
           h('td',{style:Object.assign({},tdN,{color:f.pendiente?'#c26a12':'#9aa5b1',fontWeight:f.pendiente?800:400})},$$(f.pendiente)),
           h(Celda,{valor:f.extra,manual:!!f.extraManual,title:exTit+' · Lo que escribas aquí se suma como extra manual',onChange:function(v){cambiar(function(n){fila(n,f.m).extra=(v==null?0:v)-(f.extra-f.extraManual);});}}),
           h(Celda,{valor:f.consumo,manual:f.consManual,title:'Consumo. Por defecto, lo marcado "A descuento" en Consumos que siga pendiente',onChange:function(v){cambiar(function(n){fila(n,f.m).consumo=v;});}}),
-          h('td',{style:Object.assign({},tdN,{color:f.siniestros?'#b4232a':'#9aa5b1',fontWeight:f.siniestros?800:400,cursor:'pointer'}),title:f.sinCod.length?f.sinCod.map(function(x){return x.codigo+': '+$$(x.esta);}).join('\n'):'Sin siniestros esta semana. Se eligen en la tabla de siniestros (abajo)',onClick:function(){var el=document.getElementById('ap-sin');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},$$(f.siniestros),f.sinCod.length?h('span',{style:{fontSize:9.5,marginLeft:4,color:'#b4232a'}},'('+f.sinCod.length+')'):null),
+          h(Celda,{valor:f.siniestros,manual:f.sinManual,title:'Siniestros a descontar esta semana. Lo escribes tú (puede ser una parte). La tabla de siniestros de abajo solo marca en verde lo cobrado.',onChange:function(v){cambiar(function(n){var o=fila(n,f.m);if(v==null||v==='')delete o.siniestros;else o.siniestros=v;});}}),
           h('td',{style:Object.assign({},tdN,{color:f.multas?'#b4232a':'#9aa5b1',fontWeight:f.multas?800:400,cursor:'pointer'}),title:f.mulL.length?f.mulL.map(function(x){return dm(x.fecha)+' '+x.motivo+': '+$$(x.monto);}).join('\n'):'Sin multas esta semana',onClick:function(){var el=document.getElementById('ap-mul');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}},$$(f.multas),f.mulL.length?h('span',{style:{fontSize:9.5,marginLeft:4,color:'#b4232a'}},'('+f.mulL.length+')'):null),
           h('td',{style:tdS},h(Spark,{valores:dd,etiquetas:diasEt})),
           h('td',{style:tdS},h('label',{style:{display:'flex',alignItems:'center',gap:6,cursor:'pointer',fontSize:11.5,fontWeight:700,color:f.pagado?'#1f8f86':'#7a8899'}},
@@ -390,6 +392,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     c.acord.filter(function(x){return norm(x.m)===m&&+x.monto;}).forEach(function(x){ex.push(['Acordado'+(x.nota?': '+x.nota:''),+x.monto]);});
     if(f.extraManual)ex.push(['Extra',f.extraManual]);
     var de=[];if(f.descuento)de.push(['Descuento de adelanto / préstamo',f.descuento]);if(f.consumo)de.push(['Consumo',f.consumo]);
+    if(f.siniestros)de.push(['Siniestros',f.siniestros]);
     f.sinCod.forEach(function(x){de.push(['Siniestro '+x.codigo+(x.cliente?' ('+x.cliente+')':'')+(x.esta<x.saldoAntes?' parcial, queda '+$$(x.saldo):''),x.esta]);});
     var tEx=ex.reduce(function(a,x){return a+x[1];},0),tDe=de.reduce(function(a,x){return a+x[1];},0);
     return{f:f,com:com,dias:dias,ex:ex,de:de,tEx:tEx,tDe:tDe};}
@@ -412,6 +415,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     if(f.consumo){if(!f.consManual&&cl.length)cl.forEach(function(x){lin+=fila('Consumo · '+esc(x.producto||'producto')+((+x.cantidad||1)>1?' <span style="color:#888">('+x.cantidad+' × '+fmt(x.precio_unitario)+')</span>':''),dmy(x.fecha),+x.monto||0,true);});
       else lin+=fila('Consumo','',f.consumo,true);}
     f.mulL.forEach(function(x){lin+=fila('Multa · '+esc(x.motivo)+(x.det.length?'<div style="color:#888;font-size:11px;margin-top:2px">'+esc(x.det.join(' · '))+'</div>':''),dmy(x.fecha),x.monto,true);});
+    if(f.siniestros)lin+=fila('Descuento por siniestros','',f.siniestros,true);
     f.sinCod.forEach(function(x){lin+=fila('Siniestro · '+esc(x.codigo)+'<div style="color:#888;font-size:11px;margin-top:2px">'+esc([x.cliente,x.destinatario].filter(Boolean).join(' · '))+(x.valor?' · valor '+fmt(x.valor):'')+(x.otras?' · descontado antes '+fmt(x.otras):'')+(x.esta<x.saldoAntes?' · queda pendiente '+fmt(x.saldo):'')+'</div>',dmy(x.fecha),x.esta,true);});
     if(f.descuento)lin+=fila('Descuento de adelanto / préstamo','saldo '+fmt(f.adelanto),f.descuento,true);
     var tc='background:#F5F0E0;border-top:2px solid #C8A84B';
@@ -469,8 +473,9 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       else setSinSis(function(l){return l.map(function(s){return s.id===x.id?Object.assign({},s,pl):s;});});});}
   // 10-12-2026: igual que en el Drive: pintar de verde el monto = ya se le cobró al mensajero (fuera del
   // descuento semanal), y lista desplegable de pago al cliente. Mismos campos que el módulo Siniestros.
-  function verdeSin(x){if(!x.id)return;if(x.esta>0){toast('Este siniestro se está descontando esta semana: quita el descuento primero.');return;}
-    var ya=x.resolucion==='mensajero'&&!x.saldoAntes;sinVerde.current[x.id]=1;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
+  function esVerde(x){return x.resolucion==='mensajero'||!!x.desc;}
+  function verdeSin(x){if(!x.id)return;
+    var ya=esVerde(x);sinVerde.current[x.id]=1;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
     var pl=ya?{descontado_mensajero:false,descontado_mensajero_valor:null,descontado_mensajero_fecha:null,descontado_mensajero_por:null,descontado_mensajero_semana:null,resolucion:'pendiente',resolucion_fecha:null,resolucion_por:null}
       :{descontado_mensajero:true,descontado_mensajero_valor:x.valor||null,descontado_mensajero_fecha:ahora,descontado_mensajero_por:quien,descontado_mensajero_semana:'Marcado a mano '+dmy(ahora.slice(0,10)),resolucion:'mensajero',resolucion_fecha:ahora,resolucion_por:quien};
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
@@ -651,42 +656,39 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var RES={pendiente:['POR PAGAR O DESCONTAR','#b03030','#fcecec'],mensajero:['DESCONTADA AL MENSAJERO','#1f7a4a','#e8f5ec'],sin_descuento:['NO HACE FALTA DESCUENTO','#2f5f94','#e9f1f9']};
     var EST={entregado:'Entregado',siniestro:'Siniestro',retorno:'Retorno',cancelado:'Cancelado',en_bodega:'En bodega',en_ruta:'En ruta',reprogramado:'Reprogramado',en_bodega_cancelado:'En bodega cancelado',en_bodega_fecha:'Bodega por fecha'};
     var etq=function(par){return h('span',{style:{display:'inline-block',padding:'2px 7px',borderRadius:6,fontSize:10,fontWeight:900,letterSpacing:.3,color:par[1],background:par[2],whiteSpace:'nowrap'}},par[0]);};
-    var esPend=function(x){return x.resolucion==='pendiente'||x.esta>0;};
-    var vis=rows.filter(function(x){if(t&&(x.codigo+' '+x.m+' '+x.cliente+' '+x.nota).toUpperCase().indexOf(t)<0)return false;if(sinVer==='sem')return x.esta>0;if(sinVer==='pend')return esPend(x)||!!sinVerde.current[x.id];return true;});
+    var esPend=function(x){return !esVerde(x)&&x.resolucion!=='sin_descuento';};
+    var vis=rows.filter(function(x){if(t&&(x.codigo+' '+x.m+' '+x.cliente+' '+x.nota).toUpperCase().indexOf(t)<0)return false;if(sinVer==='sem')return esVerde(x);if(sinVer==='pend')return esPend(x)||!!sinVerde.current[x.id];return true;});
     vis=vis.slice().sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});
-    var totSem=rows.reduce(function(a,x){return a+x.esta;},0),totPend=rows.filter(esPend).reduce(function(a,x){return a+x.saldo;},0),nSem=rows.filter(function(x){return x.esta>0;}).length,nPend=rows.filter(esPend).length;
+    var totPend=rows.filter(esPend).reduce(function(a,x){return a+(x.valor||0);},0),nSem=rows.filter(esVerde).length,nPend=rows.filter(esPend).length;
     var chip=function(id,l){var on=sinVer===id;return h('button',{key:id,type:'button',onClick:function(){setSinVer(id);},style:{padding:'5px 10px',borderRadius:999,border:'1px solid '+(on?'#b4232a':BD),background:on?'linear-gradient(135deg,#e2555c,#a51f26)':'#fff',color:on?'#fff':TX,fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},l);};
-    var cols=['','Código','Fecha','Mensajero','Estado en el sistema','Cliente dueño de encomienda','Valor','Valor actualizado','Observaciones','Forma de pago al cliente','Resolución','Descontado antes','Descontar esta semana','Queda'];
-    var NUM={6:1,7:1,11:1,12:1,13:1};
+    var cols=['','Código','Fecha','Mensajero','Estado en el sistema','Cliente dueño de encomienda','Valor','Valor actualizado','Observaciones','Forma de pago al cliente','Resolución'];
+    var NUM={6:1,7:1};
     var cuerpo=[];var mesAct=null;var sub=null;
-    var cierraMes=function(){if(!sub)return;cuerpo.push(h('tr',{key:'t'+sub.k},h('td',{colSpan:6,style:Object.assign({},tdS,{background:'#f6f8fa',fontWeight:800,color:'#5b6875',fontSize:11.5})},sub.n+(sub.n===1?' siniestro':' siniestros')),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:800})},$$(sub.v)),h('td',{colSpan:5,style:Object.assign({},tdS,{background:'#f6f8fa'})}),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:900,color:sub.e?'#b4232a':'#9aa5b1'})},$$(sub.e)),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:800,color:sub.q?'#c26a12':'#9aa5b1'})},$$(sub.q))));};
+    var cierraMes=function(){if(!sub)return;cuerpo.push(h('tr',{key:'t'+sub.k},h('td',{colSpan:6,style:Object.assign({},tdS,{background:'#f6f8fa',fontWeight:800,color:'#5b6875',fontSize:11.5})},sub.n+(sub.n===1?' siniestro':' siniestros')),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:800})},$$(sub.v)),h('td',{colSpan:4,style:Object.assign({},tdS,{background:'#f6f8fa',fontSize:11.5,color:'#5b6875'})},sub.g?('Cobrado: '+$$(sub.g)+'  ·  Pendiente: '+$$(sub.v-sub.g)):'')));};
     vis.forEach(function(x){var mk=String(x.fecha||'').slice(0,7)||'sin';
-      if(mk!==mesAct){cierraMes();mesAct=mk;sub={k:mk,n:0,v:0,e:0,q:0};var pm=mk.split('-');var tit=mk==='sin'?'SIN FECHA':(MESES[(+pm[1])-1]||'').toUpperCase()+' '+pm[0];
-        cuerpo.push(h('tr',{key:'m'+mk},h('td',{colSpan:14,style:Object.assign({},tdS,{background:'linear-gradient(90deg,#fbeeee,#fff)',borderTop:'2px solid #e7b9bc',fontWeight:900,color:'#7a1d22',letterSpacing:1.2,fontSize:12})},h('span',{style:{position:'sticky',left:12}},tit))));}
-      sub.n++;sub.v+=x.valor||0;sub.e+=x.esta||0;sub.q+=esPend(x)?(x.saldo||0):0;
-      var on=x.saldoAntes>0&&x.esta>=x.saldoAntes;var est=EST[x.estadoSis]||x.estadoDrive||'';
+      if(mk!==mesAct){cierraMes();mesAct=mk;sub={k:mk,n:0,v:0,g:0};var pm=mk.split('-');var tit=mk==='sin'?'SIN FECHA':(MESES[(+pm[1])-1]||'').toUpperCase()+' '+pm[0];
+        cuerpo.push(h('tr',{key:'m'+mk},h('td',{colSpan:11,style:Object.assign({},tdS,{background:'linear-gradient(90deg,#fbeeee,#fff)',borderTop:'2px solid #e7b9bc',fontWeight:900,color:'#7a1d22',letterSpacing:1.2,fontSize:12})},h('span',{style:{position:'sticky',left:12}},tit))));}
+      sub.n++;sub.v+=x.valor||0;if(esVerde(x))sub.g+=x.valor||0;
+      var on=esVerde(x);var est=EST[x.estadoSis]||x.estadoDrive||'';
       cuerpo.push(h('tr',{key:x.id||x.codigo,className:'ap-row',style:{opacity:esPend(x)?1:.75}},
-        h('td',{style:Object.assign({},tdS,{textAlign:'center'})},h('input',{type:'checkbox',checked:on,disabled:!x.saldoAntes,title:x.saldoAntes?'Descontar el saldo completo ('+$$(x.saldoAntes)+')':(x.valor?'Nada pendiente de descontar':'Sin valor registrado: escribe el monto en la casilla'),onChange:function(e){setSin(x,e.target.checked?x.saldoAntes:0);}})),
+        h('td',{style:Object.assign({},tdS,{textAlign:'center'})},h('input',{type:'checkbox',checked:on,title:on?'Cobrado al mensajero (verde). Desmarca para volver a por pagar o descontar':'Marcar en verde: ya se le cobró al mensajero. No descuenta nada de la nómina',onChange:function(){verdeSin(x);},style:{accentColor:'#2e9e5b',width:16,height:16,cursor:'pointer'}})),
         h('td',{style:Object.assign({},tdS,{fontFamily:MONO,fontWeight:700})},x.codigo),
         h('td',{style:tdS},dmy(x.fecha)),
         h('td',{style:Object.assign({},tdS,{fontWeight:800})},x.m),
         h('td',{style:Object.assign({},tdS,{fontSize:11.5,color:'#5b6875'})},est),
         h('td',{style:Object.assign({},tdS,{maxWidth:200,overflow:'hidden',textOverflow:'ellipsis'})},x.cliente,x.destinatario?h('div',{style:{fontSize:10.5,color:'#7a8899'}},x.destinatario):null),
-        (function(){var verde=x.resolucion==='mensajero'&&!x.saldoAntes&&!x.esta;var pinta=verde||(x.esta>0&&x.esta>=x.saldoAntes&&x.saldoAntes>0);
+        (function(){var verde=esVerde(x);var pinta=verde;
           return h('td',{onClick:function(){verdeSin(x);},title:verde?'Cobrado al mensajero. Clic para volver a por pagar o descontar':'Clic para pintar de verde: ya se le cobró al mensajero',style:Object.assign({},tdN,{cursor:'pointer',background:pinta?'#c9ecd2':undefined,color:pinta?'#155c33':undefined,fontWeight:pinta?800:undefined,boxShadow:pinta?'inset 0 0 0 1px #8fd3a5':undefined})},x.valorOrig?$$(x.valorOrig):(x.valor&&x.valorAct==null?$$(x.valor):h('span',{style:{color:pinta?'#155c33':'#c26a12',fontFamily:'inherit',fontWeight:800,fontSize:10.5}},x.valorAct==null?'SIN VALOR':'')));})(),
         h('td',{style:Object.assign({},tdN,{color:x.valorAct!=null?TX:'#c3cad2'})},x.valorAct!=null?$$(x.valorAct):''),
         h('td',{style:Object.assign({},tdS,{whiteSpace:'normal',minWidth:180,maxWidth:280,fontSize:11.5})},x.nota),
         h('td',{style:tdS},(function(){var pp=PAGO[x.pago]||PAGO.no_pagado;return h('select',{value:x.pago in PAGO?x.pago:'no_pagado',onChange:function(e){pagoCliSin(x,e.target.value);},style:{padding:'4px 6px',borderRadius:6,border:'1px solid '+pp[2],background:pp[2],color:pp[1],fontWeight:900,fontSize:10.5,fontFamily:'inherit',cursor:'pointer',outline:'none'}},Object.keys(PAGO).map(function(k){return h('option',{key:k,value:k},PAGO[k][0]);}));})()),
-        h('td',{style:tdS},etq(x.esta>0&&x.esta>=x.saldoAntes&&x.saldoAntes>0?RES.mensajero:(RES[x.resolucion]||RES.pendiente))),
-        h('td',{style:Object.assign({},tdN,{color:x.otras?TX:'#9aa5b1'})},$$(x.otras)),
-        x.saldoAntes>0||x.esta>0||!x.valor?h(Celda,{valor:x.esta,manual:x.esta>0&&x.esta<x.saldoAntes,w:110,title:'Monto a descontar esta semana. Escribe solo una parte si corresponde (máximo el saldo)',onChange:function(v){setSin(x,v||0);}}):h('td',{style:Object.assign({},tdN,{color:'#c3cad2'})},'—'),
-        h('td',{style:Object.assign({},tdN,{color:x.saldo?'#c26a12':'#1f8f86',fontWeight:700})},x.valor?$$(x.saldo):'')));});
+        h('td',{style:tdS},etq(esVerde(x)?RES.mensajero:(RES[x.resolucion]||RES.pendiente)))));});
     cierraMes();
-    return h('div',{id:'ap-sin',style:{marginTop:16}},h(Caja,null,h(Titulo,{der:'esta semana '+$$(totSem)},'Siniestros'),
+    return h('div',{id:'ap-sin',style:{marginTop:16}},h(Caja,null,h(Titulo,{der:'pendiente '+$$(totPend)},'Siniestros'),
       h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',padding:'8px 10px',borderBottom:'1px solid '+BD}},
-        chip('pend','Por pagar o descontar · '+nPend),chip('sem','Descontados esta semana · '+nSem),chip('todos','Todos · '+rows.length),
+        chip('pend','Por pagar o descontar · '+nPend),chip('sem','Cobrados al mensajero · '+nSem),chip('todos','Todos · '+rows.length),
         h('input',{value:sinQ,onChange:function(e){setSinQ(e.target.value);},placeholder:'Buscar código, mensajero, cliente u observación',style:{padding:'6px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:260,fontFamily:'inherit',fontSize:12,outline:'none'}}),
-        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a8899'}},'Check = descuenta el saldo completo · Casilla = solo una parte · Pendiente total: '+$$(totPend))),
+        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a8899'}},'Check o clic en el valor = verde (cobrado al mensajero). No descuenta de la nómina: el descuento lo escribes en la columna Siniestros')),
       h('div',{className:'ap-scroll',style:{overflowX:'auto',maxHeight:'70vh',overflowY:'auto'}},h('table',{style:{borderCollapse:'separate',borderSpacing:0,width:'100%'}},
         h('thead',null,h('tr',null,cols.map(function(x,i){return h('th',{key:i,style:Object.assign({},thS,{textAlign:NUM[i]?'right':'left'})},x);}))),
         h('tbody',null,cuerpo.length?cuerpo:h('tr',null,h('td',{colSpan:14,style:Object.assign({},tdS,{color:'#7a8899',padding:14})},sinVer==='sem'?'Esta semana no se descuenta ningún siniestro.':'No hay siniestros por pagar o descontar.')))))));}
