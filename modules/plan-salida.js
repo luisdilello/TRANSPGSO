@@ -40,6 +40,19 @@ function PlanSalida(props){
   var _dg=useState(''),dragOver=_dg[0],setDragOver=_dg[1];
   var _hr=useState(''),hora=_hr[0],setHora=_hr[1];
   var pendGuardar=useRef({}),planRef=useRef(plan);planRef.current=plan;
+  // 10-12-2026: panel de mensajeros fijo a la vista (sticky no funciona dentro del contenedor con scroll
+  // de la app) y desplazamiento automático al arrastrar cerca del borde de la pantalla.
+  var rootRef=useRef(null),sideRef=useRef(null);var _sp=useState(null),sidePos=_sp[0],setSidePos=_sp[1];
+  useEffect(function(){var raf=0;
+    function medir(){raf=0;var el=sideRef.current;if(!el||window.innerWidth<=1100){setSidePos(null);return;}var r=el.getBoundingClientRect();var top=Math.max(10,r.top);var bottom=Math.min(window.innerHeight-10,r.bottom);
+      setSidePos(function(p){var n={top:top,left:r.left,width:r.width,height:Math.max(260,Math.min(window.innerHeight-20,bottom-top))};return p&&p.top===n.top&&p.left===n.left&&p.width===n.width&&p.height===n.height?p:n;});}
+    function pedir(){if(!raf)raf=requestAnimationFrame(medir);}
+    window.addEventListener('scroll',pedir,true);window.addEventListener('resize',pedir);var iv=setInterval(pedir,800);pedir();
+    return function(){window.removeEventListener('scroll',pedir,true);window.removeEventListener('resize',pedir);clearInterval(iv);if(raf)cancelAnimationFrame(raf);};},[]);
+  useEffect(function(){
+    function scroller(){var el=rootRef.current&&rootRef.current.parentElement;while(el&&el!==document.body){var st=getComputedStyle(el);if(/(auto|scroll)/.test(st.overflowY)&&el.scrollHeight>el.clientHeight+5)return el;el=el.parentElement;}return document.scrollingElement||document.documentElement;}
+    function onOver(e){var y=e.clientY,H=window.innerHeight,z=110,v=0;if(y<z)v=-Math.ceil((z-y)/4);else if(y>H-z)v=Math.ceil((y-(H-z))/4);if(v){var sc=scroller();sc.scrollTop+=v;}}
+    document.addEventListener('dragover',onOver);return function(){document.removeEventListener('dragover',onOver);};},[]);
 
   function cargar(silencio){
     if(!silencio)setCargando(true);
@@ -257,10 +270,10 @@ function PlanSalida(props){
   var css='.ps-card{transition:transform .18s ease,box-shadow .18s ease}.ps-card:hover{transform:perspective(700px) rotateX(3deg) translateY(-3px);box-shadow:0 22px 28px -18px rgba(0,0,0,.95)!important}'
     +'@keyframes psRise{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}.ps-rise{transform-origin:bottom;animation:psRise .7s cubic-bezier(.2,.9,.3,1.2) both}'
     +'.ps-kpi{transition:transform .25s}.ps-kpi:hover{transform:perspective(600px) rotateX(0deg) translateY(-2px)!important}'
-    +'.ps-grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;align-items:start}@media(max-width:1100px){.ps-grid{grid-template-columns:1fr}.ps-side{position:static!important;max-height:none!important}}'
+    +'.ps-grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;align-items:start}@media(max-width:1100px){.ps-grid{grid-template-columns:1fr}}'
     +'.ps-chip{border:1px solid rgba(200,168,75,.4);background:rgba(255,255,255,.05);color:#f1ecda;border-radius:999px;padding:5px 11px;font-weight:800;font-size:11.5px;cursor:pointer;font-family:inherit}.ps-chip.on{background:linear-gradient(180deg,#f7dd8c,#c9a443);color:#1a1d13;border-color:#f7dd8c}';
 
-  return h('div',{style:{padding:'6px 0 40px'}},h('style',null,css),
+  return h('div',{ref:rootRef,style:{padding:'6px 0 40px'}},h('style',null,css),
     // HERO
     h('div',{style:Object.assign({},caja,{padding:'18px 20px',marginBottom:14,position:'relative',overflow:'hidden'})},
       h('div',{style:{position:'absolute',right:-60,top:-80,width:300,height:300,borderRadius:'50%',background:'radial-gradient(circle,rgba(232,199,102,.18),transparent 65%)',pointerEvents:'none'}}),
@@ -313,14 +326,14 @@ function PlanSalida(props){
               h('span',{style:{fontSize:12,fontWeight:700,color:'#6b6e5c'}},sum+' para salir · '+cub+' asignadas'),
               h('div',{style:{flex:1,height:1,background:'linear-gradient(90deg,#d8cfae,transparent)'}})),
             h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(235px,1fr))',gap:10}},g.l.map(tarjetaComuna)));})),
-      h('div',{className:'ps-side',style:Object.assign({},caja,{position:'sticky',top:10,maxHeight:'calc(100vh - 30px)',display:'flex',flexDirection:'column',overflow:'hidden'})},
+      h('div',{ref:sideRef,style:{alignSelf:'stretch',minHeight:sidePos?400:0}},h('div',{className:'ps-side',style:Object.assign({},caja,sidePos?{position:'fixed',top:sidePos.top,left:sidePos.left,width:sidePos.width,height:sidePos.height,zIndex:50}:{maxHeight:'80vh'},{display:'flex',flexDirection:'column',overflow:'hidden'})},
         h('div',{style:{padding:'12px 14px 8px',borderBottom:'1px solid rgba(255,255,255,.07)'}},
           h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.6,color:K.oro,lineHeight:1}},'Mensajeros',ayuda('Arrastra la tarjeta a una comuna. La barra muestra lo asignado frente a lo que entrega en un día normal (verde = bien cargado, rojo = sobrecargado). "Conoce" son las comunas donde más repartió el último mes.')),
           h('input',{value:busq,onChange:function(e){setBusq(e.target.value);},placeholder:'Buscar mensajero',style:{width:'100%',boxSizing:'border-box',marginTop:8,padding:'7px 10px',borderRadius:9,border:'1px solid rgba(200,168,75,.4)',background:'rgba(0,0,0,.3)',color:K.txt,fontFamily:'inherit'}}),
           h('div',{style:{display:'flex',gap:5,flexWrap:'wrap',marginTop:8}},[['disp','Disponibles'],['asig','Asignados'],['no','No vienen'],['todos','Todos']].map(function(o){return h('button',{key:o[0],type:'button',className:'ps-chip'+(filMen===o[0]?' on':''),onClick:function(){setFilMen(o[0]);}},o[1]+' · '+nFil[o[0]]);}))),
         h('div',{style:{overflowY:'auto',padding:10,display:'flex',flexDirection:'column',gap:8}},
           selCom&&h('div',{style:{fontSize:11.5,color:K.oro,fontWeight:800,padding:'0 2px'}},'Ordenados por recomendación para '+tit(selCom)),
-          listaM.length?listaM.map(tarjetaMen):h('div',{style:{fontSize:12,color:K.sub,padding:12,textAlign:'center'}},filMen==='disp'?'No quedan mensajeros disponibles sin asignar.':'Sin mensajeros en esta lista.')))),
+          listaM.length?listaM.map(tarjetaMen):h('div',{style:{fontSize:12,color:K.sub,padding:12,textAlign:'center'}},filMen==='disp'?'No quedan mensajeros disponibles sin asignar.':'Sin mensajeros en esta lista.'))))),
     // RESUMEN
     asignados.length>0&&h('div',{style:Object.assign({},caja,{padding:'14px 16px',marginTop:16})},
       h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.6,color:K.oro,marginBottom:8}},'Resumen del plan'),
