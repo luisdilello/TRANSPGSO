@@ -230,7 +230,7 @@ function Checklist(props){
       h('span',{style:{background:'#fff',border:'1px solid rgba(43,46,32,.15)',borderRadius:8,padding:'4px 9px',color:'#2b2e20',fontWeight:800}},s[0]+' ',h('span',{style:{fontWeight:500,color:'#6b6a58'}},s[1])));}));
 
   // 03-12-2026: inicios de ruta del día (pantallazo de Flex vs PGSO)
-  var panelInicios=sel!=='todos'?null:h('div',{style:Object.assign({},K.caja,{padding:'14px 16px'})},
+  var panelInicios=h('div',{style:Object.assign({},K.caja,{padding:'14px 16px'})},
     h('div',{style:{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap',marginBottom:8}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Inicios de ruta'),
       h('div',{style:{fontSize:12,color:K.sub,fontWeight:700}},inicios.length+(inicios.length===1?' mensajero':' mensajeros')+' · '+inicios.filter(function(x){return !x.cuadra;}).length+' sin cuadrar')),
     inicios.length===0?h('div',{style:{fontSize:13,color:K.sub}},'Ningún mensajero ha iniciado ruta este día.'):
@@ -240,7 +240,7 @@ function Checklist(props){
       h('span',{style:{fontSize:11.5,fontWeight:900,color:x.cuadra?K.verde:K.ambar}},x.cuadra?'CUADRA':'NO CUADRA'),
       h('span',{style:{fontSize:12,color:K.sub}},hora(x.at)+(x.lectura==='escrita'?' · escrito':'')),
       x.captura_url&&/^https:\/\//.test(x.captura_url)?h('a',{href:x.captura_url,target:'_blank',rel:'noopener',style:{fontSize:12,fontWeight:800,color:K.oro}},'Pantallazo'):null);})));
-  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,cuerpo,panelInicios,flujo);
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,panelInicios,cuerpo,flujo);
 }
 window.Checklist=Checklist;
 })();

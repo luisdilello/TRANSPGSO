@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261210165839;
+window.__MODULES_VERSION=20261210171415;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -13194,7 +13194,7 @@ function AlertasInicioRuta(props){var perfil=props.perfil;
           React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:17,letterSpacing:1,color:'#f2b45a'}},'Inicio de ruta sin cuadrar · '+h),
           React.createElement('div',{style:{fontWeight:800,fontSize:13.5}},x.mensajero),
           React.createElement('div',{style:{fontSize:12.5,color:'#d9d3bd',marginTop:2}},'Flex '+(x.flex_app==null?'?':x.flex_app)+' paquetes · PGSO '+x.flex_pgso+' Flex'+(x.manuales?' + '+x.manuales+' manuales':'')+(x.lectura==='escrita'?' · número escrito por el mensajero':'')),
-          x.captura_url&&/^https:\/\//.test(x.captura_url)?React.createElement('a',{href:x.captura_url,target:'_blank',rel:'noopener',style:{display:'inline-block',marginTop:6,fontSize:12.5,fontWeight:800,color:'#e8c766'}},'Ver pantallazo de Flex'):null),
+          x.captura_url&&/^https:\/\//.test(x.captura_url)?React.createElement('a',{href:x.captura_url,target:'_blank',rel:'noopener',style:{display:'inline-block',marginTop:6,marginRight:12,fontSize:12.5,fontWeight:800,color:'#e8c766'}},'Ver pantallazo de Flex'):null,React.createElement('a',{href:'#',onClick:function(ev){ev.preventDefault();if(window.__irA)window.__irA('checklist');},style:{display:'inline-block',marginTop:6,fontSize:12.5,fontWeight:800,color:'#e8c766'}},'Ver todos en Checklist')),
         React.createElement('button',{type:'button',title:'Ocultar',onClick:function(){ocultar(x.id);},style:{background:'rgba(255,255,255,.1)',border:'none',borderRadius:8,width:28,height:28,cursor:'pointer',color:'#f1ecda',fontWeight:800}},'✕'));}));}
 function IniciarRutaBanner(props){var ini=props.inicio,claro=props.claro;
   if(!ini){if(!props.pendientes)return null;
