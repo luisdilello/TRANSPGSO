@@ -18,7 +18,8 @@ function leer(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');return {me
 var S=leer();
 function guardar(){try{localStorage.setItem(KEY,JSON.stringify({mens:S.mens,cfg:S.cfg,desde:S.desde,dia:S.dia,al:(S.al||[]).slice(0,300)}));}catch(e){}}
 var subs=[];function emit(){subs.forEach(function(f){try{f();}catch(e){}});}
-var datos={},det={},alertas=(S.al||[]).slice(0,40),estadoAlerta={},posHist={},enRutaPrev={},timer=null,abierto=false;
+function guardarAbierto(){try{localStorage.setItem('seg_mens_abierto',abierto?'1':'0');}catch(e){}}
+var datos={},det={},alertas=(S.al||[]).slice(0,40),estadoAlerta={},posHist={},enRutaPrev={},timer=null,abierto=(function(){try{return localStorage.getItem('seg_mens_abierto')==='1';}catch(e){return false;}})();
 function norm(n){return String(n||'').replace(/,\s*/g,' ').trim().toUpperCase();}
 function tit(n){return String(n||'').toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();});}
 function minDesde(iso,ahora){if(!iso)return null;return Math.floor((ahora-new Date(iso).getTime())/60000);}
@@ -240,7 +241,7 @@ function Panel(){
           h('div',{style:{display:'flex',alignItems:'center',gap:8,padding:'12px 14px',borderBottom:'1px solid rgba(255,255,255,.08)'}},
             h('div',{style:{flex:1}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.4,color:K.oro,lineHeight:1}},'Seguimiento'),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700,marginTop:2}},S.mens.length+' mensajero'+(S.mens.length>1?'s':'')+' · se revisa cada minuto')),
             h('button',{type:'button',onClick:function(){setVerCfg(!verCfg);},style:{border:'1px solid rgba(200,168,75,.4)',background:verCfg?'rgba(232,199,102,.2)':'rgba(255,255,255,.06)',color:K.txt,borderRadius:8,padding:'5px 9px',fontSize:11.5,fontWeight:800,cursor:'pointer'}},'Avisos'),
-            h('button',{type:'button',onClick:function(){abierto=false;emit();},style:{border:'1px solid rgba(255,255,255,.18)',background:'rgba(255,255,255,.06)',color:K.txt,borderRadius:8,width:28,height:28,cursor:'pointer',fontSize:15}},'×')),
+            h('button',{type:'button',title:'Minimizar (el seguimiento sigue funcionando)',onClick:function(){abierto=false;guardarAbierto();emit();},style:{border:'1px solid rgba(255,255,255,.18)',background:'rgba(255,255,255,.06)',color:K.txt,borderRadius:8,width:28,height:28,cursor:'pointer',fontSize:18,lineHeight:1,fontWeight:900}},'–')),
           verCfg&&h('div',{style:{padding:'8px 14px',borderBottom:'1px solid rgba(255,255,255,.08)',background:'rgba(0,0,0,.2)'}},
             cfgIn('sinEntrega','Avisar si no entrega en','min'),cfgIn('sinGps','Avisar si el GPS no se actualiza en','min'),cfgIn('quieto','Avisar si está detenido','min'),cfgIn('racha','Avisar tras no entregas seguidas','gest.'),
             h('label',{style:{display:'flex',justifyContent:'space-between',fontSize:12.5,fontWeight:700,color:K.sub,padding:'4px 0'}},'Avisar cuando termine la ruta',h('input',{type:'checkbox',checked:!!S.cfg.terminar,onChange:function(e){S.cfg.terminar=e.target.checked;guardar();emit();}})),
@@ -259,7 +260,7 @@ function Panel(){
             alertas.length>0&&h('div',{style:{marginTop:8,paddingTop:8,borderTop:'1px solid rgba(255,255,255,.08)'}},
               h('div',{style:{fontSize:10.5,fontWeight:900,letterSpacing:1.2,textTransform:'uppercase',color:K.oro,marginBottom:4}},'Últimos avisos'),
               alertas.slice(0,10).map(function(a){return h('div',{key:a.id,style:{fontSize:11.5,color:K.sub,padding:'3px 0'}},h('b',{style:{color:K.txt}},new Date(a.t).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false})+' '),a.titulo);}))))
-        :h('button',{type:'button',onClick:function(){abierto=true;emit();},style:Object.assign({},caja,{padding:'10px 16px',cursor:'pointer',display:'flex',alignItems:'center',gap:10,fontWeight:900,fontSize:13})},
+        :h('button',{type:'button',title:'Abrir el seguimiento',onClick:function(){abierto=true;guardarAbierto();emit();},style:Object.assign({},caja,{padding:'10px 16px',cursor:'pointer',display:'flex',alignItems:'center',gap:10,fontWeight:900,fontSize:13})},
           h('span',{style:{width:10,height:10,borderRadius:'50%',background:nAl?K.rojo:K.verde,boxShadow:'0 0 8px '+(nAl?K.rojo:K.verde)}}),
           'Siguiendo '+S.mens.length,nAl?h('span',{style:{color:K.rojo}},' · '+nAl+' con alerta'):null))));
 }

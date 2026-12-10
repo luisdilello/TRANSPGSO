@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261210141424;
+window.__MODULES_VERSION=20261210142132;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -16304,6 +16304,9 @@ function puedeVerSub(seccionPadre,subId){if(perfil&&perfil.esSuperAdmin)return t
 const _useSubSec=useState({}),subSec=_useSubSec[0],setSubSec=_useSubSec[1];
 function irA(id){var partes=String(id).split('|');if(partes.length>1){var sec=partes[0],sub=partes[1];setSubSec(function(prev){var n=Object.assign({},prev);n[sec]=sub;return n;});setTab(sec);}else setTab(id);setNavMobileOpen(false);}
 try{window.__irA=irA;}catch(_e){}
+// 10-12-2026: el Seguimiento de mensajeros se carga en toda la app (no solo en el Dashboard), así su panel
+// queda en pantalla en cualquier sección y sigue avisando aunque se recargue la página estando en otra parte.
+useEffect(function(){if(perfil&&(perfil.esAdmin||perfil.esSuperAdmin||perfil.esAdministracion)&&!window.SegMens){try{loadScriptOnce('segmens','modules/seguimiento.js').catch(function(){});}catch(_e){}}},[perfil]);
   // ── Avisos en tiempo real cuando un cliente ingresa carga ──
   const _avAdmin=useState([]),avisosAdmin=_avAdmin[0],setAvisosAdmin=_avAdmin[1];
   useEffect(()=>{
