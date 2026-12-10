@@ -127,6 +127,20 @@ function metaHTML(pares){
   return '<table class="meta">'+filas.map(function(f){return '<tr>'+f.join('')+'</tr>';}).join('')+'</table>';
 }
 function seccionHTML(n,titulo,html){return '<div class="sec"><h2>'+(n?n+'. ':'')+esc(titulo)+'</h2>'+html+'</div>';}
+// 10-12-2026: video de respaldo del intento. En pantalla y en el HTML descargado se reproduce;
+// en el PDF queda el enlace para abrirlo.
+function videoHTML(url,pie){return '<div class="figs uno fila"><figure class="vid"><video controls playsinline preload="metadata" src="'+esc(url)+'" style="width:100%;max-height:420px;background:#111;border-radius:4px"></video>'+(pie?'<figcaption>'+pie+' <a href="'+esc(url)+'" target="_blank" rel="noopener">'+(LG==='en'?'Open video':LG==='zh'?'打开视频':'Abrir video')+'</a></figcaption>':'')+'</figure></div>';}
+// Descarga del HTML con fotos y videos incrustados (data:), para que se vean aunque el archivo se
+// abra sin conexión o en un visor que no carga contenido externo (por ejemplo, la vista previa del iPhone).
+function __descargarHTMLConMedios(){var e=document.getElementById('estadoPdf');var bh=document.querySelectorAll('.acciones button');for(var i=0;i<bh.length;i++)bh[i].disabled=true;
+  if(e)e.textContent='Preparando archivo con fotos y videos…';
+  var clon=document.documentElement.cloneNode(true);var MAXV=30*1024*1024;
+  function aData(url,max){return fetch(url,{mode:'cors'}).then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(b){if(max&&b.size>max)return null;if(!b.type||b.type==='application/octet-stream'){var ext=(url.split('?')[0].split('.').pop()||'').toLowerCase();var tp={webm:'video/webm',mp4:'video/mp4',mov:'video/quicktime',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext];if(tp)b=new Blob([b],{type:tp});}return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){res(null);};fr.readAsDataURL(b);});}).catch(function(){return null;});}
+  var tareas=[];
+  Array.prototype.forEach.call(clon.querySelectorAll('img'),function(im){var u=im.getAttribute('src')||'';if(/^https?:/.test(u))tareas.push(aData(u).then(function(d){if(d)im.setAttribute('src',d);}));});
+  Array.prototype.forEach.call(clon.querySelectorAll('video'),function(v){var u=v.getAttribute('src')||'';if(/^https?:/.test(u))tareas.push(aData(u,MAXV).then(function(d){if(d){v.setAttribute('src',d);v.setAttribute('preload','auto');}}));});
+  Promise.all(tareas).then(function(){var b=new Blob(['<!DOCTYPE html>'+clon.outerHTML],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=BASE+'.html';document.body.appendChild(a);a.click();a.remove();
+    if(e)e.textContent='';for(var i=0;i<bh.length;i++)bh[i].disabled=false;});}
 function figurasHTML(figs){ // figs: [{url,pie}]
   if(!figs.length)return '';
   // Filas de 2 (cada fila es un bloque que no se corta entre páginas).
@@ -178,7 +192,7 @@ function documentoHTML(o){
     +'</div></div>'
     +'<script>'
     +'var CH=0,PS=null;var BASE='+JSON.stringify((o.nombreArchivo||'Documento TransPgso').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim())+';var NOMBRE=BASE+".pdf";'
-    +'function descargarHTMLDoc(){var b=new Blob(["<!DOCTYPE html>"+document.documentElement.outerHTML],{type:"text/html"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=BASE+".html";document.body.appendChild(a);a.click();a.remove();}'
+    +'var descargarHTMLDoc='+__descargarHTMLConMedios.toString()+';'
     +'function descargarPDF(){var b=document.getElementById("btnPdf"),e=document.getElementById("estadoPdf");'
     +'if(typeof html2pdf==="undefined"){e.textContent='+JSON.stringify(t('noGen'))+';return;}'
     +'b.disabled=true;e.textContent='+JSON.stringify(t('generando'))+';'
@@ -267,6 +281,7 @@ async function comprobanteEnvio(codigo,ventana,idioma){
     if(Array.isArray(it.correcciones)&&it.correcciones.length){g+='<p style="font-size:10px;color:#6b6e5c">'+it.correcciones.map(function(c){return t('fotoCorr')+' ('+esc(fFH(c.fecha))+'): '+(c.accion==='quitar'?t('quito'):t('agrego'))+' '+c.cantidad+' '+(c.cantidad!==1?t('fotos'):t('foto'))+'. '+t('motivo')+': '+esc(c.motivo||'—');}).join('<br/>')+'</p>';}
     if(fotos.length)g+=figurasHTML(fotos.map(function(u,k){cont.n++;return {url:u,pie:'<b>'+t('figura')+' '+cont.n+'.</b> '+t('respaldo')+' '+(k+1)+'/'+fotos.length+' — '+(LG==='zh'?'第 '+nI+' 次派送':t('intento').toLowerCase()+' '+nI)+'.'};}));
     else g+='<p style="color:#888">'+t('sinFotos')+'</p>';
+    if(it.video&&/^https?:/.test(it.video))g+=videoHTML(it.video,'<b>'+(LG==='en'?'Video':LG==='zh'?'视频':'Video')+'</b> '+(LG==='en'?'delivery evidence':LG==='zh'?'派送凭证':'de respaldo')+' — '+(LG==='zh'?'第 '+nI+' 次派送':t('intento').toLowerCase()+' '+nI)+'.');
   });
   cuerpo+=seccionHTML(3,t('s3'),g);
   var filas=hist.map(function(h){
