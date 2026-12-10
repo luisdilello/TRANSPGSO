@@ -76,7 +76,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   var _eq=useState([]),equipos=_eq[0],setEquipos=_eq[1];var _gu=useState(''),guardado=_gu[0],setGuardado=_gu[1];
   var _ab=useState({}),abiertos=_ab[0],setAbiertos=_ab[1];var _q=useState(''),q=_q[0],setQ=_q[1];
   var _pn=useState({}),prevN=_pn[0],setPrevN=_pn[1];var _bq=useState(''),bq=_bq[0],setBq=_bq[1];var _or=useState('nombre'),orden=_or[0],setOrden=_or[1];var _fl=useState('todos'),filtro=_fl[0],setFiltro=_fl[1];var _pz=useState(true),verPivote=_pz[0],setVerPivote=_pz[1];
-  var _sn=useState([]),sinSis=_sn[0],setSinSis=_sn[1];var sinOtras=useRef({});
+  var _sn=useState([]),sinSis=_sn[0],setSinSis=_sn[1];var sinOtras=useRef({});var sinVerde=useRef({});
   var _sv=useState('pend'),sinVer=_sv[0],setSinVer=_sv[1];var _sq=useState(''),sinQ=_sq[0],setSinQ=_sq[1];var _zp=useState(false),zipeando=_zp[0],setZipeando=_zp[1];
   var _ml=useState([]),multSis=_ml[0],setMultSis=_ml[1];var _ru=useState([]),rulSis=_ru[0],setRulSis=_ru[1];var _cl=useState([]),consList=_cl[0],setConsList=_cl[1];var _cp=useState([]),consPend=_cp[0],setConsPend=_cp[1];var _rp=useState([]),rulPend=_rp[0],setRulPend=_rp[1];var _rs=useState({}),selRul=_rs[0],setSelRul=_rs[1];var _tp=useState([]),retPend=_tp[0],setRetPend=_tp[1];
   var tGuardar=useRef(null),cargado=useRef(false);
@@ -470,12 +470,12 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   // 10-12-2026: igual que en el Drive: pintar de verde el monto = ya se le cobró al mensajero (fuera del
   // descuento semanal), y lista desplegable de pago al cliente. Mismos campos que el módulo Siniestros.
   function verdeSin(x){if(!x.id)return;if(x.esta>0){toast('Este siniestro se está descontando esta semana: quita el descuento primero.');return;}
-    var ya=x.resolucion==='mensajero'&&!x.saldoAntes;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
+    var ya=x.resolucion==='mensajero'&&!x.saldoAntes;sinVerde.current[x.id]=1;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
     var pl=ya?{descontado_mensajero:false,descontado_mensajero_valor:null,descontado_mensajero_fecha:null,descontado_mensajero_por:null,descontado_mensajero_semana:null,resolucion:'pendiente',resolucion_fecha:null,resolucion_por:null}
       :{descontado_mensajero:true,descontado_mensajero_valor:x.valor||null,descontado_mensajero_fecha:ahora,descontado_mensajero_por:quien,descontado_mensajero_semana:'Marcado a mano '+dmy(ahora.slice(0,10)),resolucion:'mensajero',resolucion_fecha:ahora,resolucion_por:quien};
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
       sinOtras.current[x.codigo]=ya?0:(x.valor||0);setSinSis(function(l){return l.map(function(q){return q.id===x.id?Object.assign({},q,pl):q;});});
-      toast(x.codigo+(ya?': vuelve a por pagar o descontar':': cobrado al mensajero'));});}
+      });}
   function pagoCliSin(x,nuevo){if(!x.id)return;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
     var limpio={descontado_cliente:false,descontado_cliente_valor:null,descontado_cliente_fecha:null,descontado_cliente_por:null};
     var pl=nuevo==='descuento_facturacion'?{pago_cliente:nuevo,pago_cliente_fecha:ahora,pago_cliente_por:quien,descontado_cliente:true,descontado_cliente_valor:x.valor||null,descontado_cliente_fecha:ahora,descontado_cliente_por:quien}
@@ -652,7 +652,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var EST={entregado:'Entregado',siniestro:'Siniestro',retorno:'Retorno',cancelado:'Cancelado',en_bodega:'En bodega',en_ruta:'En ruta',reprogramado:'Reprogramado',en_bodega_cancelado:'En bodega cancelado',en_bodega_fecha:'Bodega por fecha'};
     var etq=function(par){return h('span',{style:{display:'inline-block',padding:'2px 7px',borderRadius:6,fontSize:10,fontWeight:900,letterSpacing:.3,color:par[1],background:par[2],whiteSpace:'nowrap'}},par[0]);};
     var esPend=function(x){return x.resolucion==='pendiente'||x.esta>0;};
-    var vis=rows.filter(function(x){if(t&&(x.codigo+' '+x.m+' '+x.cliente+' '+x.nota).toUpperCase().indexOf(t)<0)return false;if(sinVer==='sem')return x.esta>0;if(sinVer==='pend')return esPend(x);return true;});
+    var vis=rows.filter(function(x){if(t&&(x.codigo+' '+x.m+' '+x.cliente+' '+x.nota).toUpperCase().indexOf(t)<0)return false;if(sinVer==='sem')return x.esta>0;if(sinVer==='pend')return esPend(x)||!!sinVerde.current[x.id];return true;});
     vis=vis.slice().sort(function(a,b){return String(a.fecha||'').localeCompare(String(b.fecha||''));});
     var totSem=rows.reduce(function(a,x){return a+x.esta;},0),totPend=rows.filter(esPend).reduce(function(a,x){return a+x.saldo;},0),nSem=rows.filter(function(x){return x.esta>0;}).length,nPend=rows.filter(esPend).length;
     var chip=function(id,l){var on=sinVer===id;return h('button',{key:id,type:'button',onClick:function(){setSinVer(id);},style:{padding:'5px 10px',borderRadius:999,border:'1px solid '+(on?'#b4232a':BD),background:on?'linear-gradient(135deg,#e2555c,#a51f26)':'#fff',color:on?'#fff':TX,fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},l);};
