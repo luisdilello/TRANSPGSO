@@ -547,8 +547,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
         h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:6}},ks.map(function(k){var o=por[k];return h('button',{key:k,type:'button',title:'Cargar solo los retiros de '+k+' ('+dmy(o.d)+' al '+dmy(o.h)+')',onClick:function(){cargar(L.filter(function(x){return norm(x.mensajero)===k;}));},
           style:{border:'1px solid #a9c1e0',background:'#fff',color:'#24466e',borderRadius:999,padding:'3px 10px',fontSize:11.5,fontWeight:800,cursor:'pointer',fontFamily:'inherit'}},'+ '+k+' '+$$(o.t)+' · '+o.n+(o.n===1?' retiro':' retiros'));}))),
       h('button',{type:'button',onClick:function(){cargar(L);},style:{border:'none',borderRadius:10,padding:'9px 16px',fontWeight:900,fontSize:12.5,cursor:'pointer',fontFamily:'inherit',background:'linear-gradient(135deg,#7fb2ea,#2f6fbd)',color:'#fff',boxShadow:'0 2px 0 #1f4f8a'}},'Cargar retiros al pago'));}
-  var DIAS_C=['dom','lun','mar','mié','jue','vie','sáb'];
-  function fDia(f){if(!f)return '';var d=new Date(String(f).slice(0,10)+'T12:00:00');return DIAS_C[d.getDay()]+' '+dmy(String(f).slice(0,10));}
+  function fDia(f){if(!f)return '';var d=new Date(String(f).slice(0,10)+'T12:00:00');return ['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()]+' '+dmy(String(f).slice(0,10));}
   // 10-12-2026: premios en dinero de la ruleta por pagar (TODOS, de cualquier semana). Luis marca cuáles se
   // pagan en esta semana y los carga; los no marcados siguen disponibles para otra semana.
   function avisoRuleta(){var nom={};c.filas.forEach(function(f){nom[f.m]=1;});
