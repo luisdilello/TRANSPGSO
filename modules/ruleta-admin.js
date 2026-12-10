@@ -36,7 +36,11 @@ function RuletaAdmin(props){
   var porEntregar=giros.filter(function(g){return !g.entregado;}).length;
   var esActual=sem===lunesDe(hoy());
   async function marcar(g,v){var quien='';try{var u=await db.auth.getUser();quien=(u.data&&u.data.user&&u.data.user.email)||'';}catch(e){}
-    var r=await db.from('ruleta_giros').update({entregado:v,entregado_por:v?quien:null,entregado_at:v?new Date().toISOString():null}).eq('id',g.id);if(r.error){toast('No se pudo guardar: '+r.error.message);return;}cargarSem();}
+    // 10-12-2026: en premios en dinero el check = YA PAGADO (fuera del Archivo de Pago). Los que quedan sin check
+    // aparecen en el Archivo de Pago como "Premios de ruleta sin pagar" para cargarlos a la semana que se paga.
+    var cam={entregado:v,entregado_por:v?quien:null,entregado_at:v?new Date().toISOString():null};
+    if(g.tipo==='dinero'){if(!v&&g.pago_semana&&g.pago_semana>'2001-01-01'){toast('Este premio se pagó en el Archivo de Pago (semana del '+dm(g.pago_semana)+'). Para deshacerlo, desmarca Pagado en esa semana.');return;}cam.pago_semana=v?'2000-01-03':null;}
+    var r=await db.from('ruleta_giros').update(cam).eq('id',g.id);if(r.error){toast('No se pudo guardar: '+r.error.message);return;}cargarSem();}
   function exportar(){var rows=F.map(function(x){var g=gPor[x.mensajero];return [x.mensajero,x._ent,x._tot,x.efectividad,x.cumple_inc?'No':[(+x.correctivas?x.correctivas+' correctiva(s)':''),(+x.multas?x.multas+' multa(s)':'')].filter(Boolean).join(' · ')||'Sí',x.cumple?'Sí':'No',g?g.premio_detalle||g.premio_nombre:'',g&&g.tipo==='dinero'?Math.round(g.monto):'',g?(g.entregado?'Sí':'No'):''];});
     A.exportToExcel('RULETA SEMANA '+dm(sem)+' AL '+dm(sumar(sem,6)),[{name:'Ruleta',headers:['Mensajero','Entregados','Asignados','Efectividad %','Incidencias a descuento','Califica','Premio','Monto extra','Entregado'],rows:rows}]);}
   // configuración
@@ -76,7 +80,7 @@ function RuletaAdmin(props){
             h('td',{style:{fontWeight:800,color:x.cumple_ef?'#7fe3a8':'#ff8a8a'}},x.efectividad+'%'),h('td',null,x.cumple_inc?'—':h('span',{style:{display:'inline-flex',gap:4,flexWrap:'wrap'}},(+x.correctivas?chip(x.correctivas+' correctiva'+(+x.correctivas>1?'s':''),NAR):null),(+x.multas?chip(x.multas+' multa'+(+x.multas>1?'s':''),ROJO):null),(!(+x.correctivas)&&!(+x.multas)?chip((x.incidencias||'')+' incidencia'+(+x.incidencias>1?'s':''),ROJO):null))),
             h('td',null,x.cumple?chip('Sí',VERDE):chip('No · '+motivo,'#9aa08a')),
             h('td',null,g?h('span',{style:{fontWeight:800,color:ORO}},g.premio_detalle||g.premio_nombre):(x.cumple&&!esActual?h('span',{style:{color:SUAVE}},'Aún no gira'):'—')),
-            h('td',null,g?h('label',{style:{display:'flex',alignItems:'center',gap:6,cursor:'pointer'}},h('input',{type:'checkbox',checked:!!g.entregado,onChange:function(e){marcar(g,e.target.checked);},style:{width:17,height:17,accentColor:'#C8A84B'}}),g.entregado?'Entregado':'Pendiente',g.tipo==='dinero'?h('span',{style:{fontSize:10.5,color:SUAVE,marginLeft:4}},g.pago_semana?'(pagado sem '+dm(g.pago_semana)+')':g.entregado?'(se suma al Archivo de Pago)':''):null):'—'));}))))),
+            h('td',null,g?h('label',{style:{display:'flex',alignItems:'center',gap:6,cursor:'pointer'}},h('input',{type:'checkbox',checked:!!g.entregado,onChange:function(e){marcar(g,e.target.checked);},style:{width:17,height:17,accentColor:'#C8A84B'}}),g.tipo==='dinero'?(g.entregado?'Pagado':'Por pagar'):(g.entregado?'Entregado':'Pendiente'),g.tipo==='dinero'?h('span',{style:{fontSize:10.5,color:SUAVE,marginLeft:4}},g.pago_semana&&g.pago_semana>'2001-01-01'?'(en el Archivo de Pago, semana '+dm(g.pago_semana)+')':g.entregado&&!g.pago_semana?'(cargado al Archivo de Pago)':g.entregado?'(pagado aparte)':'(aparece en el Archivo de Pago para cargarlo)'):null):'—'));}))))),
     ed&&h('div',{style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(0,0,0,.62)',display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'24px 12px',overflowY:'auto'},onClick:function(e){if(e.target===e.currentTarget)setEd(null);}},
       h('div',{style:Object.assign({},caja,{width:'100%',maxWidth:860})},
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1.6,color:'#fff',marginBottom:10}},'Configurar ruleta'),
