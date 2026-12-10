@@ -302,5 +302,5 @@ async function comprobanteEnvio(codigo,ventana,idioma){
   }finally{LG=prev;}
 }
 
-window.__docPDF={documentoHTML:documentoHTML,informeLibreHTML:informeLibreHTML,comprobanteEnvio:comprobanteEnvio,abrir:abrir,cuerpoHTML:cuerpoHTML};
+window.__docPDF={metaHTML:metaHTML,seccionHTML:seccionHTML,badgeEstado:badgeEstado,lblEstado:lblEstado,esc:esc,documentoHTML:documentoHTML,informeLibreHTML:informeLibreHTML,comprobanteEnvio:comprobanteEnvio,abrir:abrir,cuerpoHTML:cuerpoHTML};
 })();
