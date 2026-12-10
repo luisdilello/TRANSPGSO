@@ -465,6 +465,21 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     if(full){pl.resolucion='mensajero';pl.resolucion_fecha=ahora;pl.resolucion_por=quien;}else if(x.resolucion==='mensajero'){pl.resolucion='pendiente';}
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error)toast('No se marcó el siniestro '+x.codigo+': '+r.error.message);
       else setSinSis(function(l){return l.map(function(s){return s.id===x.id?Object.assign({},s,pl):s;});});});}
+  // 10-12-2026: igual que en el Drive: pintar de verde el monto = ya se le cobró al mensajero (fuera del
+  // descuento semanal), y lista desplegable de pago al cliente. Mismos campos que el módulo Siniestros.
+  function verdeSin(x){if(!x.id)return;if(x.esta>0){toast('Este siniestro se está descontando esta semana: quita el descuento primero.');return;}
+    var ya=x.resolucion==='mensajero'&&!x.saldoAntes;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
+    var pl=ya?{descontado_mensajero:false,descontado_mensajero_valor:null,descontado_mensajero_fecha:null,descontado_mensajero_por:null,descontado_mensajero_semana:null,resolucion:'pendiente',resolucion_fecha:null,resolucion_por:null}
+      :{descontado_mensajero:true,descontado_mensajero_valor:x.valor||null,descontado_mensajero_fecha:ahora,descontado_mensajero_por:quien,descontado_mensajero_semana:'Marcado a mano '+dmy(ahora.slice(0,10)),resolucion:'mensajero',resolucion_fecha:ahora,resolucion_por:quien};
+    db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
+      sinOtras.current[x.codigo]=ya?0:(x.valor||0);setSinSis(function(l){return l.map(function(q){return q.id===x.id?Object.assign({},q,pl):q;});});
+      toast(x.codigo+(ya?': vuelve a por pagar o descontar':': cobrado al mensajero'));});}
+  function pagoCliSin(x,nuevo){if(!x.id)return;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
+    var limpio={descontado_cliente:false,descontado_cliente_valor:null,descontado_cliente_fecha:null,descontado_cliente_por:null};
+    var pl=nuevo==='descuento_facturacion'?{pago_cliente:nuevo,pago_cliente_fecha:ahora,pago_cliente_por:quien,descontado_cliente:true,descontado_cliente_valor:x.valor||null,descontado_cliente_fecha:ahora,descontado_cliente_por:quien}
+      :Object.assign({pago_cliente:nuevo,pago_cliente_fecha:nuevo==='no_pagado'?null:ahora,pago_cliente_por:nuevo==='no_pagado'?null:quien},limpio);
+    db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
+      setSinSis(function(l){return l.map(function(q){return q.id===x.id?Object.assign({},q,pl):q;});});});}
   // 10-12-2026: consumo de los mensajeros que todavía no se marcó "A descuento" (hasta el domingo de esta
   // semana). Un clic lo marca y entra en la columna Consumo; al marcar Pagado queda cobrado esa semana.
   function avisoConsumo(){var nom={};c.filas.forEach(function(f){nom[f.m]=1;});
@@ -499,7 +514,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var cierraMes=function(){if(!sub)return;cuerpo.push(h('tr',{key:'t'+sub.k},h('td',{colSpan:6,style:Object.assign({},tdS,{background:'#f6f8fa',fontWeight:800,color:'#5b6875',fontSize:11.5})},sub.n+(sub.n===1?' siniestro':' siniestros')),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:800})},$$(sub.v)),h('td',{colSpan:5,style:Object.assign({},tdS,{background:'#f6f8fa'})}),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:900,color:sub.e?'#b4232a':'#9aa5b1'})},$$(sub.e)),h('td',{style:Object.assign({},tdN,{background:'#f6f8fa',fontWeight:800,color:sub.q?'#c26a12':'#9aa5b1'})},$$(sub.q))));};
     vis.forEach(function(x){var mk=String(x.fecha||'').slice(0,7)||'sin';
       if(mk!==mesAct){cierraMes();mesAct=mk;sub={k:mk,n:0,v:0,e:0,q:0};var pm=mk.split('-');var tit=mk==='sin'?'SIN FECHA':(MESES[(+pm[1])-1]||'').toUpperCase()+' '+pm[0];
-        cuerpo.push(h('tr',{key:'m'+mk},h('td',{colSpan:14,style:Object.assign({},tdS,{background:'linear-gradient(90deg,#fbeeee,#fff)',borderTop:'2px solid #e7b9bc',fontWeight:900,color:'#7a1d22',letterSpacing:1.2,fontSize:12})},tit)));}
+        cuerpo.push(h('tr',{key:'m'+mk},h('td',{colSpan:14,style:Object.assign({},tdS,{background:'linear-gradient(90deg,#fbeeee,#fff)',borderTop:'2px solid #e7b9bc',fontWeight:900,color:'#7a1d22',letterSpacing:1.2,fontSize:12})},h('span',{style:{position:'sticky',left:12}},tit))));}
       sub.n++;sub.v+=x.valor||0;sub.e+=x.esta||0;sub.q+=esPend(x)?(x.saldo||0):0;
       var on=x.saldoAntes>0&&x.esta>=x.saldoAntes;var est=EST[x.estadoSis]||x.estadoDrive||'';
       cuerpo.push(h('tr',{key:x.id||x.codigo,className:'ap-row',style:{opacity:esPend(x)?1:.75}},
@@ -509,10 +524,11 @@ function ArchivoPago(props){var toast=props.toast||function(){};
         h('td',{style:Object.assign({},tdS,{fontWeight:800})},x.m),
         h('td',{style:Object.assign({},tdS,{fontSize:11.5,color:'#5b6875'})},est),
         h('td',{style:Object.assign({},tdS,{maxWidth:200,overflow:'hidden',textOverflow:'ellipsis'})},x.cliente,x.destinatario?h('div',{style:{fontSize:10.5,color:'#7a8899'}},x.destinatario):null),
-        h('td',{style:tdN},x.valorOrig?$$(x.valorOrig):(x.valor&&x.valorAct==null?$$(x.valor):h('span',{style:{color:'#c26a12',fontFamily:'inherit',fontWeight:800,fontSize:10.5}},x.valorAct==null?'SIN VALOR':''))),
+        (function(){var verde=x.resolucion==='mensajero'&&!x.saldoAntes&&!x.esta;var pinta=verde||(x.esta>0&&x.esta>=x.saldoAntes&&x.saldoAntes>0);
+          return h('td',{onClick:function(){verdeSin(x);},title:verde?'Cobrado al mensajero. Clic para volver a por pagar o descontar':'Clic para pintar de verde: ya se le cobró al mensajero',style:Object.assign({},tdN,{cursor:'pointer',background:pinta?'#c9ecd2':undefined,color:pinta?'#155c33':undefined,fontWeight:pinta?800:undefined,boxShadow:pinta?'inset 0 0 0 1px #8fd3a5':undefined})},x.valorOrig?$$(x.valorOrig):(x.valor&&x.valorAct==null?$$(x.valor):h('span',{style:{color:pinta?'#155c33':'#c26a12',fontFamily:'inherit',fontWeight:800,fontSize:10.5}},x.valorAct==null?'SIN VALOR':'')));})(),
         h('td',{style:Object.assign({},tdN,{color:x.valorAct!=null?TX:'#c3cad2'})},x.valorAct!=null?$$(x.valorAct):''),
         h('td',{style:Object.assign({},tdS,{whiteSpace:'normal',minWidth:180,maxWidth:280,fontSize:11.5})},x.nota),
-        h('td',{style:tdS},etq(PAGO[x.pago]||PAGO.no_pagado)),
+        h('td',{style:tdS},(function(){var pp=PAGO[x.pago]||PAGO.no_pagado;return h('select',{value:x.pago in PAGO?x.pago:'no_pagado',onChange:function(e){pagoCliSin(x,e.target.value);},style:{padding:'4px 6px',borderRadius:6,border:'1px solid '+pp[2],background:pp[2],color:pp[1],fontWeight:900,fontSize:10.5,fontFamily:'inherit',cursor:'pointer',outline:'none'}},Object.keys(PAGO).map(function(k){return h('option',{key:k,value:k},PAGO[k][0]);}));})()),
         h('td',{style:tdS},etq(x.esta>0&&x.esta>=x.saldoAntes&&x.saldoAntes>0?RES.mensajero:(RES[x.resolucion]||RES.pendiente))),
         h('td',{style:Object.assign({},tdN,{color:x.otras?TX:'#9aa5b1'})},$$(x.otras)),
         x.saldoAntes>0||x.esta>0||!x.valor?h(Celda,{valor:x.esta,manual:x.esta>0&&x.esta<x.saldoAntes,w:110,title:'Monto a descontar esta semana. Escribe solo una parte si corresponde (máximo el saldo)',onChange:function(v){setSin(x,v||0);}}):h('td',{style:Object.assign({},tdN,{color:'#c3cad2'})},'—'),
