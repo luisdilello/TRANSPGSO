@@ -48,7 +48,10 @@ function ControlRetiros(props){var toast=props.toast||function(){};
   var _v=useState('dias'),vista=_v[0],setVista=_v[1];var _q=useState(''),q=_q[0],setQ=_q[1];var _g=useState(0),gen=_g[0],setGen=_g[1];var _vd=useState(false),soloCon=_vd[0],setSoloCon=_vd[1];
   var quien=((window.__app||{}).perfil||{}).nombre||'';
   var desde=mes+'-01',hasta=iso(new Date(+mes.slice(0,4),+mes.slice(5,7),0));
+  // 10-12-2026: las piezas de cada retiro se llenan solas con los paquetes de ese cliente ingresados con esa
+  // fecha (retiros_autollenar). Si alguien escribe la cantidad a mano, queda fija y ya no se toca.
   useEffect(function(){var vivo=true;setRows(null);
+    db.rpc('retiros_autollenar',{p_desde:desde,p_hasta:hasta}).then(function(){},function(){}).then(function(){if(!vivo)return;
     Promise.all([
       db.from('retiros').select('*').gte('fecha',desde).lte('fecha',hasta).order('fecha',{ascending:true}).order('orden',{ascending:true}).limit(5000),
       db.from('retiros_clientes').select('*').order('orden',{ascending:true}),
@@ -59,12 +62,12 @@ function ControlRetiros(props){var toast=props.toast||function(){};
     ]).then(function(r){if(!vivo)return;if(r[0].error){toast('No se pudieron cargar los retiros: '+r[0].error.message);setRows([]);return;}
       setRows(r[0].data||[]);setDir(r[1].data||[]);setTars(r[2].data||[]);setClis(((r[3].data)||[]).map(function(x){return x.nombre;}));
       setMens(((r[4].data)||[]).map(function(x){return norm(x.nombre);}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort());
-      var v=r[5]&&r[5].data&&r[5].data.valor;if(v){try{setCfg(typeof v==='string'?JSON.parse(v):v);}catch(e){}}});
+      var v=r[5]&&r[5].data&&r[5].data.valor;if(v){try{setCfg(typeof v==='string'?JSON.parse(v):v);}catch(e){}}});});
     return function(){vivo=false;};},[mes,gen]);
   var D={};dir.forEach(function(x){D[norm(x.cliente)]=x;});var T={};tars.forEach(function(x){T[norm(x.mensajero)]=x;});
   function pagoDe(m){var t=T[norm(m)];if(!norm(m))return 0;if(t&&+t.fijo_mensual>0)return 0;return t?(+t.tarifa||0):1000;}
   function cobroDe(cli,t1,t2){var esCli=clis.some(function(c){return norm(c)===norm(cli);});return esCli&&((+t1||0)+(+t2||0))<(+cfg.min_piezas||5)?(+cfg.tarifa_minima||1190):0;}
-  function guardar(x,c){var n=Object.assign({},x,c);if('cliente' in c||'piezas' in c||'piezas_t2' in c){c.cobro=cobroDe(n.cliente,n.piezas,n.piezas_t2);n.cobro=c.cobro;}if('mensajero' in c){c.pago_mensajero=pagoDe(n.mensajero);n.pago_mensajero=c.pago_mensajero;}
+  function guardar(x,c){if('piezas' in c&&!('piezas_auto' in c))c.piezas_auto=false;var n=Object.assign({},x,c);if('cliente' in c||'piezas' in c||'piezas_t2' in c){c.cobro=cobroDe(n.cliente,n.piezas,n.piezas_t2);n.cobro=c.cobro;}if('mensajero' in c){c.pago_mensajero=pagoDe(n.mensajero);n.pago_mensajero=c.pago_mensajero;}
     setRows(function(l){return l.map(function(r){return r.id===x.id?n:r;});});
     db.from('retiros').update(c).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó: '+r.error.message);setGen(gen+1);}});}
   function agregar(fecha,f){var cli=String(f.cliente).trim();var cliN=(clis.find(function(c){return norm(c)===norm(cli);}))||cli.toUpperCase();var m=norm(f.mensajero);var t1=f.t1===''?null:(+f.t1||0);
@@ -141,7 +144,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
             h('td',{style:Object.assign({},td,{minWidth:180})},h('input',{defaultValue:r.direccion||'',onBlur:function(e){if(e.target.value!==(r.direccion||''))guardar(r,{direccion:e.target.value});},style:inp})),
             h('td',{style:Object.assign({},td,{minWidth:160})},h('input',{list:'ret-mensajeros',defaultValue:r.mensajero||'',onBlur:function(e){var v=norm(e.target.value);if(v!==norm(r.mensajero))guardar(r,{mensajero:v});},style:Object.assign({},inp,{fontWeight:700})})),
             h(Chk,{v:r.confirmado,on:function(v){guardar(r,{confirmado:v});}}),
-            h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,defaultValue:r.piezas==null?'':r.piezas,onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas)guardar(r,{piezas:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
+            h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,key:'p'+r.id+'-'+r.piezas,defaultValue:r.piezas==null?'':r.piezas,title:r.piezas_auto?'Llenado solo con los paquetes ingresados de este cliente ese día. Si lo cambias a mano queda fijo.':'',onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas)guardar(r,{piezas:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO,color:r.piezas_auto?'#1f6fa8':undefined})})),
             h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,defaultValue:r.piezas_t2==null?'':r.piezas_t2,onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas_t2)guardar(r,{piezas_t2:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:700,color:+r.cobro?'#1a6b3a':'#c4c7b4'})},+r.cobro?nf(r.cobro):'—'),
             h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:700,color:+r.pago_mensajero?'#7a5500':'#c4c7b4'})},+r.pago_mensajero?nf(r.pago_mensajero):'—'),
