@@ -70,7 +70,7 @@ var CSS=''
 +'*{box-sizing:border-box;margin:0;padding:0}'
 +'html,body{background:#E9E6DD}'
 +'body{font-family:"Inter","Helvetica Neue",Arial,sans-serif;color:#2B2E20;font-size:11.5px;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-+'.acciones{position:sticky;top:0;z-index:10;display:flex;gap:8px;justify-content:center;padding:10px;background:#2B2E20}'
++'.acciones{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;background:#2B2E20}'
 +'.acciones button{background:#C8A84B;color:#1d1f16;border:none;border-radius:6px;padding:9px 18px;font-weight:800;font-size:12px;letter-spacing:.5px;cursor:pointer}'
 +'.acciones button.sec{background:transparent;color:#C8A84B;border:1px solid #C8A84B}'
 +'.acciones span{color:#bbb;font-size:11px;align-self:center}'
@@ -176,6 +176,7 @@ function cuerpoHTML(texto,contadorFig){
 function documentoHTML(o){
   // o: {tipo, folio, fechaDoc, titulo, subtitulo, metaPares, cuerpo (html), cierre (html), firmas:[..], nombreArchivo}
   var html='<!DOCTYPE html><html lang="'+(LG==='zh'?'zh-CN':LG)+'"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>'
+    +'<script>(function(){try{var w=Math.min(screen.width||9999,window.innerWidth||9999);if(w<820){var m=document.querySelector(\'meta[name=viewport]\');if(m)m.setAttribute(\'content\',\'width=830\');}}catch(e){}})();<\/script>'
     +'<title>'+esc(o.nombreArchivo||o.titulo)+'</title>'
     +'<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700'+(LG==='zh'?'&family=Noto+Sans+SC:wght@400;700;900':'')+'&display=swap" rel="stylesheet">'+(LG==='zh'?'<style>body{font-family:"Inter","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif!important}</style>':'')
     +'<style>'+CSS+'</style>'
