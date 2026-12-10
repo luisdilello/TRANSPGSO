@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261210133412;
+window.__MODULES_VERSION=20261210133833;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -13312,7 +13312,18 @@ useEffect(function(){
       },{onConflict:'mensajero'}).then(function(){}).catch(function(){});
     }catch(e){}
   }
+  // 10-12-2026: ubicación OBLIGATORIA. Si el permiso está negado (o el celular no tiene GPS) la app queda
+  // tapada con un aviso hasta que el mensajero la active. Sin señal momentánea NO bloquea.
+  function mostrarBloqueoGps(sinSoporte){try{if(document.getElementById('bloqueo-gps'))return;var d=document.createElement('div');d.id='bloqueo-gps';
+    d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(10,12,8,.96);color:#f1ecda;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif';
+    d.innerHTML='<div style="max-width:380px;text-align:center"><div style="font-size:22px;font-weight:900;color:#e8c766;margin-bottom:10px">Activa tu ubicación</div>'
+      +'<div style="font-size:14px;line-height:1.5;color:rgba(241,236,218,.85)">'+(sinSoporte?'Este celular o navegador no entrega la ubicación. Abre la app en Chrome (Android) o Safari (iPhone).':'Para trabajar con la app es obligatorio compartir la ubicación.')+'</div>'
+      +(sinSoporte?'':'<div style="text-align:left;font-size:13px;line-height:1.55;margin:14px 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06)"><b>iPhone:</b> Ajustes › Privacidad y seguridad › Localización › activada, y en Safari (o en la app) elige <b>Al usar la app</b> y <b>Ubicación exacta</b>.<br/><b>Android:</b> toca el candado junto a la dirección › Permisos › Ubicación › Permitir. Revisa que la ubicación del celular esté encendida.</div>')
+      +'<button id="bloqueo-gps-btn" style="border:none;border-radius:12px;padding:12px 18px;font-weight:900;font-size:15px;background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13;width:100%">Ya la activé</button></div>';
+    document.body.appendChild(d);var b=document.getElementById('bloqueo-gps-btn');if(b)b.onclick=function(){b.textContent='Buscando ubicación…';pedirPosicionFresca();setTimeout(function(){if(document.getElementById('bloqueo-gps-btn'))document.getElementById('bloqueo-gps-btn').textContent='Ya la activé';},8000);};}catch(e){}}
+  function quitarBloqueoGps(){try{var d=document.getElementById('bloqueo-gps');if(d)d.remove();}catch(e){}}
   function enviarUbicacionThrottled(lat,lng,accuracy,forzar){
+    quitarBloqueoGps();try{window.__ultimaPosRider={lat:lat,lng:lng,accuracy:accuracy,t:Date.now()};}catch(e){}
     var ahora=Date.now();
     var movioSuficiente=ultimoEnvioLat==null||distanciaMetros(ultimoEnvioLat,ultimoEnvioLng,lat,lng)>=MIN_DISTANCIA_M;
     if(!forzar&&(ahora-ultimoEnvioTs)<MIN_INTERVALO_MS&&!movioSuficiente)return;
@@ -13321,9 +13332,9 @@ useEffect(function(){
   }
   function onGpsError(err){
     console.warn('GPS error:',err.message);
-    if(err.code===1&&!avisoPermisoDado){ // PERMISSION_DENIED
-      avisoPermisoDado=true;
-      toast('⚠ Activa la ubicación en Ajustes del celular para que el admin vea tu ruta');
+    if(err.code===1){ // PERMISSION_DENIED -> obligatorio
+      mostrarBloqueoGps(false);
+      if(!avisoPermisoDado){avisoPermisoDado=true;try{db.from('ubicaciones_mensajeros').upsert({mensajero:usuario.nombre,activo:false,updated_at:new Date().toISOString()},{onConflict:'mensajero'}).then(function(){}).catch(function(){});}catch(e){}}
     }
   }
   function pedirPosicionFresca(){
@@ -13337,6 +13348,8 @@ useEffect(function(){
     // iOS suspende watchPosition/setInterval en segundo plano — al volver, pedir ubicación fresca de inmediato
     if(document.visibilityState==='visible')pedirPosicionFresca();
   }
+  if(!navigator.geolocation)mostrarBloqueoGps(true);
+  try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(st){if(st.state==='denied')mostrarBloqueoGps(false);st.onchange=function(){if(st.state==='denied')mostrarBloqueoGps(false);else pedirPosicionFresca();};}).catch(function(){});}catch(e){}
   if(navigator.geolocation){
     watchId=navigator.geolocation.watchPosition(function(pos){
       lastPos={lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy};
@@ -13353,6 +13366,7 @@ useEffect(function(){
     if(watchId!==null) navigator.geolocation.clearWatch(watchId);
     if(intervalId) clearInterval(intervalId);
     document.removeEventListener('visibilitychange',onVisibilityChange);
+    quitarBloqueoGps();
     // Marcar como inactivo al salir
     try{db.from('ubicaciones_mensajeros').update({activo:false}).eq('mensajero',usuario.nombre).then(function(){}).catch(function(){});}catch(e){}
   };
@@ -13711,7 +13725,16 @@ function obtenerGeoGestion(){
   });
 }
 async function calcularEvidenciaGestion(estadoFinal){
-  if(!requiereGestionVerificada(estadoFinal))return{};
+  // 10-12-2026: GPS obligatorio. Toda gestión guarda la última ubicación conocida del celular (la que ya
+  // mantiene el seguimiento en vivo, sin esperar), para medir la gestión y la ruta en el Seguimiento.
+  // La verificación estricta (esperar una posición fresca) sigue siendo solo para Reprogramado si está activa.
+  if(!requiereGestionVerificada(estadoFinal)){
+    const up=window.__ultimaPosRider;
+    if(!up||(Date.now()-up.t)>180000)return{};
+    let dist=null,ver=null;
+    if(typeof envio.lat==='number'&&typeof envio.lng==='number'){const R=6371000,dLat=(envio.lat-up.lat)*Math.PI/180,dLng=(envio.lng-up.lng)*Math.PI/180;const la1=up.lat*Math.PI/180,la2=envio.lat*Math.PI/180;const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)*Math.sin(dLng/2);dist=Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)));ver=(estadoFinal==='reprogramado'||(Date.now()-up.t)>90000)?null:dist<=(gestionConfig.radio_metros||150);}
+    return{gestionLat:up.lat,gestionLng:up.lng,gestionPrecision:up.accuracy!=null?Math.round(up.accuracy):null,gestionDistancia:dist,gestionVerificada:ver};
+  }
   const geo=await obtenerGeoGestion();
   if(!geo)return{gestionVerificada:false};
   let distancia=null,verificada=null;
