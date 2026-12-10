@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261210140157;
+window.__MODULES_VERSION=20261210140644;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -17589,12 +17589,16 @@ function MapaRutas(props){
 
   // Lista de envíos que deberían tener pin con el filtro actual (memoizada: solo se recalcula
   // si cambian los envíos, el período o el filtro de estado — no en cada render del componente).
+  // 10-12-2026: "Hoy" = lo que se mueve hoy, no solo lo de fecha de despacho de hoy: también lo que sigue
+  // en ruta de días anteriores y lo gestionado hoy (un mensajero que reparte hoy carga de ayer salía en 0).
+  function _hoyMRx(e,hoy){if(e.fecha===hoy||e.estado==='en_ruta')return true;if(!e.updated_at)return false;try{return new Date(e.updated_at).toLocaleDateString('en-CA',{timeZone:'America/Santiago'})===hoy;}catch(_e){return false;}}
+  function _mismoMR(a,b){return _normMR(a)===_normMR(b);}
   var enviosPinFiltrados=React.useMemo(function(){
     var hoy=fechaHoyCL();
     var conDir=envios.filter(function(e){return e.direccion&&e.comuna;});
     var pin;
     if(pinFiltro==='hoy'){
-      pin=conDir.filter(function(e){return e.fecha===hoy;});
+      pin=conDir.filter(function(e){return _hoyMRx(e,hoy);});
     }else if(pinFiltro==='semana'||pinFiltro==='rango'){
       pin=conDir;
     }else if(pinFiltro==='pendientes'){
@@ -17606,7 +17610,7 @@ function MapaRutas(props){
       pin=pin.filter(function(e){return e.estado===estadoFiltroPin;});
     }
     if(pinFiltroMensajero){
-      pin=pin.filter(function(e){return e.mensajero===pinFiltroMensajero;});
+      pin=pin.filter(function(e){return _mismoMR(e.mensajero,pinFiltroMensajero);});
     }
     return pin;
   },[envios,pinFiltro,estadoFiltroPin,pinFiltroMensajero]);
@@ -17617,10 +17621,10 @@ function MapaRutas(props){
   var statsPinMensajero=React.useMemo(function(){
     if(!pinFiltroMensajero)return null;
     var hoy=fechaHoyCL();
-    var conDir=envios.filter(function(e){return e.direccion&&e.comuna&&e.mensajero===pinFiltroMensajero;});
+    var conDir=envios.filter(function(e){return e.direccion&&e.comuna&&_mismoMR(e.mensajero,pinFiltroMensajero);});
     var base;
     if(pinFiltro==='hoy'){
-      base=conDir.filter(function(e){return e.fecha===hoy;});
+      base=conDir.filter(function(e){return _hoyMRx(e,hoy);});
     }else if(pinFiltro==='semana'||pinFiltro==='rango'){
       base=conDir;
     }else if(pinFiltro==='pendientes'){
@@ -17839,10 +17843,11 @@ function MapaRutas(props){
       }
     });
 
-    // Ocultar mensajeros inactivos
+    // Ocultar mensajeros inactivos (y, si se filtró a un mensajero, todos los demás)
     Object.keys(markersMensajerosRef.current).forEach(function(nombre){
       var activo=ubicaciones.find(function(u){return u.mensajero===nombre;});
-      if(!activo) markersMensajerosRef.current[nombre].marker.setMap(null);
+      var otro=pinFiltroMensajero&&!_mismoMR(nombre,pinFiltroMensajero);
+      if(!activo||otro) markersMensajerosRef.current[nombre].marker.setMap(null);
     });
 
     // Si hay un mensajero en modo "seguir": centrar el mapa en su posición actual y extender
@@ -17869,7 +17874,7 @@ function MapaRutas(props){
         if(mkSeguido)mkSeguido.marker.setZIndex(2000);
       }
     }
-  },[ubicaciones,mapaListo,mensajeroSeguido]);
+  },[ubicaciones,mapaListo,mensajeroSeguido,pinFiltroMensajero]);
   var _b=React.useState(null);var activoId=_b[0];var setActivoId=_b[1];
   // Estado separado de activoId: 'solo localizar' (Referencia / buscador) NO debe armar el
   // modo de asignación instantánea por click en el mapa (ese modo es SOLO el de la lista del
@@ -18211,6 +18216,7 @@ function MapaRutas(props){
     mensajeroBadgesRef.current.forEach(function(b){b.setMap(null);});
     mensajeroBadgesRef.current=[];
     if(mapaTab!=='rutas')return; // solo tiene sentido en la pestaña de rutas, no en tracking
+    var soloMen=pinFiltroMensajero?_normMR(pinFiltroMensajero):null;
     var comunasExclusivasPorMensajero={}; // id -> [comuna,...] (solo comunas de un unico dueño)
     Object.keys(asig).forEach(function(comuna){
       var ids=(asig[comuna]||[]).map(String);
@@ -18223,7 +18229,7 @@ function MapaRutas(props){
       }else{
         ids.forEach(function(id,i){
           var m=mensajeros.find(function(x){return String(x.id)===id;});
-          if(!m)return;
+          if(!m||(soloMen&&_normMR(m.nombre)!==soloMen))return;
           var color=mColor(m);
           var offset=i-(ids.length-1)/2;
           var badge=new MensajeroBadge(centro.lat,centro.lng,m.nombre,color,offset);
@@ -18234,7 +18240,7 @@ function MapaRutas(props){
     });
     Object.keys(comunasExclusivasPorMensajero).forEach(function(id){
       var m=mensajeros.find(function(x){return String(x.id)===id;});
-      if(!m)return;
+      if(!m||(soloMen&&_normMR(m.nombre)!==soloMen))return;
       var sLat=0,sLng=0,n=0;
       comunasExclusivasPorMensajero[id].forEach(function(c){
         var centro=comunaCentroids[c];
@@ -18246,7 +18252,7 @@ function MapaRutas(props){
       badge.setMap(mapObj.current);
       mensajeroBadgesRef.current.push(badge);
     });
-  },[asig,comunaCentroids,mapaListo,mapaTab,mensajeros,colorPorId]);
+  },[asig,comunaCentroids,mapaListo,mapaTab,mensajeros,colorPorId,pinFiltroMensajero]);
 
   // Centra el mapa en la zona de un mensajero (usado por la Referencia y podría
   // reusarse en el listado del sidebar). Tambien lo marca como 'activo'.
