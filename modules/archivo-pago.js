@@ -344,7 +344,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
         h('option',{value:''},'+ Agregar mensajero a la semana'),mens.filter(function(m){return m.activo!==false&&!c.filas.some(function(f){return f.m===norm(m.nombre);});}).sort(function(a,b){return a.nombre.localeCompare(b.nombre);}).map(function(m){return h('option',{key:m.nombre,value:norm(m.nombre)},m.nombre);})),
       ocultos.length?h('span',{style:{fontSize:12,color:'#7a8899'}},'Quitados: ',ocultos.map(function(k){return h('button',{key:k,type:'button',onClick:function(){cambiar(function(n){delete fila(n,k).oculto;});},style:{border:'1px solid '+BD,background:'#fff',borderRadius:8,padding:'3px 9px',marginLeft:4,cursor:'pointer',fontSize:11.5}},k+' ↺');})):null);
     return h('div',null,barra,
-      h('div',{style:{display:'flex',gap:12,alignItems:'flex-start',flexWrap:'wrap'}},pivote,h('div',{style:{flex:'1 1 760px',minWidth:0}},avisoConsumo(),avisoRuleta(),avisoRetiros(),tabla,agregar)),
+      h('div',{style:{display:'flex',gap:12,alignItems:'flex-start',flexWrap:'wrap'}},pivote,h('div',{style:{flex:'1 1 760px',minWidth:0}},panelCargas(),avisoConsumo(),avisoRuleta(),avisoRetiros(),tabla,agregar)),
       tablaSiniestros(),tablaMultas(),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(390px,1fr))',gap:14,marginTop:16}},tablaPeriferias(),tablaRetiros(),tablaAcordados()));}
 
@@ -482,6 +482,55 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       :Object.assign({pago_cliente:nuevo,pago_cliente_fecha:nuevo==='no_pagado'?null:ahora,pago_cliente_por:nuevo==='no_pagado'?null:quien},limpio);
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
       setSinSis(function(l){return l.map(function(q){return q.id===x.id?Object.assign({},q,pl):q;});});});}
+  // 10-12-2026: control de lo cargado a esta semana (consumo, premios de ruleta y retiros): cargar todo lo
+  // disponible de una vez y deshacer lo cargado (por tipo, por premio o todo) mientras la fila no esté Pagada.
+  function lotes(ids){var L=[];for(var i=0;i<ids.length;i+=200)L.push(ids.slice(i,i+200));return L;}
+  function enTabla(){var nom={};c.filas.forEach(function(f){nom[f.m]=f;});return nom;}
+  function cargadoSem(){var nom=enTabla();var ok=function(n){var f=nom[norm(n)];return f&&!f.pagado;};
+    return {cons:consList.filter(function(x){return x.a_descuento&&!x.desc_semana&&x.estado==='pendiente'&&ok(x.mensajero_nombre);}),
+      rul:rulSis.filter(function(x){return x.entregado&&!x.pago_semana&&ok(x.mensajero);}),
+      ret:(datos.retiros&&datos.retiros.lista)?[]:retSis.filter(function(x){return x.a_pago&&!x.pago_semana&&ok(x.mensajero);})};}
+  function dispSem(){var nom=enTabla();var ok=function(n){return !!nom[norm(n)];};
+    return {cons:consPend.filter(function(x){return ok(x.mensajero_nombre);}),rul:rulPend.filter(function(x){return ok(x.mensajero)&&+x.monto>0;}),ret:(datos.retiros&&datos.retiros.lista)?[]:retPend.filter(function(x){return ok(x.mensajero);})};}
+  function quitarCons(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return Promise.all(lotes(ids).map(function(l){return db.from('consumos_mensajeros').update({a_descuento:false}).in('id',l);})).then(function(R){var e=R.find(function(r){return r&&r.error;});if(e){toast('No se quitó el consumo: '+e.error.message);return;}
+      setConsList(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});setConsSis(function(o){var n=Object.assign({},o);L.forEach(function(x){var k=norm(x.mensajero_nombre);n[k]=Math.max(0,(n[k]||0)-(+x.monto||0));});return n;});
+      setConsPend(function(l){return l.concat(L.map(function(x){return Object.assign({},x,{a_descuento:false});}));});});}
+  function quitarRul(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return db.from('ruleta_giros').update({entregado:false,entregado_por:null,entregado_at:null}).in('id',ids).then(function(r){if(r.error){toast('No se quitó el premio: '+r.error.message);return;}
+      setRulSis(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});setRulPend(function(l){return l.concat(L.map(function(x){return Object.assign({},x,{entregado:false});}));});});}
+  function quitarRet(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return Promise.all(lotes(ids).map(function(l){return db.from('retiros').update({a_pago:false}).in('id',l);})).then(function(R){var e=R.find(function(r){return r&&r.error;});if(e){toast('No se quitaron los retiros: '+e.error.message);return;}
+      setRetSis(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});setRetPend(function(l){return l.concat(L.map(function(x){return Object.assign({},x,{a_pago:false});}));});});}
+  function ponerCons(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return Promise.all(lotes(ids).map(function(l){return db.from('consumos_mensajeros').update({a_descuento:true}).in('id',l);})).then(function(R){var e=R.find(function(r){return r&&r.error;});if(e){toast('No se cargó el consumo: '+e.error.message);return;}
+      var nv=L.map(function(x){return Object.assign({},x,{a_descuento:true});});setConsList(function(l){return l.concat(nv);});setConsSis(function(o){var n=Object.assign({},o);nv.forEach(function(x){var k=norm(x.mensajero_nombre);n[k]=(n[k]||0)+(+x.monto||0);});return n;});
+      setConsPend(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});});}
+  function ponerRul(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return db.from('ruleta_giros').update({entregado:true,entregado_at:new Date().toISOString(),entregado_por:((window.__app||{}).perfil||{}).nombre||'Archivo de pago'}).in('id',ids).then(function(r){if(r.error){toast('No se cargó el premio: '+r.error.message);return;}
+      setRulSis(function(l){return l.concat(L.map(function(x){return Object.assign({},x,{entregado:true});}));});setRulPend(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});});}
+  function ponerRet(L){if(!L.length)return Promise.resolve();var ids=L.map(function(x){return x.id;});
+    return Promise.all(lotes(ids).map(function(l){return db.from('retiros').update({a_pago:true}).in('id',l);})).then(function(R){var e=R.find(function(r){return r&&r.error;});if(e){toast('No se cargaron los retiros: '+e.error.message);return;}
+      setRetSis(function(l){return l.concat(L.map(function(x){return Object.assign({},x,{a_pago:true});}));});setRetPend(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});if(!c.retIncl)cambiar(function(n){n.retiros=n.retiros||{};n.retiros.incluir=true;});});}
+  function panelCargas(){var ca=cargadoSem(),di=dispSem();
+    var sum=function(L,k){return L.reduce(function(a,x){return a+(+x[k]||0);},0);};
+    var T=[['Consumo (descuento)',di.cons,ca.cons,'monto',ponerCons,quitarCons,'#8a6d1a'],['Premios de ruleta (extra)',di.rul,ca.rul,'monto',ponerRul,quitarRul,'#1f5c3a'],['Retiros (extra)',di.ret,ca.ret,'pago_mensajero',ponerRet,quitarRet,'#24466e']];
+    var hayD=T.some(function(t){return t[1].length;}),hayC=T.some(function(t){return t[2].length;});if(!hayD&&!hayC)return null;
+    var b=function(l,f,col,dis,tt){return h('button',{type:'button',onClick:f,disabled:dis,title:tt||'',style:{border:'1px solid '+(dis?BD:col),background:dis?'#f4f5f7':'#fff',color:dis?'#a0a8b2':col,borderRadius:9,padding:'5px 11px',fontWeight:900,fontSize:11.5,cursor:dis?'default':'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}},l);};
+    return h('div',{style:{marginBottom:10,borderRadius:12,border:'1px solid '+BD,background:'#fff',overflow:'hidden'}},
+      h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'9px 12px',background:'linear-gradient(90deg,#17222e,#1f2d3d)',color:'#e9eef3'}},
+        h('b',{style:{fontSize:12,letterSpacing:1,textTransform:'uppercase'}},'Cargas de la semana'),h('span',{style:{fontSize:11.5,color:'#b9c4cf'}},'Lo cargado se puede quitar mientras la fila no esté en Pagado'),
+        h('span',{style:{marginLeft:'auto',display:'flex',gap:6}},
+          h('button',{type:'button',disabled:!hayD,onClick:function(){Promise.all(T.map(function(t){return t[4](t[1]);})).then(function(){toast('Se cargó todo lo disponible.');});},style:{border:'none',borderRadius:9,padding:'6px 12px',fontWeight:900,fontSize:12,cursor:hayD?'pointer':'default',opacity:hayD?1:.5,background:'linear-gradient(135deg,#f7dd8c,#d9b553)',color:'#2a2310',fontFamily:'inherit'}},'Cargar todo lo disponible'),
+          h('button',{type:'button',disabled:!hayC,onClick:function(){if(!window.__apDes){window.__apDes=1;toast('Toca otra vez "Deshacer todo" para confirmar.');setTimeout(function(){window.__apDes=0;},4000);return;}window.__apDes=0;Promise.all(T.map(function(t){return t[5](t[2]);})).then(function(){toast('Se quitó todo lo cargado esta semana.');});},style:{border:'1px solid #e2a3a6',borderRadius:9,padding:'6px 12px',fontWeight:900,fontSize:12,cursor:hayC?'pointer':'default',opacity:hayC?1:.5,background:'#fff',color:'#b4232a',fontFamily:'inherit'}},'Deshacer todo'))),
+      T.map(function(t){var d=sum(t[1],t[3]),cg=sum(t[2],t[3]);
+        return h('div',{key:t[0],style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'8px 12px',borderTop:'1px solid '+BD}},
+          h('b',{style:{fontSize:12.5,color:t[6],minWidth:180}},t[0]),
+          h('span',{style:{fontSize:12,color:'#5b6875',fontWeight:700}},'Disponible: ',h('b',{style:{color:TX}},$$(d)),' ('+t[1].length+')'),
+          b('Cargar',function(){t[4](t[1]).then(function(){if(t[1].length)toast(t[0]+': cargado '+$$(d));});},t[6],!t[1].length),
+          h('span',{style:{fontSize:12,color:'#5b6875',fontWeight:700,marginLeft:8}},'Cargado: ',h('b',{style:{color:cg?t[6]:'#a0a8b2'}},$$(cg)),' ('+t[2].length+')'),
+          b('Quitar',function(){t[5](t[2]).then(function(){if(t[2].length)toast(t[0]+': se quitó '+$$(cg));});},'#b4232a',!t[2].length,'Devuelve lo cargado a disponible'),
+          t[0].indexOf('ruleta')>=0&&t[2].length?h('span',{style:{display:'flex',gap:5,flexWrap:'wrap'}},t[2].map(function(x){return h('button',{key:x.id,type:'button',title:'Quitar solo este premio',onClick:function(){quitarRul([x]);},style:{border:'1px solid #e2a3a6',background:'#fff7f7',color:'#b4232a',borderRadius:999,padding:'2px 8px',fontSize:11,fontWeight:800,cursor:'pointer',fontFamily:'inherit'}},'× '+x.mensajero+' '+$$(x.monto));})):null);}));}
   // 10-12-2026: retiros hechos hasta el domingo de esta semana que todavía no están marcados "A pago" en
   // Retiros. Se cargan al pago cuando Luis decide (todos o por mensajero); al marcar Pagado quedan amarrados.
   function avisoRetiros(){if(datos.retiros&&datos.retiros.lista)return null;var nom={};c.filas.forEach(function(f){nom[f.m]=1;});
