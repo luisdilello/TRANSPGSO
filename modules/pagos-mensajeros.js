@@ -1267,17 +1267,27 @@ function CobrosClientesTab(_ref4){
   var _uSinCli=React.useState({}),sinPorCliente=_uSinCli[0],setSinPorCliente=_uSinCli[1];
   React.useEffect(function(){
     var cancelado=false;
-    db.from('siniestros').select('id,codigo,mensajero,fecha_siniestro,pago_cliente,descontado_cliente,descontado_cliente_valor,descontado_mensajero,descontado_mensajero_valor,confirmado,descartado').gte('fecha_siniestro',periodo.desde).lte('fecha_siniestro',periodo.hasta).eq('confirmado',true).order('fecha_siniestro',{ascending:true}).then(function(r){
+    db.from('siniestros').select('id,codigo,mensajero,fecha_siniestro,pago_cliente,descontado_cliente,descontado_cliente_valor,descontado_mensajero,descontado_mensajero_valor,confirmado,descartado,valor,valor_actualizado,cliente,nota').gte('fecha_siniestro',periodo.desde).lte('fecha_siniestro',periodo.hasta).order('fecha_siniestro',{ascending:true}).then(function(r){
       if(cancelado)return;var sins=(r.data||[]).filter(function(x){return !x.descartado;});
       if(!sins.length){setSinPorCliente({});return;}
       var cods=sins.map(function(x){return x.codigo;}),lotes=[];for(var i=0;i<cods.length;i+=150)lotes.push(cods.slice(i,i+150));
       return Promise.all(lotes.map(function(l){return db.from('envios').select('codigo,cliente,valor_siniestro').in('codigo',l);})).then(function(rs){
         if(cancelado)return;var env={};rs.forEach(function(x){(x.data||[]).forEach(function(e){env[e.codigo]=e;});});
-        var m={};sins.forEach(function(x){var e=env[x.codigo]||{};var k=String(e.cliente||'Sin cliente').trim().toUpperCase();(m[k]=m[k]||[]).push(Object.assign({},x,{valor:e.valor_siniestro!=null?+e.valor_siniestro:null}));});
+        var m={};sins.forEach(function(x){var e=env[x.codigo]||{};var k=String(e.cliente||x.cliente||'Sin cliente').trim().toUpperCase();var vv=x.valor_actualizado!=null&&+x.valor_actualizado?+x.valor_actualizado:(x.valor!=null&&+x.valor?+x.valor:(e.valor_siniestro!=null&&+e.valor_siniestro?+e.valor_siniestro:null));(m[k]=m[k]||[]).push(Object.assign({},x,{valor:vv}));});
         setSinPorCliente(m);});
     }).catch(function(e){console.warn('Error cargando siniestros para Cobros a Clientes:',e.message);});
     return function(){cancelado=true;};
   },[periodo.desde,periodo.hasta]);
+  // 11-12-2026: gestionar desde la tarjeta del cliente qué siniestros se le descuentan (mismo criterio
+  // que el Archivo de Pago: "Descuento de la facturación" marca descontado_cliente con su valor, que
+  // es lo que resta el Recibo de Cobro). Nada es automático: lo decide quien cobra.
+  function sinCliSet(cliK,x,nuevo){var quien=((window.__app||{}).perfil||{}).nombre||'Cobros a Clientes';var ahora=new Date().toISOString();
+    var limpio={descontado_cliente:false,descontado_cliente_valor:null,descontado_cliente_fecha:null,descontado_cliente_por:null};
+    var pl=nuevo==='descuento_facturacion'?{pago_cliente:nuevo,pago_cliente_fecha:ahora,pago_cliente_por:quien,descontado_cliente:true,descontado_cliente_valor:x.valor||null,descontado_cliente_fecha:ahora,descontado_cliente_por:quien}:Object.assign({pago_cliente:nuevo,pago_cliente_fecha:nuevo==='no_pagado'?null:ahora,pago_cliente_por:nuevo==='no_pagado'?null:quien},limpio);
+    if(nuevo==='descuento_facturacion'&&!x.valor){toast&&toast('Este siniestro no tiene valor: escríbelo en Siniestros antes de descontarlo');return;}
+    var ant=Object.assign({},x);
+    setSinPorCliente(function(m){var n=Object.assign({},m);n[cliK]=(n[cliK]||[]).map(function(y){return y.id===x.id?Object.assign({},y,pl):y;});return n;});
+    db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast&&toast('No se guardó: '+r.error.message);setSinPorCliente(function(m){var n=Object.assign({},m);n[cliK]=(n[cliK]||[]).map(function(y){return y.id===x.id?ant:y;});return n;});}});}
   var PAGO_CLI_TXT={no_pagado:'Sin resolver',descuento_facturacion:'Descuento en factura',transferencia_proveedor:'Transferencia',mediacion:'Mediación',sin_informar:'Sin informar'};
 
   // Recibido = r.total de 'resumen' (ya cuenta TODO envío de ese cliente despachado en el
@@ -1520,24 +1530,28 @@ function CobrosClientesTab(_ref4){
             tipos.map(function(t){var n=r.grupos[t[0]];var tar=t[0]==='colina'?(cd.tarifaColina||cd.tarifa||0):t[0]==='ph'?(cd.tarifaPH||cd.tarifa||0):(cd[t[2]]||0);return h('div',{key:t[0],style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12.5,padding:'4px 0',borderBottom:'1px dashed rgba(200,168,75,.22)'}},
               h('span',null,t[1],h('span',{style:{color:'var(--text-soft)',marginLeft:6}},n+' × '+fmt(tar))),h('b',{className:'mono',style:{color:tar?'var(--dark)':'#b03030'}},tar?fmt(n*tar):'sin tarifa'));}),
             secs.map(function(s){var n=r.gruposSeccion[s];return h('div',{key:s,style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12.5,padding:'4px 0',borderBottom:'1px dashed rgba(200,168,75,.22)'}},h('span',null,'Sección '+s,h('span',{style:{color:'var(--text-soft)',marginLeft:6}},n+' × '+fmt(tsc[s]||0))),h('b',{className:'mono'},fmt(n*(tsc[s]||0))));})):null,
-          (function(){var ss=sinPorCliente[String(r.nombre||'').trim().toUpperCase()]||[];if(!ss.length)return null;
-            var tv=ss.reduce(function(a,x){return a+(x.valor||0);},0),sinV=ss.filter(function(x){return !x.valor;}).length,desc=ss.reduce(function(a,x){return a+(x.descontado_cliente?(+x.descontado_cliente_valor||0):0);},0);
+          (function(){var cliK=String(r.nombre||'').trim().toUpperCase();var ss=sinPorCliente[cliK]||[];if(!ss.length)return null;
+            var tv=ss.reduce(function(a,x){return a+(x.valor||0);},0),sinV=ss.filter(function(x){return !x.valor;}).length,desc=ss.reduce(function(a,x){return a+(x.descontado_cliente?(+x.descontado_cliente_valor||0):0);},0),nDesc=ss.filter(function(x){return x.descontado_cliente;}).length;
             return h('div',{style:{marginBottom:10,padding:'8px 10px',borderRadius:12,background:'rgba(211,47,47,.05)',border:'1px solid rgba(211,47,47,.22)'}},
-              h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#b03030',marginBottom:5}},
+              h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#b03030',marginBottom:3}},
                 h('span',null,'Siniestros del período ('+ss.length+')'),h('span',{className:'mono',style:{letterSpacing:0}},fmt(tv)+(sinV?' · '+sinV+' sin valor':''))),
-              h('div',{style:{maxHeight:132,overflowY:'auto',paddingRight:2}},ss.map(function(x){var pc=x.pago_cliente||'no_pagado';var colP=pc==='no_pagado'?'#a15c00':pc==='descuento_facturacion'?'#b03030':'#2e7d4f';
-                return h('div',{key:x.id,style:{display:'grid',gridTemplateColumns:'1fr auto auto',gap:8,alignItems:'center',fontSize:11.5,padding:'3px 0',borderBottom:'1px dashed rgba(211,47,47,.14)'}},
+              h('div',{style:{fontSize:10.5,color:'var(--text-soft)',marginBottom:4}},'Marca los que vas a descontar en este cobro'),
+              h('div',{style:{maxHeight:190,overflowY:'auto',paddingRight:2}},ss.map(function(x){var pc=x.pago_cliente||'no_pagado';var on=!!x.descontado_cliente;var colP=pc==='no_pagado'?'#a15c00':pc==='descuento_facturacion'?'#b03030':'#2e7d4f';
+                return h('div',{key:x.id,style:{display:'grid',gridTemplateColumns:'auto 1fr auto',gap:'2px 8px',alignItems:'center',fontSize:11.5,padding:'4px 2px',borderBottom:'1px dashed rgba(211,47,47,.14)',background:on?'rgba(46,125,79,.07)':'transparent',borderRadius:6}},
+                  h('input',{type:'checkbox',checked:on,title:on?'Se descuenta en el cobro. Desmarca para quitarlo':(x.valor?'Descontar '+fmt(x.valor)+' en este cobro':'Sin valor: no se puede descontar'),disabled:!on&&!x.valor,onChange:function(e){sinCliSet(cliK,x,e.target.checked?'descuento_facturacion':'no_pagado');},style:{accentColor:'#2e7d4f',width:15,height:15,cursor:'pointer',gridRow:'span 2'}}),
                   h('span',{style:{minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},h('span',{className:'mono'},x.codigo),h('span',{style:{color:'var(--text-soft)',marginLeft:6}},String(x.fecha_siniestro||'').slice(8,10)+'-'+String(x.fecha_siniestro||'').slice(5,7)+(x.mensajero?' · '+String(x.mensajero).replace(/,\s*/g,' '):''))),
-                  h('span',{title:'Forma de pago al cliente',style:{fontSize:10,fontWeight:800,color:colP,background:colP+'14',border:'1px solid '+colP+'55',borderRadius:999,padding:'1px 7px',whiteSpace:'nowrap'}},PAGO_CLI_TXT[pc]||pc),
-                  x.valor?h('b',{className:'mono',style:{color:'#8a1f1f'}},fmt(x.valor)):h('span',{style:{fontSize:10,fontWeight:800,color:'#a15c00'}},'Falta valor'));})),
-              desc?h('div',{style:{fontSize:11,color:'#b03030',fontWeight:700,marginTop:5}},'Descontado al cliente en factura: '+fmt(desc)+' (se resta en el Recibo de Cobro)'):null);})(),
+                  x.valor?h('b',{className:'mono',style:{color:on?'#2e7d4f':'#8a1f1f',textAlign:'right'}},(on?'−':'')+fmt(x.valor)):h('span',{style:{fontSize:10,fontWeight:800,color:'#a15c00',textAlign:'right'}},'Falta valor'),
+                  h('select',{value:pc,title:'Forma de pago al cliente',onChange:function(e){sinCliSet(cliK,x,e.target.value);},style:{gridColumn:'2 / span 2',justifySelf:'start',fontSize:10,fontWeight:800,color:colP,background:colP+'12',border:'1px solid '+colP+'55',borderRadius:999,padding:'1px 6px',fontFamily:'inherit',cursor:'pointer',maxWidth:'100%'}},
+                    Object.keys(PAGO_CLI_TXT).map(function(k){return h('option',{key:k,value:k},PAGO_CLI_TXT[k]);})));})),
+              h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:11.5,fontWeight:800,marginTop:6,color:desc?'#2e7d4f':'var(--text-soft)'}},h('span',null,'A descontar en el cobro ('+nDesc+')'),h('span',{className:'mono'},desc?'−'+fmt(desc):'$0')));})(),
           h('div',{style:{flex:1}}),
           h('div',{style:{borderRadius:14,padding:'10px 14px',background:'linear-gradient(160deg,#2f3325,#1c1f15)',color:'#f3ecd6',marginBottom:10}},
             h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:12.5,opacity:.9}},h('span',null,'Neto'),h('b',{className:'mono'},fmt(r.montoNeto))),
             h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:12.5,opacity:.9}},h('span',null,'IVA'),h('b',{className:'mono'},fmt(r.iva))),
+            (function(){var d=(sinPorCliente[String(r.nombre||'').trim().toUpperCase()]||[]).reduce(function(a,x){return a+(x.descontado_cliente?(+x.descontado_cliente_valor||0):0);},0);return d?h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:12.5,color:'#ff9c9c'}},h('span',null,'Siniestros'),h('b',{className:'mono'},'−'+fmt(d))):null;})(),
             h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:6,paddingTop:6,borderTop:'1px solid rgba(232,199,102,.35)'}},
               h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,textTransform:'uppercase',color:'#e8c766'}},'Total a cobrar'),
-              h('span',{style:{fontFamily:'Bebas Neue',fontSize:30,lineHeight:1,color:'#7ee0ad'}},fmt(r.montoTotal))),
+              h('span',{style:{fontFamily:'Bebas Neue',fontSize:30,lineHeight:1,color:'#7ee0ad'}},fmt(r.montoTotal-(sinPorCliente[String(r.nombre||'').trim().toUpperCase()]||[]).reduce(function(a,x){return a+(x.descontado_cliente?(+x.descontado_cliente_valor||0):0);},0)))),
             h('div',{style:{height:5,borderRadius:4,background:'rgba(255,255,255,.1)',marginTop:6,overflow:'hidden'}},h('div',{style:{height:'100%',width:(r.montoTotal/maxMonto*100)+'%',background:'linear-gradient(90deg,#f0d27a,#c8a84b)'}}))),
           h('div',{style:{display:'flex',gap:8}},
             h('button',{type:'button',className:'btn-futurista btn-f-gold',onClick:function(){abrirDetalleCobro(r);},style:{flex:1,padding:'9px 12px'}},'Detalle de cobro'),
