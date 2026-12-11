@@ -483,6 +483,16 @@ function Siniestros(props){
       return n;
     });
   }
+  // 11-12-2026: eliminar siniestros seleccionados, solo superadmin (la base lo exige y guarda copia en siniestros_eliminados).
+  var esSuper=!!(((window.__app||{}).perfil)||{}).esSuperAdmin;
+  var _conf=useState(false),confElim=_conf[0],setConfElim=_conf[1];
+  function eliminarSeleccionados(){var sel=filasSeleccionadas();if(!sel.length)return;
+    if(!confElim){setConfElim(true);setTimeout(function(){setConfElim(false);},4000);return;}
+    setConfElim(false);var ids=sel.map(function(r){return r.id;});
+    db.from('siniestros').delete().in('id',ids).select('id').then(function(r){
+      if(r.error){toast&&toast('No se eliminó: '+r.error.message);return;}
+      var n=(r.data||[]).length;if(!n){toast&&toast('No se eliminó ninguno (solo el superadmin puede eliminar)');return;}
+      setRegistros(function(l){return l.filter(function(x){return ids.indexOf(x.id)<0;});});limpiarSeleccion();toast&&toast(n+(n===1?' siniestro eliminado':' siniestros eliminados'));});}
   function limpiarSeleccion(){setSeleccionados({});setBulkMensajero('');setBulkCliente('');}
 
   // Aplica el MISMO estado con el mensajero a todos los seleccionados que todavía no lo tengan --
@@ -662,7 +672,8 @@ function Siniestros(props){
       background:'rgba(200,168,75,0.12)',border:'1px solid var(--gold)',borderRadius:10,padding:'10px 14px',marginBottom:16}},
       React.createElement('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},
         React.createElement('span',{style:{fontSize:12,fontWeight:700,color:'#8a6d1a'}},filasSeleccionadas().length+' seleccionado(s)'),
-        React.createElement('button',{onClick:limpiarSeleccion,style:{fontSize:11,color:'var(--text-soft)',background:'none',border:'none',cursor:'pointer',textDecoration:'underline'}},'Limpiar selección')),
+        React.createElement('button',{onClick:limpiarSeleccion,style:{fontSize:11,color:'var(--text-soft)',background:'none',border:'none',cursor:'pointer',textDecoration:'underline'}},'Limpiar selección'),
+        esSuper?React.createElement('button',{onClick:eliminarSeleccionados,title:'Elimina el registro de siniestro (el envío no se toca). Queda una copia de respaldo.',style:{marginLeft:'auto',fontSize:12,fontWeight:800,padding:'6px 12px',borderRadius:8,cursor:'pointer',fontFamily:'inherit',border:'1px solid #b03030',background:confElim?'#b03030':'#fff',color:confElim?'#fff':'#b03030'}},confElim?'Confirmar: eliminar '+filasSeleccionadas().length:'Eliminar seleccionados'):null),
       React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},
         React.createElement('span',{style:{fontSize:11,color:'var(--text-mid)',fontWeight:700,minWidth:70}},'Mensajero:'),
         React.createElement('select',{value:bulkMensajero,onChange:function(e){setBulkMensajero(e.target.value);},
