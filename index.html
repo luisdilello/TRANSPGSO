@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261210230533;
+window.__MODULES_VERSION=20261210231043;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -1569,14 +1569,14 @@ async function registrarSiniestro(codigo,mensajero,nota,opts){
       await db.from('envios').update({tuvo_siniestro:true}).eq('codigo',codigo);
       const{data:abiertos}=await db.from('siniestros').select('id').eq('codigo',codigo).eq('confirmado',true).eq('resolucion','pendiente').eq('pago_cliente','no_pagado').limit(1);
       if(!abiertos||abiertos.length===0){
-        await db.from('siniestros').insert({codigo:codigo,mensajero:mensajero||null,nota:nota||'',fecha_siniestro:new Date().toISOString().slice(0,10),confirmado:true});
+        await db.from('siniestros').insert({codigo:codigo,mensajero:mensajero||null,nota:nota||'',fecha_siniestro:fechaHoyCL(),confirmado:true});
       }
     }else{
       // Reporte del mensajero: pendiente de revisión -- si ya hay un reporte sin resolver para
       // este código (ni confirmado ni descartado), no duplica.
       const{data:pendientes}=await db.from('siniestros').select('id').eq('codigo',codigo).eq('confirmado',false).eq('descartado',false).limit(1);
       if(!pendientes||pendientes.length===0){
-        await db.from('siniestros').insert({codigo:codigo,mensajero:mensajero||null,nota:nota||'',fecha_siniestro:new Date().toISOString().slice(0,10),confirmado:false});
+        await db.from('siniestros').insert({codigo:codigo,mensajero:mensajero||null,nota:nota||'',fecha_siniestro:fechaHoyCL(),confirmado:false});
       }
     }
   }catch(e){console.warn('registrarSiniestro error:',e.message);}
