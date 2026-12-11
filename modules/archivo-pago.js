@@ -200,6 +200,15 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     return{porM:porM,filas:filas,tot:tot,perRows:perRows,comRows:comRows,retRows:retRows,retIncl:incl,acord:acord,sinies:D.siniestros||[],sinRows:sinRows,mulRows:mulRows,
       cliRows:cliRows,dias:dias,ingreso:ingreso,pagado:pagado,M:M,perTotalBase:base.filter(function(e){return (e.comuna||'').indexOf('PERIFERIA')>=0;}).length};
   },[base,mens,clis,consSis,retSis,datos,prev,sinSis,multSis,rulSis]);
+  // 11-12-2026: resumen de la semana para Cierre de Mes (se guarda solo cuando cambia el cálculo).
+  var resRef=useRef('');
+  useEffect(function(){if(!calc||!cargado.current)return;var t=calc.tot;var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0};
+    calc.filas.forEach(function(f){ex.periferia+=f.exPer||0;ex.comision+=f.exCom||0;ex.retiros+=f.exRet||0;ex.acuerdos+=f.exAc||0;ex.ruleta+=f.exRul||0;ex.manual+=f.extraManual||0;});
+    var r={desde:sem.desde,hasta:sem.hasta,tot:t,extras:ex,entregas:calc.base?undefined:undefined,mensajeros:calc.filas.length,pagados:calc.filas.filter(function(f){return f.pagado;}).length,
+      filas:calc.filas.map(function(f){return{m:f.m,n:f.n,semana:f.semana,extra:f.extra,descuento:f.descuento,consumo:f.consumo,siniestros:f.siniestros,multas:f.multas,total:f.total,pagado:f.pagado||null};}),at:new Date().toISOString()};
+    var k=JSON.stringify([r.tot,r.extras,r.pagados]);if(k===resRef.current)return;
+    var tm=setTimeout(function(){resRef.current=k;db.from('archivo_pago_semana').upsert({semana:sem.desde,resumen:r},{onConflict:'semana'}).then(function(x){if(x.error)console.warn('resumen cierre',x.error.message);});},2500);
+    return function(){clearTimeout(tm);};},[calc]);
 
   // Si cambia algo de un mensajero ya pagado, su detalle publicado en la app se actualiza solo.
   var pubRef=useRef({});
