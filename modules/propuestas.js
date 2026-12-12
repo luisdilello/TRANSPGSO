@@ -32,12 +32,63 @@ var SERV_DEF=[
  {k:'retorno',n:'Devolución al cliente (retorno)',u:'por paquete devuelto'},
  {k:'mismodia',n:'Entrega el mismo día',u:'por paquete'}];
 var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+// 12-12-2026: el documento se puede emitir en español, inglés o chino. Los textos que escribe el usuario
+// (condiciones, observaciones, detalle de retiro, entregas, servicios propios) tienen su versión por idioma.
+var IDIOMAS=[['es','Español'],['en','English'],['zh','中文']];
+var TR={
+ es:{tipo:'PROPUESTA COMERCIAL',titulo:'Propuesta comercial',sub:'Servicio de última milla para ',elCliente:'el cliente',
+  s1:'Servicios y valores',s2:'Cobertura por comuna',s3:'Retiros y entregas',s4:'Condiciones',s5:'Observaciones',
+  servicio:'Servicio',unidad:'Unidad',valor:'Valor',comuna:'Comuna',valorPaq:'Valor por paquete',aConvenir:'A convenir',
+  masIva:' + IVA',ivaInc:' IVA incluido',exento:' (exento de IVA)',valores:'Valores',
+  normales:'Comunas con tarifa normal',difs:'Comunas con valor diferenciado',sinCob:'Comunas sin cobertura',
+  diasRet:'Días de retiro',horRet:'Horario de retiro',hrs:'hrs',detalle:'Detalle',entregas:'Entregas',a:' a ',
+  minimo:'Volumen mínimo diario: ',paq:' paquetes',valida:'Propuesta válida por ',diasHasta:' días, hasta el ',
+  mCliente:'Cliente',mRut:'RUT',mContacto:'Contacto',mCorreo:'Correo',mTel:'Teléfono',mVol:'Volumen estimado',mVolU:' paquetes diarios',mIni:'Inicio propuesto',
+  cierre1:'Quedamos atentos a sus comentarios para ajustar la propuesta a la operación de ',suEmpresa:'su empresa',archivo:'Propuesta_',
+  dias:DIAS},
+ en:{tipo:'COMMERCIAL PROPOSAL',titulo:'Commercial proposal',sub:'Last-mile delivery service for ',elCliente:'the client',
+  s1:'Services and rates',s2:'Coverage by district (comuna)',s3:'Pickups and deliveries',s4:'Terms and conditions',s5:'Remarks',
+  servicio:'Service',unidad:'Unit',valor:'Rate',comuna:'District',valorPaq:'Rate per package',aConvenir:'To be agreed',
+  masIva:' + VAT',ivaInc:' VAT included',exento:' (VAT exempt)',valores:'Rates in Chilean pesos (CLP)',
+  normales:'Districts at the standard rate',difs:'Districts with a special rate',sinCob:'Districts not covered',
+  diasRet:'Pickup days',horRet:'Pickup hours',hrs:'',detalle:'Details',entregas:'Deliveries',a:' to ',
+  minimo:'Minimum daily volume: ',paq:' packages',valida:'This proposal is valid for ',diasHasta:' days, until ',
+  mCliente:'Client',mRut:'Tax ID (RUT)',mContacto:'Contact',mCorreo:'Email',mTel:'Phone',mVol:'Estimated volume',mVolU:' packages per day',mIni:'Proposed start',
+  cierre1:'We look forward to your comments to tailor this proposal to the operation of ',suEmpresa:'your company',archivo:'Proposal_',
+  dias:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']},
+ zh:{tipo:'商务报价',titulo:'商务报价方案',sub:'最后一公里配送服务 — ',elCliente:'贵公司',
+  s1:'服务项目及价格',s2:'配送区域（按区 comuna）',s3:'取件及派送',s4:'合作条款',s5:'备注',
+  servicio:'服务',unidad:'计价单位',valor:'价格',comuna:'区',valorPaq:'每件价格',aConvenir:'面议',
+  masIva:'（不含增值税 IVA）',ivaInc:'（含增值税 IVA）',exento:'（免增值税）',valores:'价格单位：智利比索（CLP）',
+  normales:'标准价格配送区域',difs:'特殊价格区域',sinCob:'暂不配送区域',
+  diasRet:'取件日',horRet:'取件时间',hrs:'',detalle:'说明',entregas:'派送',a:' 至 ',
+  minimo:'每日最低件量：',paq:' 件',valida:'本报价有效期为 ',diasHasta:' 天，截至 ',
+  mCliente:'客户',mRut:'税号（RUT）',mContacto:'联系人',mCorreo:'邮箱',mTel:'电话',mVol:'预计件量',mVolU:' 件/天',mIni:'建议开始日期',
+  cierre1:'期待您的反馈，我们将根据贵公司的运营情况调整本方案：',suEmpresa:'贵公司',archivo:'Propuesta_',
+  dias:['周一','周二','周三','周四','周五','周六','周日']}};
+var SERV_TR={
+ normal:{en:['Last-mile delivery (standard package)','per delivered package'],zh:['最后一公里派送（普通包裹）','每件（已送达）']},
+ flex:{en:['Mercado Libre Flex shipments','per delivered package'],zh:['Mercado Libre Flex 订单','每件（已送达）']},
+ '10kg':{en:['Large package (over 10 kg)','per package'],zh:['大件包裹（10 公斤以上）','每件']},
+ '18kg':{en:['Heavy package (over 18 kg)','per package'],zh:['重件包裹（18 公斤以上）','每件']},
+ retiro:{en:['Pickup at the client\'s warehouse','per pickup'],zh:['上门取件（客户仓库）','每次']},
+ porcobrar:{en:['Cash on delivery','per collected package'],zh:['货到付款代收','每件（已代收）']},
+ retorno:{en:['Return to client','per returned package'],zh:['退回客户','每件（已退回）']},
+ mismodia:{en:['Same-day delivery','per package'],zh:['当日达','每件']}};
+var COND_DEF={
+ es:'Facturación y pago según lo acordado (semanal o mensual).\nTarifas sujetas a volumen diario mínimo indicado.\nSiniestros (pérdida o daño) se responden hasta el valor declarado del paquete, con respaldo.\nLos paquetes no entregados por causas del destinatario se reprograman o se devuelven al cliente.',
+ en:'Invoicing and payment as agreed (weekly or monthly).\nRates are subject to the minimum daily volume indicated.\nLoss or damage is covered up to the declared value of the package, with supporting documents.\nPackages not delivered for reasons attributable to the recipient are rescheduled or returned to the client.',
+ zh:'按约定方式开票及付款（每周或每月）。\n以上价格以约定的每日最低件量为前提。\n包裹丢失或损坏按申报价值赔偿，需提供相关凭证。\n因收件人原因未能派送的包裹将改期派送或退回客户。'};
+var ENT_DEF={es:'Lunes a sábado, entregas hasta las 21:00 del mismo día del retiro.',en:'Monday to Saturday, deliveries until 9:00 pm on the same day as the pickup.',zh:'周一至周六，取件当天 21:00 前完成派送。'};
+function txt(d,k,lg){if(lg==='es')return d[k]==null?'':d[k];var v=d[k+'_'+lg];if(v!=null&&v!=='')return v;return k==='condiciones'?COND_DEF[lg]:k==='entrega'?ENT_DEF[lg]:'';}
+function svNombre(s,lg){if(lg==='es')return s.n;if(s.tr&&s.tr[lg]&&s.tr[lg].n)return s.tr[lg].n;var t=SERV_TR[s.k];return t&&t[lg]?t[lg][0]:s.n;}
+function svUnidad(s,lg){if(lg==='es')return s.u;if(s.tr&&s.tr[lg]&&s.tr[lg].u)return s.tr[lg].u;var t=SERV_TR[s.k];return t&&t[lg]&&(!s.u||s.u===((SERV_DEF.find(function(x){return x.k===s.k;})||{}).u))?t[lg][1]:(s.u||'');}
 var ESTADOS={borrador:['Borrador','#7a7d6a'],enviada:['Enviada','#5b6ee1'],aceptada:['Aceptada',VERDE],rechazada:['Rechazada',ROJO]};
 function nueva(){var com={};SECTORES.forEach(function(s){s[1].forEach(function(c){com[c]={e:NO_DEF[c]?'no':(DIF_DEF[c]?'dif':'si'),v:''};});});
   return {cliente:'',rut:'',contacto:'',email:'',telefono:'',rubro:'',fecha:hoy(),validez:30,inicio:'',volumen:'',minimo:'',iva:'mas_iva',
     servicios:SERV_DEF.map(function(s){return {k:s.k,n:s.n,u:s.u,on:s.k==='normal',v:''};}),
     retiro:{dias:[1,1,1,1,1,0,0],desde:'14:00',hasta:'17:00',nota:''},entrega:'Lunes a sábado, entregas hasta las 21:00 del mismo día del retiro.',
-    comunas:com,condiciones:'Facturación y pago según lo acordado (semanal o mensual).\nTarifas sujetas a volumen diario mínimo indicado.\nSiniestros (pérdida o daño) se responden hasta el valor declarado del paquete, con respaldo.\nLos paquetes no entregados por causas del destinatario se reprograman o se devuelven al cliente.',notas:''};}
+    comunas:com,condiciones:COND_DEF.es,notas:'',idioma:'es'};}
 
 var css='.pc-card{background:linear-gradient(180deg,#fffdf7,#fbf6ea);border:1px solid '+BD+';border-radius:16px;padding:14px 16px;margin-bottom:14px;min-width:0;box-shadow:0 14px 30px -24px rgba(43,46,32,.45)}'
  +'.pc-h{font-family:"Bebas Neue",sans-serif;font-size:19px;letter-spacing:1.2px;color:'+TXT+';margin:0 0 10px;display:flex;align-items:center;gap:8px}.pc-h small{font-family:inherit;font-size:11.5px;letter-spacing:0;color:'+SUAVE+';font-weight:500}'
@@ -53,6 +104,11 @@ function Propuestas(p){
   var toast=p.toast||function(){};
   var _l=useState(null),lista=_l[0],setLista=_l[1];var _s=useState(null),sel=_s[0],setSel=_s[1];var _q=useState(''),q=_q[0],setQ=_q[1];
   var _g=useState(''),guard=_g[0],setGuard=_g[1];var tm=useRef(null);var _b=useState(false),borrar=_b[0],setBorrar=_b[1];
+  var esSuper=!!(((window.__app||{}).perfil)||{}).esSuperAdmin;var _v=useState([]),vers=_v[0],setVers=_v[1];
+  useEffect(function(){setVers([]);if(!sel)return;db.from('propuestas_versiones').select('id,n,idioma,datos,creado_por,created_at').eq('propuesta_id',sel.id).order('n',{ascending:false}).then(function(r){setVers(r.data||[]);});},[sel&&sel.id]);
+  function guardarVersion(){clearTimeout(tm.current);var n=(vers[0]?vers[0].n:0)+1;var d=sel.datos;
+    db.from('propuestas_comerciales').update({cliente:d.cliente||'',estado:sel.estado,datos:d,updated_at:new Date().toISOString()}).eq('id',sel.id).then(function(r0){if(r0.error){toast('No se guardó: '+r0.error.message);return;}
+      db.from('propuestas_versiones').insert({propuesta_id:sel.id,n:n,idioma:d.idioma||'es',datos:d}).select().single().then(function(r){if(r.error){toast('No se guardó la versión: '+r.error.message);return;}setVers(function(v){return [r.data].concat(v);});setGuard('Guardada versión '+n);toast('Propuesta guardada · versión '+n);});});}
   function cargar(){db.from('propuestas_comerciales').select('*').order('updated_at',{ascending:false}).then(function(r){if(r.error){toast('No se pudieron cargar: '+r.error.message);setLista([]);return;}setLista(r.data||[]);});}
   useEffect(cargar,[]);
   function crear(base){var d=base?JSON.parse(JSON.stringify(base.datos)):nueva();if(base){d.cliente=d.cliente+' (copia)';d.fecha=hoy();}
@@ -65,23 +121,23 @@ function Propuestas(p){
     db.from('propuestas_comerciales').delete().eq('id',sel.id).then(function(r){if(r.error){toast('No se eliminó: '+r.error.message);return;}setLista(function(l){return l.filter(function(x){return x.id!==sel.id;});});setSel(null);toast('Propuesta eliminada');});}
 
   // ---------- documento ----------
-  function doc(fmt){var d=sel.datos,folio='PC-'+String(sel.folio||sel.id).padStart(4,'0');var w=fmt==='pdf'?window.open('','_blank'):null;
+  function doc(fmt,dv,verN){var d=dv||sel.datos,lg=d.idioma||'es',T=TR[lg]||TR.es,folio='PC-'+String(sel.folio||sel.id).padStart(4,'0')+(verN?'-v'+verN:'');var w=fmt==='pdf'?window.open('','_blank'):null;
     cargarDoc().then(function(D){var e=D.esc,R='text-align:right;font-family:JetBrains Mono,monospace;white-space:nowrap';
-      var ivaTxt=d.iva==='mas_iva'?' + IVA':d.iva==='iva_incluido'?' IVA incluido':' (exento de IVA)';
+      var ivaTxt=d.iva==='mas_iva'?T.masIva:d.iva==='iva_incluido'?T.ivaInc:T.exento;
       var sv=d.servicios.filter(function(s){return s.on;});
-      var tSv='<table class="tabla"><thead><tr><th>Servicio</th><th>Unidad</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+sv.map(function(s){return '<tr><td><b>'+e(s.n)+'</b></td><td>'+e(s.u||'')+'</td><td style="'+R+'">'+(s.v!==''?$$(s.v)+e(ivaTxt):'A convenir')+'</td></tr>';}).join('')+'</tbody></table>';
+      var tSv='<table class="tabla"><thead><tr><th>'+T.servicio+'</th><th>'+T.unidad+'</th><th style="text-align:right">'+T.valor+'</th></tr></thead><tbody>'+sv.map(function(s){return '<tr><td><b>'+e(svNombre(s,lg))+'</b></td><td>'+e(svUnidad(s,lg)||'')+'</td><td style="'+R+'">'+(s.v!==''?$$(s.v)+e(ivaTxt):T.aConvenir)+'</td></tr>';}).join('')+'</tbody></table>';
       var dif=[],si=[],no=[];SECTORES.forEach(function(s){s[1].forEach(function(c){var x=d.comunas[c]||{e:'si'};if(x.e==='dif')dif.push([c,x.v]);else if(x.e==='no')no.push(c);else si.push(c);});});
-      var tDif=dif.length?'<table class="tabla"><thead><tr><th>Comuna</th><th style="text-align:right">Valor por paquete</th></tr></thead><tbody>'+dif.map(function(x){return '<tr><td><b>'+e(x[0])+'</b></td><td style="'+R+'">'+(x[1]!==''?$$(x[1])+e(ivaTxt):'A convenir')+'</td></tr>';}).join('')+'</tbody></table>':'';
-      var cob='<p style="margin:0 0 8px"><b>Comunas con tarifa normal ('+si.length+'):</b> '+e(si.join(', '))+'.</p>'+(dif.length?'<p style="margin:10px 0 6px"><b>Comunas con valor diferenciado:</b></p>'+tDif:'')+(no.length?'<p style="margin:12px 0 0;color:#8a1f1f"><b>Comunas sin cobertura ('+no.length+'):</b> '+e(no.join(', '))+'.</p>':'');
-      var dias=d.retiro.dias.map(function(v,i){return v?DIAS[i]:null;}).filter(Boolean).join(', ');
-      var hor='<table class="tabla"><tbody><tr><td>Días de retiro</td><td><b>'+e(dias||'A convenir')+'</b></td></tr><tr><td>Horario de retiro</td><td><b>'+e((d.retiro.desde||'')+(d.retiro.hasta?' a '+d.retiro.hasta:''))+' hrs</b></td></tr>'+(d.retiro.nota?'<tr><td>Detalle</td><td>'+e(d.retiro.nota)+'</td></tr>':'')+(d.entrega?'<tr><td>Entregas</td><td>'+e(d.entrega)+'</td></tr>':'')+'</tbody></table>';
-      var cond='<ul style="margin:0;padding-left:18px">'+String(d.condiciones||'').split('\n').filter(function(x){return x.trim();}).map(function(x){return '<li style="margin:3px 0">'+e(x.trim())+'</li>';}).join('')
-        +(d.minimo?'<li style="margin:3px 0">Volumen mínimo diario: <b>'+e(d.minimo)+' paquetes</b>.</li>':'')+'<li style="margin:3px 0">Propuesta válida por '+(+d.validez||30)+' días, hasta el '+dmy(addD(d.fecha||hoy(),+d.validez||30))+'.</li></ul>';
-      var meta=[['Cliente',d.cliente||'—']];if(d.rut)meta.push(['RUT',d.rut]);if(d.contacto)meta.push(['Contacto',d.contacto]);if(d.email)meta.push(['Correo',d.email]);if(d.telefono)meta.push(['Teléfono',d.telefono]);if(d.volumen)meta.push(['Volumen estimado',d.volumen+' paquetes diarios']);if(d.inicio)meta.push(['Inicio propuesto',dmy(d.inicio)]);
-      var n=0;var cuerpo=D.seccionHTML(++n,'Servicios y valores',tSv+'<p style="font-size:11px;color:#6b6b5a;margin:8px 0 0">Valores'+e(ivaTxt)+'.</p>')+D.seccionHTML(++n,'Cobertura por comuna',cob)+D.seccionHTML(++n,'Retiros y entregas',hor)+D.seccionHTML(++n,'Condiciones',cond)+(d.notas?D.seccionHTML(++n,'Observaciones','<p style="margin:0;white-space:pre-wrap">'+e(d.notas)+'</p>'):'');
-      var html=D.documentoHTML({tipo:'PROPUESTA COMERCIAL',folio:folio,fechaDoc:dmy(d.fecha||hoy()),titulo:'Propuesta comercial',subtitulo:'Servicio de última milla para '+(d.cliente||'el cliente'),metaPares:meta,cuerpo:cuerpo,
-        cierre:'Quedamos atentos a sus comentarios para ajustar la propuesta a la operación de '+(d.cliente||'su empresa')+'.',nombreArchivo:'Propuesta_'+String(d.cliente||'cliente').replace(/[^A-Za-z0-9]+/g,'_')+'_'+folio});
-      if(fmt==='html'){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='Propuesta_'+String(d.cliente||'cliente').replace(/[^A-Za-z0-9]+/g,'_')+'_'+folio+'.html';document.body.appendChild(a);a.click();a.remove();return;}
+      var tDif=dif.length?'<table class="tabla"><thead><tr><th>'+T.comuna+'</th><th style="text-align:right">'+T.valorPaq+'</th></tr></thead><tbody>'+dif.map(function(x){return '<tr><td><b>'+e(x[0])+'</b></td><td style="'+R+'">'+(x[1]!==''?$$(x[1])+e(ivaTxt):T.aConvenir)+'</td></tr>';}).join('')+'</tbody></table>':'';
+      var cob='<p style="margin:0 0 8px"><b>'+T.normales+' ('+si.length+'):</b> '+e(si.join(', '))+'.</p>'+(dif.length?'<p style="margin:10px 0 6px"><b>'+T.difs+':</b></p>'+tDif:'')+(no.length?'<p style="margin:12px 0 0;color:#8a1f1f"><b>'+T.sinCob+' ('+no.length+'):</b> '+e(no.join(', '))+'.</p>':'');
+      var dias=d.retiro.dias.map(function(v,i){return v?T.dias[i]:null;}).filter(Boolean).join(', ');var rNota=lg==='es'?d.retiro.nota:(d.retiro['nota_'+lg]||''),ent=txt(d,'entrega',lg);
+      var hor='<table class="tabla"><tbody><tr><td>'+T.diasRet+'</td><td><b>'+e(dias||T.aConvenir)+'</b></td></tr><tr><td>'+T.horRet+'</td><td><b>'+e((d.retiro.desde||'')+(d.retiro.hasta?T.a+d.retiro.hasta:''))+(T.hrs?' '+T.hrs:'')+'</b></td></tr>'+(rNota?'<tr><td>'+T.detalle+'</td><td>'+e(rNota)+'</td></tr>':'')+(ent?'<tr><td>'+T.entregas+'</td><td>'+e(ent)+'</td></tr>':'')+'</tbody></table>';
+      var cond='<ul style="margin:0;padding-left:18px">'+String(txt(d,'condiciones',lg)||'').split('\n').filter(function(x){return x.trim();}).map(function(x){return '<li style="margin:3px 0">'+e(x.trim())+'</li>';}).join('')
+        +(d.minimo?'<li style="margin:3px 0">'+T.minimo+'<b>'+e(d.minimo)+T.paq+'</b>.</li>':'')+'<li style="margin:3px 0">'+T.valida+(+d.validez||30)+T.diasHasta+dmy(addD(d.fecha||hoy(),+d.validez||30))+'.</li></ul>';
+      var meta=[[T.mCliente,d.cliente||'—']];if(d.rut)meta.push([T.mRut,d.rut]);if(d.contacto)meta.push([T.mContacto,d.contacto]);if(d.email)meta.push([T.mCorreo,d.email]);if(d.telefono)meta.push([T.mTel,d.telefono]);if(d.volumen)meta.push([T.mVol,d.volumen+T.mVolU]);if(d.inicio)meta.push([T.mIni,dmy(d.inicio)]);var notas=txt(d,'notas',lg);
+      var nomA=String(d.cliente||'cliente').replace(/[^A-Za-z0-9]+/g,'_');var html=D.conIdioma(lg,function(){var n=0;var cuerpo=D.seccionHTML(++n,T.s1,tSv+'<p style="font-size:11px;color:#6b6b5a;margin:8px 0 0">'+T.valores+e(ivaTxt)+'.</p>')+D.seccionHTML(++n,T.s2,cob)+D.seccionHTML(++n,T.s3,hor)+D.seccionHTML(++n,T.s4,cond)+(notas?D.seccionHTML(++n,T.s5,'<p style="margin:0;white-space:pre-wrap">'+e(notas)+'</p>'):'');
+      return D.documentoHTML({tipo:T.tipo,folio:folio,fechaDoc:dmy(d.fecha||hoy()),titulo:T.titulo,subtitulo:T.sub+(d.cliente||T.elCliente),metaPares:meta,cuerpo:cuerpo,
+        cierre:T.cierre1+(d.cliente||T.suEmpresa)+(lg==='zh'?'。':'.'),nombreArchivo:T.archivo+nomA+'_'+folio+(lg!=='es'?'_'+lg.toUpperCase():'')});});
+      if(fmt==='html'){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=T.archivo+nomA+'_'+folio+(lg!=='es'?'_'+lg.toUpperCase():'')+'.html';document.body.appendChild(a);a.click();a.remove();return;}
       D.abrir(w,html);}).catch(function(){try{w&&w.close();}catch(x){}toast('No se pudo generar el documento');});}
 
   // ---------- lista ----------
@@ -101,13 +157,16 @@ function Propuestas(p){
           h('div',{style:{fontSize:12,marginTop:8}},sv.length+' servicios'+(nor&&nor.v!==''?' · normal '+$$(nor.v):'')));})));}
 
   // ---------- editor ----------
-  var d=sel.datos;var es=ESTADOS[sel.estado]||ESTADOS.borrador;
+  var d=sel.datos;var es=ESTADOS[sel.estado]||ESTADOS.borrador;var lg=d.idioma||'es';var suf=lg==='es'?'':'_'+lg;var LGN={es:'español',en:'inglés',zh:'chino'}[lg];
   var campo=function(lb,k,o){o=o||{};return h('label',null,h('span',{className:'pc-lb'},lb),h('input',{className:'pc-in'+(o.n?' n':''),type:o.t||'text',value:d[k]==null?'':d[k],placeholder:o.ph||'',onChange:function(e){var v=e.target.value;cambiar(function(x){x[k]=v;});}}));};
   var num=function(v){return String(v).replace(/[^\d.,]/g,'').replace(',','.');};
   var cont={si:0,dif:0,no:0};Object.keys(d.comunas).forEach(function(c){cont[d.comunas[c].e]=(cont[d.comunas[c].e]||0)+1;});
   var COL={si:[VERDE,'Trabajamos'],dif:[AMB,'Valor diferenciado'],no:[ROJO,'No trabajamos']};
   var sigE={si:'dif',dif:'no',no:'si'};
 
+  var idiomaEl=h('div',{className:'pc-card',style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'10px 16px'}},h('span',{className:'pc-lb',style:{margin:0}},'Idioma del documento'),
+    IDIOMAS.map(function(o){return h('button',{key:o[0],className:'pc-btn'+(lg===o[0]?' g':''),onClick:function(){cambiar(function(x){x.idioma=o[0];});}},o[1]);}),
+    lg!=='es'?h('span',{style:{fontSize:11.5,color:SUAVE}},'Los textos fijos salen traducidos. Revisa abajo los nombres de servicios, condiciones y observaciones en '+LGN+'; los valores y comunas son los mismos.'):null);
   var datosCli=h('div',{className:'pc-card'},h('div',{className:'pc-h'},'POSIBLE CLIENTE'),h('div',{className:'pc-g'},
     campo('Nombre del cliente','cliente',{ph:'Empresa o tienda'}),campo('RUT','rut'),campo('Rubro','rubro',{ph:'Ej: e-commerce de ropa'}),campo('Contacto','contacto'),campo('Correo','email'),campo('Teléfono','telefono'),
     campo('Fecha de la propuesta','fecha',{t:'date'}),campo('Válida por (días)','validez',{n:1}),campo('Inicio propuesto','inicio',{t:'date'}),campo('Volumen estimado diario','volumen',{n:1,ph:'paquetes'}),campo('Mínimo diario exigido','minimo',{n:1,ph:'paquetes'})));
@@ -117,7 +176,9 @@ function Propuestas(p){
     d.servicios.map(function(s,i){return h('div',{key:s.k+i,className:'pc-sv',style:{opacity:s.on?1:.55}},
       h('input',{type:'checkbox',checked:!!s.on,onChange:function(e){var v=e.target.checked;cambiar(function(x){x.servicios[i].on=v;});},style:{width:17,height:17,accentColor:VERDE,cursor:'pointer'}}),
       h('div',{style:{minWidth:0}},s.custom?h('input',{className:'pc-in',value:s.n,placeholder:'Nombre del servicio',onChange:function(e){var v=e.target.value;cambiar(function(x){x.servicios[i].n=v;});}}):h('b',{style:{fontSize:13}},s.n),
-        h('input',{className:'pc-in',value:s.u||'',placeholder:'unidad (por paquete, por retiro…)',onChange:function(e){var v=e.target.value;cambiar(function(x){x.servicios[i].u=v;});},style:{marginTop:4,fontSize:11.5,padding:'4px 8px',border:'none',background:'transparent',color:SUAVE}})),
+        lg!=='es'?h('input',{className:'pc-in',value:(s.tr&&s.tr[lg]&&s.tr[lg].n)||'',placeholder:svNombre(s,lg)||('Nombre en '+LGN),title:'Nombre en '+LGN+' para el documento',onChange:function(e){var v=e.target.value;cambiar(function(x){var o=x.servicios[i];o.tr=o.tr||{};o.tr[lg]=o.tr[lg]||{};o.tr[lg].n=v;});},style:{marginTop:4,fontSize:12,borderStyle:'dashed'}}):null,
+        lg==='es'?h('input',{className:'pc-in',value:s.u||'',placeholder:'unidad (por paquete, por retiro…)',onChange:function(e){var v=e.target.value;cambiar(function(x){x.servicios[i].u=v;});},style:{marginTop:4,fontSize:11.5,padding:'4px 8px',border:'none',background:'transparent',color:SUAVE}})
+          :h('input',{className:'pc-in',value:(s.tr&&s.tr[lg]&&s.tr[lg].u)||'',placeholder:svUnidad(s,lg)||'unit',onChange:function(e){var v=e.target.value;cambiar(function(x){var o=x.servicios[i];o.tr=o.tr||{};o.tr[lg]=o.tr[lg]||{};o.tr[lg].u=v;});},style:{marginTop:4,fontSize:11.5,padding:'4px 8px',border:'none',background:'transparent',color:SUAVE}})),
       h('div',{style:{display:'flex',alignItems:'center',gap:4}},h('span',{style:{color:SUAVE}},'$'),h('input',{className:'pc-in n',value:s.v,placeholder:'valor',inputMode:'decimal',onChange:function(e){var v=num(e.target.value);cambiar(function(x){x.servicios[i].v=v;if(v!=='')x.servicios[i].on=true;});}}),
         s.custom?h('button',{className:'pc-btn',style:{padding:'4px 8px',color:ROJO},onClick:function(){cambiar(function(x){x.servicios.splice(i,1);});}},'×'):null));}),
     h('button',{className:'pc-btn',style:{marginTop:10},onClick:function(){cambiar(function(x){x.servicios.push({k:'c'+Date.now(),n:'',u:'por paquete',on:true,v:'',custom:true});});}},'+ Otro servicio'));
@@ -126,8 +187,8 @@ function Propuestas(p){
     h('span',{className:'pc-lb'},'Días de retiro'),h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}},DIAS.map(function(n,i){var on=!!d.retiro.dias[i];return h('button',{key:n,className:'pc-btn'+(on?' g':''),onClick:function(){cambiar(function(x){x.retiro.dias[i]=on?0:1;});}},n);})),
     h('div',{className:'pc-g'},h('label',null,h('span',{className:'pc-lb'},'Retiro desde'),h('input',{className:'pc-in',type:'time',value:d.retiro.desde,onChange:function(e){var v=e.target.value;cambiar(function(x){x.retiro.desde=v;});}})),
       h('label',null,h('span',{className:'pc-lb'},'Retiro hasta'),h('input',{className:'pc-in',type:'time',value:d.retiro.hasta,onChange:function(e){var v=e.target.value;cambiar(function(x){x.retiro.hasta=v;});}}))),
-    h('label',{style:{display:'block',marginTop:10}},h('span',{className:'pc-lb'},'Detalle del retiro'),h('input',{className:'pc-in',value:d.retiro.nota,placeholder:'Ej: dirección de bodega, quién entrega, si el cliente trae los paquetes',onChange:function(e){var v=e.target.value;cambiar(function(x){x.retiro.nota=v;});}})),
-    h('label',{style:{display:'block',marginTop:10}},h('span',{className:'pc-lb'},'Entregas'),h('input',{className:'pc-in',value:d.entrega,onChange:function(e){var v=e.target.value;cambiar(function(x){x.entrega=v;});}})));
+    h('label',{style:{display:'block',marginTop:10}},h('span',{className:'pc-lb'},'Detalle del retiro'+(lg!=='es'?' (en '+LGN+')':'')),h('input',{className:'pc-in',value:(lg==='es'?d.retiro.nota:d.retiro['nota'+suf])||'',placeholder:lg==='es'?'Ej: dirección de bodega, quién entrega, si el cliente trae los paquetes':(d.retiro.nota||''),onChange:function(e){var v=e.target.value;cambiar(function(x){x.retiro['nota'+suf]=v;});}})),
+    h('label',{style:{display:'block',marginTop:10}},h('span',{className:'pc-lb'},'Entregas'+(lg!=='es'?' (en '+LGN+')':'')),h('input',{className:'pc-in',value:txt(d,'entrega',lg),onChange:function(e){var v=e.target.value;cambiar(function(x){x['entrega'+suf]=v;});}})));
 
   var comunas=h('div',{className:'pc-card'},h('div',{className:'pc-h'},'COBERTURA POR COMUNA',h('small',null,'toca una comuna para cambiar: trabajamos → valor diferenciado → no trabajamos')),
     h('div',{style:{display:'flex',gap:12,flexWrap:'wrap',fontSize:12,marginBottom:10}},Object.keys(COL).map(function(k){return h('span',{key:k,style:{display:'inline-flex',alignItems:'center',gap:6,fontWeight:800,color:COL[k][0]}},h('i',{style:{width:10,height:10,borderRadius:3,background:COL[k][0],display:'inline-block'}}),COL[k][1]+' · '+(cont[k]||0));})),
@@ -137,8 +198,8 @@ function Propuestas(p){
         x.e==='dif'?h('input',{value:x.v,placeholder:'valor',inputMode:'decimal',onClick:function(e){e.stopPropagation();},onChange:function(e){var v=num(e.target.value);cambiar(function(y){y.comunas[c].v=v;});},style:{width:70,border:'1px solid '+col+'66',borderRadius:6,padding:'1px 5px',fontFamily:'JetBrains Mono,monospace',fontSize:11.5,textAlign:'right',color:TXT}}):null);})));}));
 
   var condic=h('div',{className:'pc-card'},h('div',{className:'pc-h'},'CONDICIONES Y OBSERVACIONES'),
-    h('span',{className:'pc-lb'},'Condiciones (una por línea, salen como lista en el documento)'),h('textarea',{className:'pc-in',rows:5,value:d.condiciones,onChange:function(e){var v=e.target.value;cambiar(function(x){x.condiciones=v;});}}),
-    h('span',{className:'pc-lb',style:{marginTop:10}},'Observaciones'),h('textarea',{className:'pc-in',rows:3,value:d.notas,placeholder:'Notas para el cliente',onChange:function(e){var v=e.target.value;cambiar(function(x){x.notas=v;});}}));
+    h('span',{className:'pc-lb'},'Condiciones en '+LGN+' (una por línea, salen como lista en el documento)'),h('textarea',{className:'pc-in',rows:5,value:txt(d,'condiciones',lg),onChange:function(e){var v=e.target.value;cambiar(function(x){x['condiciones'+suf]=v;});}}),
+    h('span',{className:'pc-lb',style:{marginTop:10}},'Observaciones en '+LGN),h('textarea',{className:'pc-in',rows:3,value:txt(d,'notas',lg),placeholder:lg==='es'?'Notas para el cliente':(d.notas||'Notas para el cliente'),onChange:function(e){var v=e.target.value;cambiar(function(x){x['notas'+suf]=v;});}}));
 
   var svOn=d.servicios.filter(function(s){return s.on;});var faltan=svOn.filter(function(s){return s.v==='';}).length+Object.keys(d.comunas).filter(function(c){return d.comunas[c].e==='dif'&&d.comunas[c].v==='';}).length;
   var lado=h('div',{style:{position:'sticky',top:12}},h('div',{className:'pc-card',style:{background:'radial-gradient(120% 140% at 0% 0%,#3a3f2c,#1c1f15 60%)',color:'#f3ecd6',border:'none'}},
@@ -150,15 +211,20 @@ function Propuestas(p){
     h('div',{style:{fontSize:11.5,marginTop:10,opacity:.8}},cont.si+' comunas normales · '+cont.dif+' diferenciadas · '+cont.no+' sin cobertura'),
     h('div',{style:{fontSize:11.5,marginTop:4,opacity:.8}},'Valores '+(d.iva==='mas_iva'?'+ IVA':d.iva==='iva_incluido'?'con IVA incluido':'sin IVA')),
     faltan?h('div',{style:{fontSize:12,marginTop:10,color:'#ffb4a8',fontWeight:800}},faltan+' valor(es) por completar'):null,
-    h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:14}},h('button',{className:'pc-btn g',onClick:function(){doc('pdf');}},'Ver / PDF'),h('button',{className:'pc-btn',onClick:function(){doc('html');}},'HTML'),h('button',{className:'pc-btn',onClick:function(){crear(sel);}},'Duplicar'),
-      h('button',{className:'pc-btn',onClick:eliminar,style:{color:borrar?'#fff':ROJO,background:borrar?ROJO:'#fff',borderColor:ROJO}},borrar?'Confirmar eliminar':'Eliminar'))));
+    h('div',{style:{fontSize:11.5,marginTop:4,opacity:.8}},'Documento en '+LGN),
+    h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:14}},h('button',{className:'pc-btn g',onClick:guardarVersion,title:'Guarda esta propuesta como una versión (queda en el historial)'},'Guardar'),h('button',{className:'pc-btn',onClick:function(){doc('pdf');}},'Ver / PDF'),h('button',{className:'pc-btn',onClick:function(){doc('html');}},'HTML'),h('button',{className:'pc-btn',onClick:function(){crear(sel);}},'Duplicar'),
+      esSuper?h('button',{className:'pc-btn',onClick:eliminar,style:{color:borrar?'#fff':ROJO,background:borrar?ROJO:'#fff',borderColor:ROJO}},borrar?'Confirmar eliminar':'Eliminar'):null),
+    h('div',{style:{marginTop:14,borderTop:'1px solid rgba(232,199,102,.2)',paddingTop:10}},h('div',{style:{fontSize:10,letterSpacing:1.4,fontWeight:800,opacity:.65,marginBottom:6}},'VERSIONES GUARDADAS ('+vers.length+')'),
+      vers.length?vers.map(function(v){var f=new Date(v.created_at);return h('div',{key:v.id,style:{display:'flex',alignItems:'center',gap:8,fontSize:12,padding:'4px 0',borderBottom:'1px dashed rgba(232,199,102,.15)'}},
+        h('b',{style:{color:'#e8c766',minWidth:26}},'v'+v.n),h('span',{style:{flex:1,minWidth:0,opacity:.85}},f.toLocaleDateString('es-CL')+' '+f.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+' · '+({es:'ES',en:'EN',zh:'中文'}[v.idioma]||v.idioma)),
+        h('button',{onClick:function(){doc('pdf',v.datos,v.n);},style:{border:'1px solid rgba(232,199,102,.5)',background:'transparent',color:'#f3ecd6',borderRadius:7,padding:'2px 8px',fontSize:11,cursor:'pointer',fontFamily:'inherit'}},'Ver'));}):h('div',{style:{fontSize:11.5,opacity:.65}},'Aprieta Guardar para dejar una versión en el historial (por ejemplo, la que envías al cliente).'))));
 
   return h('div',null,h('style',null,css),
     h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:14}},
       h('button',{className:'pc-btn',onClick:function(){setSel(null);cargar();}},'‹ Propuestas'),
       h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:1.3,color:TXT}},'PROPUESTA ',h('span',{style:{color:ORO}},'COMERCIAL')),
       h('span',{style:{fontSize:11.5,color:SUAVE,marginLeft:'auto'}},guard)),
-    h('div',{className:'pc-lay'},h('div',{style:{minWidth:0}},datosCli,servicios,comunas,retiros,condic),lado));
+    h('div',{className:'pc-lay'},h('div',{style:{minWidth:0}},idiomaEl,datosCli,servicios,comunas,retiros,condic),lado));
 }
 window.Propuestas=Propuestas;
 })();

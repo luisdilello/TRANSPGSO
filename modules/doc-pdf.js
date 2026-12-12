@@ -303,5 +303,7 @@ async function comprobanteEnvio(codigo,ventana,idioma){
   }finally{LG=prev;}
 }
 
-window.__docPDF={metaHTML:metaHTML,seccionHTML:seccionHTML,badgeEstado:badgeEstado,lblEstado:lblEstado,esc:esc,documentoHTML:documentoHTML,informeLibreHTML:informeLibreHTML,comprobanteEnvio:comprobanteEnvio,abrir:abrir,cuerpoHTML:cuerpoHTML};
+// 12-12-2026: arma un documento en otro idioma (es/en/zh) — lo usa Propuestas comerciales.
+function conIdioma(idioma,fn){var prev=LG;LG=(idioma==='en'||idioma==='zh')?idioma:'es';try{return fn();}finally{LG=prev;}}
+window.__docPDF={metaHTML:metaHTML,conIdioma:conIdioma,seccionHTML:seccionHTML,badgeEstado:badgeEstado,lblEstado:lblEstado,esc:esc,documentoHTML:documentoHTML,informeLibreHTML:informeLibreHTML,comprobanteEnvio:comprobanteEnvio,abrir:abrir,cuerpoHTML:cuerpoHTML};
 })();
