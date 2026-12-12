@@ -117,6 +117,26 @@ function Propuestas(p){
     clearTimeout(tm.current);setGuard('Guardando…');tm.current=setTimeout(function(){var upd={cliente:n.cliente,estado:n.estado,datos:n.datos,updated_at:new Date().toISOString()};
       db.from('propuestas_comerciales').update(upd).eq('id',n.id).then(function(r){setGuard(r.error?'No se guardó: '+r.error.message:'Guardado');if(!r.error)setLista(function(l){return (l||[]).map(function(x){return x.id===n.id?Object.assign({},x,upd):x;});});});},600);
     return n;});}
+  // 12-12-2026: pasar la propuesta aceptada a Gestión Clientes (crea el cliente o actualiza sus tarifas).
+  var _pc=useState(false),confCli=_pc[0],setConfCli=_pc[1];
+  function tarifasCliente(d){var neto=function(v){if(v===''||v==null)return null;var n=+v;return d.iva==='iva_incluido'?Math.round(n/1.19*100)/100:n;};
+    var sv={};d.servicios.forEach(function(s){if(s.on)sv[s.k]=neto(s.v);});var c=d.comunas||{};
+    var dif=function(n){return c[n]&&c[n].e==='dif'&&c[n].v!==''?neto(c[n].v):null;};
+    var dias=d.retiro.dias.map(function(v,i){return v?DIAS[i]:null;}).filter(Boolean).join(', ');
+    var o={nombre:String(d.cliente||'').trim().toUpperCase(),tarifa:sv.normal!=null?sv.normal:(sv.flex!=null?sv.flex:0),paga_iva:d.iva!=='exento',activo:true};
+    if(sv['10kg']!=null)o.tarifa_10kg=sv['10kg'];if(sv['18kg']!=null)o.tarifa_18kg=sv['18kg'];if(sv.retiro!=null)o.tarifa_colecta=sv.retiro;
+    if(dif('Colina')!=null)o.tarifa_colina=dif('Colina');if(dif('Padre Hurtado')!=null)o.tarifa_ph=dif('Padre Hurtado');
+    if(d.rut)o.rut=d.rut;if(d.email)o.email=d.email;if(d.telefono)o.telefono=d.telefono;if(d.contacto){o.contacto=d.contacto;o.contacto1_nombre=d.contacto;}if(d.email)o.contacto1_correo=d.email;if(d.telefono)o.contacto1_telefono=d.telefono;
+    if(d.rubro)o.giro=d.rubro;if(d.volumen)o.volumen_diario=String(d.volumen);o.horario_retiro=(dias?dias+' ':'')+(d.retiro.desde||'')+(d.retiro.hasta?'-'+d.retiro.hasta:'');
+    o.obs='Desde propuesta comercial PC-'+String(sel.folio||sel.id).padStart(4,'0')+(d.minimo?' · mínimo diario '+d.minimo:'');return o;}
+  function pasarCliente(){var d=sel.datos;if(!String(d.cliente||'').trim()){toast('Falta el nombre del cliente');return;}
+    var o=tarifasCliente(d);if(!o.tarifa){toast('Falta el valor de la entrega normal');return;}
+    if(!confCli){setConfCli(true);setTimeout(function(){setConfCli(false);},5000);return;}setConfCli(false);
+    db.from('clientes').select('id,nombre').ilike('nombre',o.nombre).limit(1).then(function(r){var ex=(r.data||[])[0];
+      var q=ex?db.from('clientes').update(Object.assign({},o,{nombre:ex.nombre})).eq('id',ex.id).select('id').single():db.from('clientes').insert(o).select('id').single();
+      return q.then(function(x){if(x.error){toast('No se pudo '+(ex?'actualizar':'crear')+' el cliente: '+x.error.message);return;}
+        cambiar(function(y,n){y.cliente_id=x.data.id;y.cliente_en_sistema=new Date().toISOString();if(n.estado!=='aceptada')n.estado='aceptada';});
+        toast(ex?'Cliente '+ex.nombre+' actualizado con las tarifas de la propuesta':'Cliente '+o.nombre+' creado en Gestión Clientes');});});}
   function eliminar(){if(!borrar){setBorrar(true);setTimeout(function(){setBorrar(false);},4000);return;}setBorrar(false);
     db.from('propuestas_comerciales').delete().eq('id',sel.id).then(function(r){if(r.error){toast('No se eliminó: '+r.error.message);return;}setLista(function(l){return l.filter(function(x){return x.id!==sel.id;});});setSel(null);toast('Propuesta eliminada');});}
 
@@ -212,6 +232,10 @@ function Propuestas(p){
     h('div',{style:{fontSize:11.5,marginTop:4,opacity:.8}},'Valores '+(d.iva==='mas_iva'?'+ IVA':d.iva==='iva_incluido'?'con IVA incluido':'sin IVA')),
     faltan?h('div',{style:{fontSize:12,marginTop:10,color:'#ffb4a8',fontWeight:800}},faltan+' valor(es) por completar'):null,
     h('div',{style:{fontSize:11.5,marginTop:4,opacity:.8}},'Documento en '+LGN),
+    (function(){var o=tarifasCliente(d);return h('div',{style:{marginTop:14,padding:'10px 12px',borderRadius:12,background:'rgba(126,224,173,.08)',border:'1px solid rgba(126,224,173,.35)'}},
+      h('div',{style:{fontSize:10,letterSpacing:1.4,fontWeight:800,color:'#7ee0ad',marginBottom:6}},d.cliente_id?'YA ES CLIENTE':'PASAR A CLIENTE'),
+      h('div',{style:{fontSize:11.5,opacity:.85,lineHeight:1.45}},'Tarifa '+(o.tarifa?$$(o.tarifa):'—')+(o.tarifa_10kg!=null?' · +10kg '+$$(o.tarifa_10kg):'')+(o.tarifa_18kg!=null?' · +18kg '+$$(o.tarifa_18kg):'')+(o.tarifa_colina!=null?' · Colina '+$$(o.tarifa_colina):'')+(o.tarifa_ph!=null?' · PH '+$$(o.tarifa_ph):'')+' · '+(o.paga_iva?'con IVA':'sin IVA')+(d.iva==='iva_incluido'?' (valores pasados a neto)':'')),
+      h('button',{className:'pc-btn',onClick:pasarCliente,style:{marginTop:8,background:confCli?'#2e7d4f':'#fff',color:confCli?'#fff':TXT,borderColor:'#2e7d4f'}},confCli?'Confirmar: '+(d.cliente_id?'actualizar tarifas':'crear cliente'):(d.cliente_id?'Actualizar tarifas del cliente':'Crear cliente en el sistema')));})(),
     h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:14}},h('button',{className:'pc-btn g',onClick:guardarVersion,title:'Guarda esta propuesta como una versión (queda en el historial)'},'Guardar'),h('button',{className:'pc-btn',onClick:function(){doc('pdf');}},'Ver / PDF'),h('button',{className:'pc-btn',onClick:function(){doc('html');}},'HTML'),h('button',{className:'pc-btn',onClick:function(){crear(sel);}},'Duplicar'),
       esSuper?h('button',{className:'pc-btn',onClick:eliminar,style:{color:borrar?'#fff':ROJO,background:borrar?ROJO:'#fff',borderColor:ROJO}},borrar?'Confirmar eliminar':'Eliminar'):null),
     h('div',{style:{marginTop:14,borderTop:'1px solid rgba(232,199,102,.2)',paddingTop:10}},h('div',{style:{fontSize:10,letterSpacing:1.4,fontWeight:800,opacity:.65,marginBottom:6}},'VERSIONES GUARDADAS ('+vers.length+')'),
