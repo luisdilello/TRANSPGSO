@@ -563,7 +563,7 @@ function TabProductos(props){
         h('div',{className:'mk-body'},
           h('div',{className:'mk-rub'},rubroDe(p)),
           h('div',{className:'mk-name'},p.nombre),
-          h('div',{className:'mk-pres'},p.presentacion||p.marca||p.descripcion||' '),
+          h('div',{className:'mk-pres'},[p.presentacion,p.marca].filter(Boolean).join(' · ')||' '),
           h('div',{className:'mk-foot'},h('div',{className:'mk-price'},fmtCLP(p.precio),h('small',null,mkUnidadCorta(p.unidad_venta))),h('div',{className:'mk-stock',style:{color:st.c}},st.t))));})),
     sel&&h(FichaProducto,{p:sel,rubro:rubroDe(sel),idx:idxSel,total:lista.length,onClose:function(){setSelId(null);},
       onNav:function(d){var n=lista.length;if(!n)return;setSelId(lista[(idxSel+d+n)%n].id);},onEditar:editar,onToggle:toggleActivo,onDuplicar:duplicar}),
