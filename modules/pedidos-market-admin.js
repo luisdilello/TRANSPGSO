@@ -218,6 +218,11 @@ function TabPedidos(props){
             )
           ),
           abierto&&React.createElement('div',{style:{marginTop:12,paddingTop:12,borderTop:'1px dashed var(--border)'}},
+            p.token&&(function(){var url=(window.__MARKET_BASE||'https://sistema.transpgso.cl/?portal=market&')+'pedido='+p.id+'&t='+p.token;var tel=String(p.comprador_telefono||'').replace(/\D/g,'');if(tel.length===9)tel='56'+tel;
+              return React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:10,fontSize:12}},
+                React.createElement('span',{style:{color:'var(--text-soft)'}},'Seguimiento del comprador:'),
+                React.createElement('button',{className:'action-btn',onClick:function(e){e.stopPropagation();try{navigator.clipboard.writeText(url);toast&&toast('Enlace copiado');}catch(x){}}},'Copiar enlace'),
+                tel.length>=10&&React.createElement('a',{className:'action-btn',href:'https://wa.me/'+tel+'?text='+encodeURIComponent('Hola '+String(p.comprador_nombre||'').split(' ')[0]+', aquí puedes seguir tu pedido Pgso Market N° '+p.id+': '+url),target:'_blank',rel:'noopener',style:{textDecoration:'none'}},'Enviar por WhatsApp'));})(),
             items.length>0&&React.createElement('div',{style:{marginBottom:10}},
               items.map(function(it){
                 return React.createElement('div',{key:it.id,style:{display:'flex',justifyContent:'space-between',fontSize:12,padding:'3px 0'}},
@@ -677,7 +682,10 @@ function TabConfig(props){
     setCargando(true);
     db.from('configuracion').select('*').eq('clave','market_config').maybeSingle().then(function(res){
       var v=(res.data&&res.data.valor)||{};
+      fetch('/modules/market-legales.json?v='+(window.__MODULES_VERSION||'1')).then(function(r){return r.json();}).then(function(def){
+        setConfig(function(c){if(!c)return c;return Object.assign({},c,{empresa:Object.assign({},def.empresa||{},c.empresa||{}),legales:Object.assign({},def.legales||{},c.legales||{})});});},function(){});
       setConfig({
+        _otros:v,empresa:v.empresa||{},legales:v.legales||{},
         tiendaAbierta:v.tiendaAbierta!==false,
         mensajeCerrado:v.mensajeCerrado||'',
         datosBancarios:Object.assign({banco:'',tipoCuenta:'',numero:'',rut:'',titular:'',email:''},v.datosBancarios||{})
@@ -687,10 +695,12 @@ function TabConfig(props){
   }
   function guardar(){
     setGuardando(true);
-    db.from('configuracion').update({valor:config,updated_at:new Date().toISOString()}).eq('clave','market_config').select().then(function(res){
+    var val=Object.assign({},config._otros||{},config);delete val._otros;
+    val.legales=Object.assign({},val.legales||{},{actualizado:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Santiago'})});
+    db.from('configuracion').update({valor:val,updated_at:new Date().toISOString()}).eq('clave','market_config').select().then(function(res){
       setGuardando(false);
-      if(res.error){toast&&toast('⚠ No se pudo guardar la configuración');return;}
-      toast&&toast('✓ Configuración guardada');
+      if(res.error){toast&&toast('No se pudo guardar la configuración');return;}
+      toast&&toast('Configuración guardada');
     });
   }
   function setBanco(campo,valor){
@@ -700,7 +710,7 @@ function TabConfig(props){
   if(cargando||!config)return React.createElement('div',{style:{textAlign:'center',padding:'60px 20px',color:'var(--text-soft)'}},'Cargando configuración...');
 
   return React.createElement('div',{className:'panel'},
-    React.createElement('div',{className:'panel-title'},'⚙ Configuración de Pgso Market'),
+    React.createElement('div',{className:'panel-title'},'Configuración de Pgso Market'),
     React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,marginBottom:16,padding:'12px 16px',background:config.tiendaAbierta?'rgba(46,125,79,0.08)':'rgba(176,48,48,0.08)',borderRadius:10}},
       React.createElement('input',{type:'checkbox',checked:config.tiendaAbierta,onChange:function(e){setConfig(Object.assign({},config,{tiendaAbierta:e.target.checked}));},id:'tienda-abierta'}),
       React.createElement('label',{htmlFor:'tienda-abierta',style:{fontWeight:700,fontSize:13}},config.tiendaAbierta?'Tienda ABIERTA -- el público puede hacer pedidos':'Tienda CERRADA -- el catálogo se ve pero no se pueden generar pedidos')
@@ -709,7 +719,7 @@ function TabConfig(props){
       React.createElement('label',{className:'form-label'},'Mensaje que verán los compradores'),
       React.createElement('input',{className:'form-input',value:config.mensajeCerrado,onChange:function(e){setConfig(Object.assign({},config,{mensajeCerrado:e.target.value}));},placeholder:'Ej: Volvemos a recibir pedidos el lunes.'})
     ),
-    React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'16px 0 10px',color:'var(--dark)'}},'💳 Datos bancarios (se muestran al comprador al pagar)'),
+    React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'16px 0 10px',color:'var(--dark)'}},'Datos bancarios (se muestran al comprador al pagar)'),
     React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
       [['banco','Banco'],['tipoCuenta','Tipo de cuenta'],['numero','N° de cuenta'],['rut','RUT'],['titular','Titular'],['email','Email de aviso (opcional)']].map(function(f){
         return React.createElement('div',{className:'form-group',key:f[0]},
@@ -718,6 +728,16 @@ function TabConfig(props){
         );
       })
     ),
+    React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'22px 0 10px',color:'var(--dark)'}},'Datos de la empresa (pie de la tienda y seguimiento)'),
+    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
+      [['razon','Razón social'],['rut','RUT'],['direccion','Dirección'],['email','Email de contacto'],['telefono','Teléfono'],['whatsapp','WhatsApp (solo números, ej: 56912345678)'],['instagram','Instagram (sin @)'],['despacho','Frase de despacho (se muestra en la tienda)']].map(function(f){
+        return React.createElement('div',{className:'form-group',key:f[0]},React.createElement('label',{className:'form-label'},f[1]),
+          React.createElement('input',{className:'form-input',value:(config.empresa||{})[f[0]]||'',onChange:function(e){var v=e.target.value;setConfig(function(c){var em=Object.assign({},c.empresa||{});em[f[0]]=v;return Object.assign({},c,{empresa:em});});}}));})),
+    React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'22px 0 4px',color:'var(--dark)'}},'Textos legales de la tienda'),
+    React.createElement('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginBottom:10}},'El comprador debe aceptarlos antes de confirmar su pedido. Conviene que un abogado los revise.'),
+    [['terminos','Términos y condiciones'],['despacho','Despacho y devoluciones'],['privacidad','Política de privacidad']].map(function(f){
+      return React.createElement('div',{className:'form-group',key:f[0],style:{marginBottom:12}},React.createElement('label',{className:'form-label'},f[1]),
+        React.createElement('textarea',{className:'form-input',rows:10,value:(config.legales||{})[f[0]]||'',style:{width:'100%',resize:'vertical',fontFamily:'inherit',lineHeight:1.5},onChange:function(e){var v=e.target.value;setConfig(function(c){var lg=Object.assign({},c.legales||{});lg[f[0]]=v;return Object.assign({},c,{legales:lg});});}}));}),
     React.createElement('div',{style:{display:'flex',justifyContent:'flex-end',marginTop:16}},
       React.createElement('button',{className:'btn-primary',disabled:guardando,onClick:guardar,style:{padding:'10px 24px'}},guardando?'Guardando...':'Guardar configuración')
     )
