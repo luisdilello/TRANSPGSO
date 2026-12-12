@@ -61,7 +61,7 @@ function PedidosMarketAdmin(props){
 
   return React.createElement('div',null,
     React.createElement('div',{style:{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}},
-      [['pedidos','📋 Pedidos'],['productos','🥬 Productos'],['rubros','🗂 Rubros'],['config','⚙ Configuración']].map(function(t){
+      [['pedidos','Pedidos'],['productos','Catálogo'],['rubros','Rubros'],['config','Configuración']].map(function(t){
         return React.createElement('button',{key:t[0],onClick:function(){setSubTab(t[0]);},style:{padding:'10px 18px',fontSize:12,fontWeight:700,letterSpacing:0.5,textTransform:'uppercase',background:'none',border:'none',borderBottom:'3px solid '+(subTab===t[0]?'var(--gold)':'transparent'),color:subTab===t[0]?'var(--gold)':'var(--text-mid)',cursor:'pointer'}},t[1]);
       })
     ),
@@ -247,235 +247,362 @@ function TabPedidos(props){
 // ═══════════════════════════════════════════════════════════════════════
 // TAB: PRODUCTOS
 // ═══════════════════════════════════════════════════════════════════════
+// 12-12-2026: catálogo de productos rediseñado. Grilla tipo catálogo profesional con buscador,
+// filtros por rubro/estado y orden; al hacer clic en un producto se abre su ficha con la foto en
+// tamaño completo (zoom y pantalla completa), galería, ficha técnica y ventas. Crear/editar se hace
+// en un panel aparte (mismos datos de siempre + código, marca, origen, presentación, características y fotos extra).
+var MK_CSS=''+
+'.mk-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}'+
+'.mk-h1{font-family:"Bebas Neue",sans-serif;font-size:30px;letter-spacing:1.5px;color:var(--dark);line-height:1}'+
+'.mk-sub{font-size:12px;color:var(--text-soft);margin-top:3px}'+
+'.mk-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}'+
+'.mk-kpi{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px}'+
+'.mk-kpi b{display:block;font-family:"Bebas Neue",sans-serif;font-size:28px;line-height:1;color:var(--dark)}'+
+'.mk-kpi span{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-soft)}'+
+'.mk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin-bottom:12px}'+
+'.mk-search{flex:1 1 220px;min-width:0;height:38px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;font-size:13px;background:var(--cream)}'+
+'.mk-sel{height:38px;border:1px solid var(--border);border-radius:10px;padding:0 10px;font:inherit;font-size:12.5px;background:#fff}'+
+'.mk-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}'+
+'.mk-chip{padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:#fff;font:inherit;font-size:12px;font-weight:700;color:var(--dark);cursor:pointer;white-space:nowrap}'+
+'.mk-chip.on{background:var(--dark);color:#f7dd8c;border-color:var(--dark)}'+
+'.mk-chip i{font-style:normal;opacity:.6;margin-left:6px;font-weight:600}'+
+'.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}'+
+'.mk-card{position:relative;background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s,border-color .18s;text-align:left;padding:0;font:inherit;color:inherit}'+
+'.mk-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(43,46,32,.13);border-color:var(--gold-border,#C8A84B)}'+
+'.mk-card:focus-visible{outline:2px solid #C8A84B;outline-offset:2px}'+
+'.mk-img{position:relative;aspect-ratio:1/1;background:#f6f4ee;overflow:hidden}'+
+'.mk-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}'+
+'.mk-card:hover .mk-img img{transform:scale(1.05)}'+
+'.mk-noimg{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:"Bebas Neue";font-size:44px;color:rgba(43,46,32,.18);letter-spacing:2px}'+
+'.mk-tag{position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;background:rgba(255,255,255,.94);box-shadow:0 2px 6px rgba(0,0,0,.08)}'+
+'.mk-tag.r{left:auto;right:10px}'+
+'.mk-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:3px;flex:1}'+
+'.mk-rub{font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#a08530}'+
+'.mk-name{font-weight:700;font-size:14.5px;color:var(--dark);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}'+
+'.mk-pres{font-size:11.5px;color:var(--text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.mk-foot{display:flex;align-items:flex-end;justify-content:space-between;margin-top:auto;padding-top:8px;gap:8px}'+
+'.mk-price{font-family:"Bebas Neue",sans-serif;font-size:25px;letter-spacing:.5px;color:var(--dark);line-height:1}'+
+'.mk-price small{font-family:inherit;font-size:12px;color:var(--text-soft);margin-left:4px;font-weight:600}'+
+'.mk-stock{font-size:11px;font-weight:700;white-space:nowrap}'+
+'.mk-ov{position:fixed;inset:0;z-index:9998;background:rgba(20,22,15,.62);display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow-y:auto;backdrop-filter:blur(3px)}'+
+'.mk-fic{width:100%;max-width:1060px;background:#fff;border-radius:20px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);box-shadow:0 30px 70px rgba(0,0,0,.35);animation:mkIn .25s ease-out}'+
+'@keyframes mkIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}'+
+'.mk-vis{background:#f6f4ee;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}'+
+'.mk-zoom{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#fff;cursor:zoom-in}'+
+'.mk-zoom img{width:100%;height:100%;object-fit:contain;display:block;transition:transform .15s ease-out}'+
+'.mk-zoom.z{cursor:zoom-out}.mk-zoom.z img{transform:scale(2.4)}'+
+'.mk-thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}'+
+'.mk-thumbs button{flex:0 0 64px;height:64px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:#fff;cursor:pointer}'+
+'.mk-thumbs button.on{border-color:#C8A84B}.mk-thumbs img{width:100%;height:100%;object-fit:cover;display:block}'+
+'.mk-info{padding:24px 26px;display:flex;flex-direction:column;gap:14px;min-width:0}'+
+'.mk-tit{font-family:"Bebas Neue",sans-serif;font-size:36px;letter-spacing:1px;line-height:1;color:var(--dark)}'+
+'.mk-big{font-family:"Bebas Neue",sans-serif;font-size:42px;line-height:1;color:var(--dark)}'+
+'.mk-desc{font-size:13.5px;line-height:1.6;color:#4a4d3c;white-space:pre-line}'+
+'.mk-sec{font-size:10.5px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-soft);margin-bottom:6px}'+
+'.mk-tab{width:100%;border-collapse:collapse;font-size:12.5px}'+
+'.mk-tab td{padding:8px 0;border-top:1px solid var(--border);vertical-align:top}'+
+'.mk-tab td:first-child{color:var(--text-soft);width:42%}.mk-tab td:last-child{font-weight:700;color:var(--dark)}'+
+'.mk-feat{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}'+
+'.mk-feat li{font-size:13px;color:#3d402f;padding-left:18px;position:relative}'+
+'.mk-feat li:before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:50%;background:#C8A84B}'+
+'.mk-sales{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}'+
+'.mk-sales div{background:var(--cream);border-radius:12px;padding:10px}'+
+'.mk-sales b{display:block;font-family:"Bebas Neue";font-size:24px;line-height:1;color:var(--dark)}'+
+'.mk-sales span{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--text-soft)}'+
+'.mk-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}'+
+'.mk-btn{height:40px;padding:0 18px;border-radius:11px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--dark)}'+
+'.mk-btn.p{background:var(--dark);color:#f7dd8c;border-color:var(--dark)}'+
+'.mk-btn.g{background:linear-gradient(180deg,#e3c46a,#C8A84B);color:#1f2116;border-color:#b8973c}'+
+'.mk-x{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer;font-size:20px;line-height:38px;color:var(--dark);z-index:3}'+
+'.mk-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer;font-size:20px;color:var(--dark);z-index:2}'+
+'.mk-full{position:fixed;inset:0;z-index:10000;background:#0c0d09;display:flex;align-items:center;justify-content:center;cursor:zoom-out}'+
+'.mk-full img{max-width:96vw;max-height:94vh;object-fit:contain}'+
+'.mk-ed{width:100%;max-width:860px;background:#fff;border-radius:20px;padding:22px 24px;box-shadow:0 30px 70px rgba(0,0,0,.35);animation:mkIn .25s ease-out}'+
+'.mk-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}'+
+'.mk-f label{display:flex;flex-direction:column;gap:5px;font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--text-soft);min-width:0}'+
+'.mk-f input,.mk-f select,.mk-f textarea{height:40px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--dark);background:#fff;min-width:0}'+
+'.mk-f textarea{height:auto;padding:10px 12px;resize:vertical}'+
+'.mk-f .s2{grid-column:span 2}'+
+'.mk-ph{display:flex;gap:8px;flex-wrap:wrap}'+
+'.mk-ph div{position:relative;width:84px;height:84px;border-radius:12px;overflow:hidden;border:1px solid var(--border)}'+
+'.mk-ph img{width:100%;height:100%;object-fit:cover}'+
+'.mk-ph button{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:13px;line-height:22px;padding:0}'+
+'.mk-ph .pr{position:absolute;left:4px;bottom:4px;font-size:9px;font-weight:900;background:#C8A84B;color:#1f2116;padding:1px 6px;border-radius:6px}'+
+'@media (max-width:820px){.mk-fic{grid-template-columns:1fr}.mk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mk-info{padding:18px}.mk-f{grid-template-columns:1fr}.mk-f .s2{grid-column:auto}.mk-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.mk-ov{padding:0}.mk-fic,.mk-ed{border-radius:0;min-height:100%}}';
+
+function mkFotos(p){var a=[];if(p&&p.foto_url)a.push(p.foto_url);((p&&p.fotos)||[]).forEach(function(u){if(u&&a.indexOf(u)<0)a.push(u);});return a;}
+function mkUnidad(u){return u==='kg'?'por kg':u==='paquete'?'por paquete':'por unidad';}
+function mkUnidadCorta(u){return u==='kg'?'/kg':u==='paquete'?'/paquete':'c/u';}
+function mkCant(n){var v=+n||0;return (Math.round(v*10)/10).toLocaleString('es-CL');}
+function mkFecha(iso){if(!iso)return '—';try{return new Date(iso).toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'numeric',timeZone:'America/Santiago'});}catch(e){return '—';}}
+function mkStock(p){var s=+p.stock_disponible||0;if(s<=0)return {t:'Sin stock',c:'var(--danger)'};if(s<=5)return {t:'Quedan '+mkCant(s),c:'#b07d10'};return {t:'Stock '+mkCant(s),c:'var(--success)'};}
+
+function FichaProducto(props){
+  var p=props.p,h=React.createElement;
+  var fotos=mkFotos(p);
+  var _i=useState(0),iFoto=_i[0],setIFoto=_i[1];
+  var _z=useState(false),zoom=_z[0],setZoom=_z[1];
+  var _o=useState('50% 50%'),orig=_o[0],setOrig=_o[1];
+  var _f=useState(false),full=_f[0],setFull=_f[1];
+  var _v=useState(null),ventas=_v[0],setVentas=_v[1];
+  useEffect(function(){setIFoto(0);setZoom(false);setVentas(null);
+    db.from('items_pedido').select('cantidad,subtotal,pedido_id,pedidos_market(estado_pago,created_at)').eq('producto_id',p.id).limit(2000).then(function(r){
+      var L=((r&&r.data)||[]).filter(function(x){return x.pedidos_market&&x.pedidos_market.estado_pago==='confirmado';});
+      var ult=L.reduce(function(m,x){var t=x.pedidos_market.created_at;return !m||t>m?t:m;},null);
+      setVentas({uni:L.reduce(function(s,x){return s+(+x.cantidad||0);},0),monto:L.reduce(function(s,x){return s+(+x.subtotal||0);},0),pedidos:L.length,ult:ult});
+    },function(){setVentas({uni:0,monto:0,pedidos:0,ult:null});});
+  },[p.id]);
+  useEffect(function(){function k(e){if(full){if(e.key==='Escape')setFull(false);return;}
+      if(e.key==='Escape')props.onClose();else if(e.key==='ArrowRight')props.onNav(1);else if(e.key==='ArrowLeft')props.onNav(-1);}
+    window.addEventListener('keydown',k);var ov=document.body.style.overflow;document.body.style.overflow='hidden';
+    return function(){window.removeEventListener('keydown',k);document.body.style.overflow=ov;};},[full,p.id]);
+  var foto=fotos[iFoto]||'';var st=mkStock(p);
+  var carac=String(p.caracteristicas||'').split(/\n+/).map(function(s){return s.replace(/^[-•*\s]+/,'').trim();}).filter(Boolean);
+  var filas=[['Código',p.codigo],['Rubro',props.rubro],['Marca',p.marca],['Origen',p.origen],['Presentación',p.presentacion],['Unidad de venta',mkUnidad(p.unidad_venta).replace('por ','Por ')],['Stock disponible',mkCant(p.stock_disponible)],['Estado en la tienda',p.activo?'Visible':'Oculto'],['Creado',mkFecha(p.created_at)],['Última actualización',mkFecha(p.updated_at)]].filter(function(f){return f[1]!=null&&f[1]!=='';});
+  function mover(e){var r=e.currentTarget.getBoundingClientRect();setOrig(((e.clientX-r.left)/r.width*100).toFixed(1)+'% '+((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}
+  return h('div',{className:'mk-ov',onClick:function(e){if(e.target===e.currentTarget)props.onClose();}},
+    h('div',{className:'mk-fic',style:{position:'relative'}},
+      h('button',{className:'mk-x',onClick:props.onClose,title:'Cerrar (Esc)'},'×'),
+      h('div',{className:'mk-vis'},
+        h('div',{style:{position:'relative'}},
+          foto?h('div',{className:'mk-zoom'+(zoom?' z':''),onClick:function(e){mover(e);setZoom(!zoom);},onMouseMove:zoom?mover:undefined},
+              h('img',{src:foto,alt:p.nombre,style:{transformOrigin:orig}})):
+            h('div',{className:'mk-zoom',style:{cursor:'default'}},h('div',{className:'mk-noimg'},'SIN FOTO')),
+          props.total>1&&h('button',{className:'mk-nav',style:{left:10},onClick:function(){props.onNav(-1);},title:'Anterior'},'‹'),
+          props.total>1&&h('button',{className:'mk-nav',style:{right:10},onClick:function(){props.onNav(1);},title:'Siguiente'},'›')),
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,fontSize:11.5,color:'var(--text-soft)'}},
+          h('span',null,foto?(zoom?'Mueve el mouse para recorrer la foto':'Haz clic en la foto para acercar'):''),
+          foto&&h('button',{className:'mk-btn',style:{height:32,padding:'0 12px',fontSize:12},onClick:function(){setFull(true);}},'Pantalla completa')),
+        fotos.length>1&&h('div',{className:'mk-thumbs'},fotos.map(function(u,i){return h('button',{key:u,className:i===iFoto?'on':'',onClick:function(){setIFoto(i);setZoom(false);}},h('img',{src:u,alt:''}));}))),
+      h('div',{className:'mk-info'},
+        h('div',null,
+          h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:8}},
+            h('span',{className:'mk-rub'},props.rubro),
+            p.destacado&&h('span',{className:'badge',style:{background:'rgba(200,168,75,.16)',color:'#8a6d1f'}},'Destacado'),
+            h('span',{className:'badge',style:{background:p.activo?'rgba(46,125,79,0.1)':'rgba(176,48,48,0.1)',color:p.activo?'var(--success)':'var(--danger)'}},p.activo?'Visible en la tienda':'Oculto')),
+          h('div',{className:'mk-tit'},p.nombre),
+          (p.marca||p.presentacion)&&h('div',{style:{fontSize:13,color:'var(--text-soft)',marginTop:4}},[p.marca,p.presentacion].filter(Boolean).join(' · '))),
+        h('div',{style:{display:'flex',alignItems:'flex-end',gap:12,flexWrap:'wrap'}},
+          h('div',{className:'mk-big'},fmtCLP(p.precio)),
+          h('div',{style:{fontSize:13,color:'var(--text-soft)',paddingBottom:5}},mkUnidad(p.unidad_venta)+' · IVA incluido'),
+          h('div',{className:'mk-stock',style:{color:st.c,paddingBottom:6,marginLeft:'auto'}},st.t)),
+        p.descripcion?h('div',{className:'mk-desc'},p.descripcion):h('div',{className:'mk-desc',style:{color:'var(--text-soft)',fontStyle:'italic'}},'Sin descripción. Agrégala en Editar para completar la ficha.'),
+        carac.length>0&&h('div',null,h('div',{className:'mk-sec'},'Características'),h('ul',{className:'mk-feat'},carac.map(function(c,i){return h('li',{key:i},c);}))),
+        h('div',null,h('div',{className:'mk-sec'},'Ficha técnica'),h('table',{className:'mk-tab'},h('tbody',null,filas.map(function(f){return h('tr',{key:f[0]},h('td',null,f[0]),h('td',null,f[1]));})))),
+        h('div',null,h('div',{className:'mk-sec'},'Ventas confirmadas'),
+          ventas==null?h('div',{style:{fontSize:12,color:'var(--text-soft)'}},'Cargando…'):
+          h('div',{className:'mk-sales'},
+            h('div',null,h('b',null,mkCant(ventas.uni)),h('span',null,p.unidad_venta==='kg'?'kg vendidos':'vendidos')),
+            h('div',null,h('b',null,ventas.pedidos),h('span',null,'pedidos')),
+            h('div',null,h('b',null,fmtCLP(ventas.monto)),h('span',null,'vendido'))),
+          ventas&&ventas.ult&&h('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginTop:6}},'Última venta: '+mkFecha(ventas.ult))),
+        h('div',{className:'mk-acts'},
+          h('button',{className:'mk-btn p',onClick:function(){props.onEditar(p);}},'Editar producto'),
+          h('button',{className:'mk-btn',onClick:function(){props.onToggle(p);}},p.activo?'Ocultar de la tienda':'Mostrar en la tienda'),
+          h('button',{className:'mk-btn',onClick:function(){props.onDuplicar(p);}},'Duplicar'),
+          h('div',{style:{marginLeft:'auto',fontSize:11.5,color:'var(--text-soft)',alignSelf:'center'}},(props.idx+1)+' de '+props.total)))),
+    full&&foto&&h('div',{className:'mk-full',onClick:function(){setFull(false);}},h('img',{src:foto,alt:p.nombre}),
+      h('button',{className:'mk-x',style:{position:'fixed'},onClick:function(){setFull(false);}},'×')));
+}
+
 function TabProductos(props){
-  var toast=props.toast;
+  var toast=props.toast,h=React.createElement;
   var _productos=useState([]),productos=_productos[0],setProductos=_productos[1];
   var _rubros=useState([]),rubros=_rubros[0],setRubros=_rubros[1];
   var _cargando=useState(true),cargando=_cargando[0],setCargando=_cargando[1];
-  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:''};
-  var _form=useState(vacio),form=_form[0],setForm=_form[1];
+  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:'',fotos:[],codigo:'',marca:'',origen:'',presentacion:'',caracteristicas:'',destacado:false};
+  var _form=useState(null),form=_form[0],setFormRaw=_form[1];
+  function setForm(v){setFormRaw(v);}
   var _guardando=useState(false),guardando=_guardando[0],setGuardando=_guardando[1];
   var _subiendoFoto=useState(false),subiendoFoto=_subiendoFoto[0],setSubiendoFoto=_subiendoFoto[1];
-  // Generador de foto de producto con IA (OpenAI gpt-image-1 vía Edge Function 'generar-imagen-producto').
-  // Requiere que el secreto OPENAI_API_KEY esté configurado en Supabase -- si falta, la función
-  // devuelve un error claro que se muestra en el toast, no rompe el resto del formulario.
   var _iaAbierto=useState(false),iaAbierto=_iaAbierto[0],setIaAbierto=_iaAbierto[1];
   var _iaPrompt=useState(''),iaPrompt=_iaPrompt[0],setIaPrompt=_iaPrompt[1];
   var _iaGenerando=useState(false),iaGenerando=_iaGenerando[0],setIaGenerando=_iaGenerando[1];
   var _iaPreview=useState(''),iaPreview=_iaPreview[0],setIaPreview=_iaPreview[1];
   var _iaFotoPrevia=useState(''),iaFotoPrevia=_iaFotoPrevia[0],setIaFotoPrevia=_iaFotoPrevia[1];
+  var _q=useState(''),q=_q[0],setQ=_q[1];
+  var _rub=useState('todos'),fRub=_rub[0],setFRub=_rub[1];
+  var _est=useState('todos'),fEst=_est[0],setFEst=_est[1];
+  var _ord=useState('nombre'),orden=_ord[0],setOrden=_ord[1];
+  var _sel=useState(null),selId=_sel[0],setSelId=_sel[1];
 
   useEffect(function(){cargar();},[]);
   function cargar(){
-    setCargando(true);
-    Promise.all([
-      db.from('rubros').select('*').order('orden'),
-      db.from('productos').select('*').order('nombre')
-    ]).then(function(res){
-      setRubros((res[0].data)||[]);
-      setProductos((res[1].data)||[]);
-      setCargando(false);
-    });
+    return Promise.all([db.from('rubros').select('*').order('orden'),db.from('productos').select('*').order('nombre')]).then(function(res){
+      setRubros((res[0].data)||[]);setProductos((res[1].data)||[]);setCargando(false);});
   }
+  function rubroDe(p){return (rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre||'Sin rubro';}
 
-  function subirFoto(file){
-    setSubiendoFoto(true);
-    var nombreArchivo='producto_'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    db.storage.from('market-productos').upload(nombreArchivo,file,{cacheControl:'3600',upsert:false}).then(function(res){
-      setSubiendoFoto(false);
-      if(res.error){toast&&toast('⚠ No se pudo subir la foto');return;}
-      var pub=db.storage.from('market-productos').getPublicUrl(nombreArchivo);
-      setForm(function(f){return Object.assign({},f,{foto_url:(pub&&pub.data&&pub.data.publicUrl)||''});});
-    });
+  function subirArchivo(file){
+    var nombreArchivo='producto_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    return db.storage.from('market-productos').upload(nombreArchivo,file,{cacheControl:'31536000',upsert:false}).then(function(res){
+      if(res.error)throw res.error;var pub=db.storage.from('market-productos').getPublicUrl(nombreArchivo);return (pub&&pub.data&&pub.data.publicUrl)||'';});
   }
+  function subirFotos(files){
+    var L=[].slice.call(files||[]);if(!L.length)return;setSubiendoFoto(true);
+    Promise.all(L.map(subirArchivo)).then(function(urls){setSubiendoFoto(false);urls=urls.filter(Boolean);
+      setFormRaw(function(f){var n=Object.assign({},f);var todas=mkFotos(f).concat(urls);n.foto_url=todas[0]||'';n.fotos=todas.slice(1);return n;});
+    },function(){setSubiendoFoto(false);toast&&toast('No se pudo subir la foto');});
+  }
+  function quitarFoto(u){setFormRaw(function(f){var todas=mkFotos(f).filter(function(x){return x!==u;});return Object.assign({},f,{foto_url:todas[0]||'',fotos:todas.slice(1)});});}
+  function hacerPrincipal(u){setFormRaw(function(f){var todas=[u].concat(mkFotos(f).filter(function(x){return x!==u;}));return Object.assign({},f,{foto_url:todas[0],fotos:todas.slice(1)});});}
 
   function construirPromptIA(){
     var rubroNombre=(rubros.find(function(r){return String(r.id)===String(form.rubro_id);})||{}).nombre||'';
-    var partes=['Fotografía de producto estilo catálogo de tienda online de productos frescos, fondo blanco liso, luz natural suave, alta resolución, sin texto ni marcas de agua ni manos ni personas.'];
-    partes.push('Producto: '+(form.nombre.trim()||'producto de la tienda')+(rubroNombre?' ('+rubroNombre+')':'')+'.');
+    var partes=['Fotografía de producto estilo catálogo profesional de tienda online, fondo blanco liso, luz natural suave, alta resolución, producto centrado y completo, sin texto ni marcas de agua ni manos ni personas.'];
+    partes.push('Producto: '+(form.nombre.trim()||'producto de la tienda')+(rubroNombre?' ('+rubroNombre+')':'')+(form.presentacion?', '+form.presentacion:'')+'.');
     if(form.descripcion.trim())partes.push(form.descripcion.trim()+'.');
     return partes.join(' ');
   }
   function abrirGeneradorIA(){
-    if(!form.nombre.trim()){toast&&toast('⚠ Escribe primero el nombre del producto');return;}
-    setIaFotoPrevia(form.foto_url||'');
-    setIaPrompt(construirPromptIA());
-    setIaPreview('');
-    setIaAbierto(true);
+    if(!form.nombre.trim()){toast&&toast('Escribe primero el nombre del producto');return;}
+    setIaFotoPrevia(form.foto_url||'');setIaPrompt(construirPromptIA());setIaPreview('');setIaAbierto(true);
   }
   function generarImagenIA(){
-    if(!iaPrompt.trim()){toast&&toast('⚠ Escribe una descripción para generar la imagen');return;}
-    setIaGenerando(true);
-    setIaPreview('');
+    if(!iaPrompt.trim()){toast&&toast('Escribe una descripción para generar la imagen');return;}
+    setIaGenerando(true);setIaPreview('');
     db.functions.invoke('generar-imagen-producto',{body:{prompt:iaPrompt.trim()}}).then(function(res){
       setIaGenerando(false);
-      var data=res&&res.data;
-      var err=(res&&res.error)||(data&&data.error);
+      var data=res&&res.data;var err=(res&&res.error)||(data&&data.error);
       if(err||!data||!data.url){
-        // 03-12-2026: leer el mensaje real de la función (antes salía "non-2xx status code").
         var mostrar=function(m){m=String(m||'No se pudo generar la imagen');
           if(/billing|hard limit|quota|insufficient/i.test(m))m='La cuenta de OpenAI se quedó sin saldo o llegó a su límite de gasto. Hay que recargar en platform.openai.com > Billing.';
           else if(/verif/i.test(m))m='OpenAI pide verificar la organización para generar imágenes (platform.openai.com > Settings > Organization).';
           else if(/safety|policy|rejected/i.test(m))m='OpenAI rechazó la descripción. Cambia el texto y vuelve a intentar.';
-          toast&&toast('⚠ '+m);};
+          toast&&toast(m);};
         if(data&&data.error){mostrar(data.error);return;}
         var ctx=err&&err.context;
         if(ctx&&typeof ctx.json==='function'){ctx.json().then(function(j){mostrar(j&&j.error);},function(){mostrar(err&&err.message);});}
         else mostrar(err&&err.message);
         return;
       }
-      // Se adjunta automáticamente al producto apenas se genera, para que no quede
-      // huérfana en el storage si el admin pasa directo a "Crear producto" sin
-      // apretar un botón de confirmación aparte.
       setIaPreview(data.url);
-      setForm(function(f){return Object.assign({},f,{foto_url:data.url});});
-      toast&&toast('✓ Imagen generada y asociada al producto');
-    }).catch(function(e){
-      setIaGenerando(false);
-      toast&&toast('⚠ '+((e&&e.message)||'No se pudo generar la imagen'));
-    });
+      setFormRaw(function(f){var todas=[data.url].concat(mkFotos(f).filter(function(x){return x!==iaPreview;}));return Object.assign({},f,{foto_url:todas[0],fotos:todas.slice(1)});});
+      toast&&toast('Foto generada y agregada al producto');
+    }).catch(function(e){setIaGenerando(false);toast&&toast((e&&e.message)||'No se pudo generar la imagen');});
   }
-  function cerrarGeneradorIA(){
-    setIaAbierto(false);
-    setIaPreview('');
-  }
+  function cerrarGeneradorIA(){setIaAbierto(false);setIaPreview('');}
   function cancelarGeneradorIA(){
-    // Revierte a la foto que estaba antes de abrir el generador (si el admin no quiere
-    // quedarse con la última imagen generada).
-    setForm(function(f){return Object.assign({},f,{foto_url:iaFotoPrevia});});
-    setIaAbierto(false);
-    setIaPreview('');
+    if(iaPreview)setFormRaw(function(f){var todas=mkFotos(f).filter(function(x){return x!==iaPreview;});return Object.assign({},f,{foto_url:todas[0]||'',fotos:todas.slice(1)});});
+    setIaAbierto(false);setIaPreview('');
   }
 
   function guardar(){
-    if(!form.nombre.trim()||!form.rubro_id||!form.precio){
-      toast&&toast('⚠ Completa nombre, rubro y precio');
-      return;
-    }
+    if(!form.nombre.trim()||!form.rubro_id||!form.precio){toast&&toast('Completa nombre, rubro y precio');return;}
     setGuardando(true);
+    var t=function(v){v=String(v==null?'':v).trim();return v||null;};
     var payload={
-      nombre:form.nombre.trim(),descripcion:form.descripcion.trim()||null,
-      rubro_id:Number(form.rubro_id),precio:Number(form.precio)||0,
-      unidad_venta:form.unidad_venta,stock_disponible:Number(form.stock_disponible)||0,
-      activo:!!form.activo,foto_url:form.foto_url||null,updated_at:new Date().toISOString()
+      nombre:form.nombre.trim(),descripcion:t(form.descripcion),rubro_id:Number(form.rubro_id),precio:Number(form.precio)||0,
+      unidad_venta:form.unidad_venta,stock_disponible:Number(form.stock_disponible)||0,activo:!!form.activo,
+      foto_url:form.foto_url||null,fotos:form.fotos||[],codigo:t(form.codigo),marca:t(form.marca),origen:t(form.origen),
+      presentacion:t(form.presentacion),caracteristicas:t(form.caracteristicas),destacado:!!form.destacado,updated_at:new Date().toISOString()
     };
-    var q=form.id?db.from('productos').update(payload).eq('id',form.id):db.from('productos').insert(payload);
-    q.select().then(function(res){
+    var q2=form.id?db.from('productos').update(payload).eq('id',form.id):db.from('productos').insert(payload);
+    q2.select().then(function(res){
       setGuardando(false);
-      if(res.error){toast&&toast('⚠ No se pudo guardar el producto');return;}
-      toast&&toast('✓ Producto guardado');
-      setForm(vacio);
-      cargar();
+      if(res.error){toast&&toast('No se pudo guardar el producto: '+res.error.message);return;}
+      toast&&toast('Producto guardado');
+      var nuevo=res.data&&res.data[0];setFormRaw(null);setIaAbierto(false);
+      cargar().then(function(){if(nuevo)setSelId(nuevo.id);});
     });
   }
-
   function editar(p){
-    setForm({id:p.id,nombre:p.nombre,descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta,stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||''});
-    window.scrollTo({top:0,behavior:'smooth'});
+    setIaAbierto(false);setIaPreview('');
+    setFormRaw(Object.assign({},vacio,{id:p.id,nombre:p.nombre||'',descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta||'unidad',stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||'',fotos:p.fotos||[],codigo:p.codigo||'',marca:p.marca||'',origen:p.origen||'',presentacion:p.presentacion||'',caracteristicas:p.caracteristicas||'',destacado:!!p.destacado}));
+    setSelId(null);
   }
+  function duplicar(p){editar(p);setFormRaw(function(f){return Object.assign({},f,{id:null,nombre:f.nombre+' (copia)',codigo:''});});}
   function toggleActivo(p){
-    db.from('productos').update({activo:!p.activo}).eq('id',p.id).select().then(function(res){
-      if(!res.error)cargar();
-    });
+    db.from('productos').update({activo:!p.activo,updated_at:new Date().toISOString()}).eq('id',p.id).select().then(function(res){
+      if(res.error){toast&&toast('No se pudo cambiar: '+res.error.message);return;}toast&&toast(p.activo?'Producto oculto de la tienda':'Producto visible en la tienda');cargar();});
   }
 
-  if(cargando)return React.createElement('div',{style:{textAlign:'center',padding:'60px 20px',color:'var(--text-soft)'}},'Cargando productos...');
+  if(cargando)return h('div',{style:{textAlign:'center',padding:'60px 20px',color:'var(--text-soft)'}},'Cargando catálogo…');
 
-  return React.createElement('div',null,
-    React.createElement('div',{className:'panel',style:{marginBottom:20}},
-      React.createElement('div',{className:'panel-title'},form.id?'Editar producto':'➕ Nuevo producto'),
-      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
-        React.createElement('div',{className:'form-group'},
-          React.createElement('label',{className:'form-label'},'Nombre *'),
-          React.createElement('input',{className:'form-input',value:form.nombre,onChange:function(e){setForm(Object.assign({},form,{nombre:e.target.value}));}})
-        ),
-        React.createElement('div',{className:'form-group'},
-          React.createElement('label',{className:'form-label'},'Rubro *'),
-          React.createElement('select',{className:'form-input',value:form.rubro_id,onChange:function(e){setForm(Object.assign({},form,{rubro_id:e.target.value}));}},
-            React.createElement('option',{value:''},'Selecciona un rubro'),
-            rubros.map(function(r){return React.createElement('option',{key:r.id,value:r.id},r.nombre);})
-          )
-        ),
-        React.createElement('div',{className:'form-group',style:{gridColumn:'span 2'}},
-          React.createElement('label',{className:'form-label'},'Descripción'),
-          React.createElement('input',{className:'form-input',value:form.descripcion,onChange:function(e){setForm(Object.assign({},form,{descripcion:e.target.value}));}})
-        ),
-        React.createElement('div',{className:'form-group'},
-          React.createElement('label',{className:'form-label'},'Precio *'),
-          React.createElement('input',{className:'form-input',type:'number',value:form.precio,onChange:function(e){setForm(Object.assign({},form,{precio:e.target.value}));}})
-        ),
-        React.createElement('div',{className:'form-group'},
-          React.createElement('label',{className:'form-label'},'Unidad de venta'),
-          React.createElement('select',{className:'form-input',value:form.unidad_venta,onChange:function(e){setForm(Object.assign({},form,{unidad_venta:e.target.value}));}},
-            React.createElement('option',{value:'unidad'},'Unidad'),
-            React.createElement('option',{value:'kg'},'Kilo (kg)'),
-            React.createElement('option',{value:'paquete'},'Paquete')
-          )
-        ),
-        React.createElement('div',{className:'form-group'},
-          React.createElement('label',{className:'form-label'},'Stock disponible'),
-          React.createElement('input',{className:'form-input',type:'number',value:form.stock_disponible,onChange:function(e){setForm(Object.assign({},form,{stock_disponible:e.target.value}));}})
-        ),
-        React.createElement('div',{className:'form-group',style:{gridColumn:'span 2'}},
-          React.createElement('label',{className:'form-label'},'Foto'),
-          React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
-            React.createElement('input',{type:'file',accept:'image/*',disabled:subiendoFoto,onChange:function(e){if(e.target.files&&e.target.files[0])subirFoto(e.target.files[0]);}}),
-            React.createElement('button',{type:'button',className:'btn-secondary',style:{padding:'6px 14px',fontSize:12},onClick:abrirGeneradorIA},'Generar foto')
-          ),
-          subiendoFoto&&React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)'}},'Subiendo...'),
-          form.foto_url&&React.createElement('img',{src:form.foto_url,style:{width:60,height:60,objectFit:'cover',borderRadius:8,marginTop:6}}),
-          iaAbierto&&React.createElement('div',{style:{marginTop:10,padding:14,background:'var(--cream)',border:'1px solid var(--gold-border)',borderRadius:10}},
-            React.createElement('div',{style:{fontSize:11,fontWeight:700,color:'var(--dark)',marginBottom:8,letterSpacing:0.5}},'Generar foto del producto'),
-            React.createElement('textarea',{className:'form-input',rows:3,value:iaPrompt,onChange:function(e){setIaPrompt(e.target.value);},style:{width:'100%',resize:'vertical',fontFamily:'inherit'},placeholder:'Describe la foto que querés generar...'}),
-            React.createElement('div',{style:{fontSize:10,color:'var(--text-soft)',marginTop:4}},'Podés editar la descripción antes de generar. Cada imagen generada tiene un costo pequeño en la cuenta de OpenAI conectada.'),
-            React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
-              React.createElement('button',{type:'button',className:'btn-primary',disabled:iaGenerando,onClick:generarImagenIA,style:{padding:'7px 16px',fontSize:12}},iaGenerando?'Generando...':(iaPreview?'🔄 Generar otra':'Generar imagen')),
-              iaPreview&&React.createElement('button',{type:'button',className:'btn-primary',onClick:cerrarGeneradorIA,style:{padding:'7px 16px',fontSize:12,background:'var(--success)'}},'✓ Listo'),
-              React.createElement('button',{type:'button',className:'btn-secondary',onClick:cancelarGeneradorIA,style:{padding:'7px 16px',fontSize:12}},'Cancelar')
-            ),
-            iaGenerando&&React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:10}},'Generando imagen... puede tardar unos segundos.'),
-            iaPreview&&!iaGenerando&&React.createElement('img',{src:iaPreview,style:{width:140,height:140,objectFit:'cover',borderRadius:8,marginTop:10,border:'1px solid var(--border)'}}),
-            iaPreview&&!iaGenerando&&React.createElement('div',{style:{fontSize:10,color:'var(--success)',marginTop:6,fontWeight:700}},'✓ Ya quedó asociada a este producto — se guardará al hacer clic en Crear/Guardar producto.')
-          )
-        ),
-        React.createElement('div',{className:'form-group',style:{display:'flex',alignItems:'center',gap:8}},
-          React.createElement('input',{type:'checkbox',checked:form.activo,onChange:function(e){setForm(Object.assign({},form,{activo:e.target.checked}));},id:'prod-activo'}),
-          React.createElement('label',{htmlFor:'prod-activo',className:'form-label',style:{margin:0}},'Visible en la tienda')
-        )
-      ),
-      React.createElement('div',{style:{display:'flex',gap:8,marginTop:14,justifyContent:'flex-end'}},
-        form.id&&React.createElement('button',{className:'btn-secondary',onClick:function(){setForm(vacio);}},'Cancelar edición'),
-        React.createElement('button',{className:'btn-primary',disabled:guardando,onClick:guardar},guardando?'Guardando...':(form.id?'Guardar cambios':'Crear producto'))
-      )
-    ),
-    productos.length===0&&React.createElement('div',{className:'info-banner'},'Todavía no hay productos cargados.'),
-    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(200px, 1fr))',gap:16}},
-      productos.map(function(p){
-        var rubroNombre=(rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre||'—';
-        var unidadLbl=p.unidad_venta==='kg'?'/kg':p.unidad_venta==='paquete'?'/paquete':'c/u';
-        return React.createElement('div',{key:p.id,style:{background:'#fff',border:'1px solid var(--border)',borderRadius:12,overflow:'hidden',boxShadow:'0 2px 8px rgba(43,46,32,0.06)',display:'flex',flexDirection:'column',opacity:p.activo?1:0.6}},
-          p.foto_url?React.createElement('img',{src:p.foto_url,style:{width:'100%',height:140,objectFit:'cover',display:'block'}}):
-            React.createElement('div',{style:{width:'100%',height:140,background:'var(--cream)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:36}},'🥬'),
-          React.createElement('div',{style:{padding:'12px 14px',display:'flex',flexDirection:'column',gap:6,flex:1}},
-            React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}},
-              React.createElement('div',{style:{fontWeight:700,fontSize:14,color:'var(--dark)'}},p.nombre),
-              React.createElement('span',{className:'badge',style:{background:p.activo?'rgba(46,125,79,0.1)':'rgba(176,48,48,0.1)',color:p.activo?'var(--success)':'var(--danger)',flexShrink:0}},p.activo?'Activo':'Oculto')
-            ),
-            React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)'}},rubroNombre),
-            React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:4}},
-              React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:0.5,color:'var(--dark)'}},fmtCLP(p.precio)+' '),
-              React.createElement('span',{style:{fontSize:11,color:'var(--text-soft)'}},unidadLbl)
-            ),
-            React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)'}},'Stock: '+p.stock_disponible),
-            React.createElement('div',{style:{display:'flex',gap:6,marginTop:'auto',paddingTop:8}},
-              React.createElement('button',{className:'action-btn btn-edit',style:{flex:1},onClick:function(){editar(p);}},'Editar'),
-              React.createElement('button',{className:'action-btn',style:{flex:1},onClick:function(){toggleActivo(p);}},p.activo?'Ocultar':'Mostrar')
-            )
-          )
-        );
-      })
-    )
-  );
+  var qn=q.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  var lista=productos.filter(function(p){
+    if(fRub!=='todos'&&String(p.rubro_id)!==String(fRub))return false;
+    if(fEst==='activos'&&!p.activo)return false;if(fEst==='ocultos'&&p.activo)return false;
+    if(fEst==='sinstock'&&+p.stock_disponible>0)return false;if(fEst==='destacados'&&!p.destacado)return false;
+    if(qn){var t=[p.nombre,p.descripcion,p.codigo,p.marca,p.origen,p.presentacion,rubroDe(p)].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');if(t.indexOf(qn)<0)return false;}
+    return true;});
+  lista.sort(function(a,b){
+    if(orden==='precio_asc')return (+a.precio)-(+b.precio);if(orden==='precio_desc')return (+b.precio)-(+a.precio);
+    if(orden==='stock')return (+a.stock_disponible)-(+b.stock_disponible);if(orden==='recientes')return String(b.updated_at||b.created_at).localeCompare(String(a.updated_at||a.created_at));
+    if(a.destacado!==b.destacado)return a.destacado?-1:1;return String(a.nombre).localeCompare(String(b.nombre),'es');});
+  var idxSel=lista.findIndex(function(p){return p.id===selId;});
+  var sel=idxSel>=0?lista[idxSel]:null;
+  var cntRub=function(id){return productos.filter(function(p){return String(p.rubro_id)===String(id);}).length;};
+  var activos=productos.filter(function(p){return p.activo;}).length,sinStock=productos.filter(function(p){return +p.stock_disponible<=0;}).length;
+  var valorInv=productos.reduce(function(s,p){return s+(+p.precio||0)*(+p.stock_disponible||0);},0);
+  var F=form,setF=function(k,v){setFormRaw(function(f){var n=Object.assign({},f);n[k]=v;return n;});};
+  var inp=function(k,lbl,extra,cls){return h('label',{className:cls||''},lbl,h('input',Object.assign({value:F[k]==null?'':F[k],onChange:function(e){setF(k,e.target.value);}},extra||{})));};
+
+  return h('div',null,h('style',null,MK_CSS),
+    h('div',{className:'mk-top'},
+      h('div',null,h('div',{className:'mk-h1'},'Catálogo Pgso Market'),h('div',{className:'mk-sub'},'Haz clic en un producto para ver su ficha y la foto en tamaño completo.')),
+      h('button',{className:'mk-btn g',onClick:function(){setIaAbierto(false);setFormRaw(Object.assign({},vacio,{rubro_id:fRub!=='todos'?fRub:''}));}},'Nuevo producto')),
+    h('div',{className:'mk-kpis'},
+      h('div',{className:'mk-kpi'},h('b',null,productos.length),h('span',null,'productos')),
+      h('div',{className:'mk-kpi'},h('b',{style:{color:'var(--success)'}},activos),h('span',null,'visibles en la tienda')),
+      h('div',{className:'mk-kpi'},h('b',{style:{color:sinStock?'var(--danger)':'var(--dark)'}},sinStock),h('span',null,'sin stock')),
+      h('div',{className:'mk-kpi'},h('b',null,fmtCLP(valorInv)),h('span',null,'valor del stock'))),
+    h('div',{className:'mk-bar'},
+      h('input',{className:'mk-search',placeholder:'Buscar por nombre, código, marca u origen',value:q,onChange:function(e){setQ(e.target.value);}}),
+      h('select',{className:'mk-sel',value:fEst,onChange:function(e){setFEst(e.target.value);}},[['todos','Todos los estados'],['activos','Visibles'],['ocultos','Ocultos'],['sinstock','Sin stock'],['destacados','Destacados']].map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})),
+      h('select',{className:'mk-sel',value:orden,onChange:function(e){setOrden(e.target.value);}},[['nombre','Orden: nombre'],['precio_asc','Precio: menor a mayor'],['precio_desc','Precio: mayor a menor'],['stock','Stock: menor primero'],['recientes','Últimos actualizados']].map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);}))),
+    h('div',{className:'mk-chips'},
+      h('button',{className:'mk-chip'+(fRub==='todos'?' on':''),onClick:function(){setFRub('todos');}},'Todo',h('i',null,productos.length)),
+      rubros.filter(function(r){return cntRub(r.id)>0;}).map(function(r){return h('button',{key:r.id,className:'mk-chip'+(String(fRub)===String(r.id)?' on':''),onClick:function(){setFRub(String(r.id));}},r.nombre,h('i',null,cntRub(r.id)));})),
+    lista.length===0?h('div',{className:'info-banner'},productos.length?'Ningún producto coincide con la búsqueda.':'Todavía no hay productos cargados.'):
+    h('div',{className:'mk-grid'},lista.map(function(p){var st=mkStock(p),fotos=mkFotos(p);
+      return h('button',{key:p.id,type:'button',className:'mk-card',onClick:function(){setSelId(p.id);},style:{opacity:p.activo?1:.62}},
+        h('div',{className:'mk-img'},fotos[0]?h('img',{src:fotos[0],alt:p.nombre,loading:'lazy'}):h('div',{className:'mk-noimg'},'PGSO'),
+          !p.activo?h('span',{className:'mk-tag',style:{color:'var(--danger)'}},'Oculto'):p.destacado?h('span',{className:'mk-tag',style:{color:'#8a6d1f'}},'Destacado'):null,
+          fotos.length>1&&h('span',{className:'mk-tag r',style:{color:'var(--dark)'}},fotos.length+' fotos')),
+        h('div',{className:'mk-body'},
+          h('div',{className:'mk-rub'},rubroDe(p)),
+          h('div',{className:'mk-name'},p.nombre),
+          h('div',{className:'mk-pres'},p.presentacion||p.marca||p.descripcion||' '),
+          h('div',{className:'mk-foot'},h('div',{className:'mk-price'},fmtCLP(p.precio),h('small',null,mkUnidadCorta(p.unidad_venta))),h('div',{className:'mk-stock',style:{color:st.c}},st.t))));})),
+    sel&&h(FichaProducto,{p:sel,rubro:rubroDe(sel),idx:idxSel,total:lista.length,onClose:function(){setSelId(null);},
+      onNav:function(d){var n=lista.length;if(!n)return;setSelId(lista[(idxSel+d+n)%n].id);},onEditar:editar,onToggle:toggleActivo,onDuplicar:duplicar}),
+    F&&h('div',{className:'mk-ov',onClick:function(e){if(e.target===e.currentTarget&&!guardando)setFormRaw(null);}},
+      h('div',{className:'mk-ed'},
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}},
+          h('div',{className:'mk-h1',style:{fontSize:26}},F.id?'Editar producto':'Nuevo producto'),
+          h('button',{className:'mk-btn',style:{height:34,padding:'0 12px'},onClick:function(){setFormRaw(null);}},'Cerrar')),
+        h('div',{className:'mk-f'},
+          inp('nombre','Nombre *',null,'s2'),
+          h('label',null,'Rubro *',h('select',{value:F.rubro_id,onChange:function(e){setF('rubro_id',e.target.value);}},h('option',{value:''},'Selecciona un rubro'),rubros.map(function(r){return h('option',{key:r.id,value:r.id},r.nombre);}))),
+          inp('codigo','Código / SKU',{placeholder:'Opcional'}),
+          inp('precio','Precio (IVA incluido) *',{type:'number',min:0}),
+          h('label',null,'Unidad de venta',h('select',{value:F.unidad_venta,onChange:function(e){setF('unidad_venta',e.target.value);}},h('option',{value:'unidad'},'Unidad'),h('option',{value:'kg'},'Kilo (kg)'),h('option',{value:'paquete'},'Paquete'))),
+          inp('stock_disponible','Stock disponible',{type:'number',min:0}),
+          inp('presentacion','Presentación',{placeholder:'Ej: malla de 1 kg, caja de 12 unidades'}),
+          inp('marca','Marca',{placeholder:'Opcional'}),
+          inp('origen','Origen',{placeholder:'Ej: Valle de Aconcagua, Chile'}),
+          h('label',{className:'s2'},'Descripción',h('textarea',{rows:3,value:F.descripcion||'',onChange:function(e){setF('descripcion',e.target.value);},placeholder:'Cómo es el producto, para qué sirve, cómo conservarlo'})),
+          h('label',{className:'s2'},'Características (una por línea)',h('textarea',{rows:3,value:F.caracteristicas||'',onChange:function(e){setF('caracteristicas',e.target.value);},placeholder:'Cosecha del día\nCalibre grande\nSin químicos'})),
+          h('div',{className:'s2'},
+            h('div',{className:'mk-sec'},'Fotos (la primera es la principal; sube en la mayor calidad posible)'),
+            h('div',{className:'mk-ph'},mkFotos(F).map(function(u,i){return h('div',{key:u},h('img',{src:u,alt:'',onClick:function(){hacerPrincipal(u);},style:{cursor:i?'pointer':'default'},title:i?'Usar como principal':''}),i===0&&h('span',{className:'pr'},'PRINCIPAL'),h('button',{type:'button',onClick:function(){quitarFoto(u);},title:'Quitar'},'×'));}),
+              h('label',{style:{width:84,height:84,borderRadius:12,border:'2px dashed var(--border)',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',fontSize:11,textAlign:'center',padding:6}},subiendoFoto?'Subiendo…':'Agregar fotos',
+                h('input',{type:'file',accept:'image/*',multiple:true,style:{display:'none'},disabled:subiendoFoto,onChange:function(e){subirFotos(e.target.files);e.target.value='';}}))),
+            h('button',{type:'button',className:'mk-btn',style:{height:34,marginTop:10,fontSize:12},onClick:abrirGeneradorIA},'Generar foto de catálogo'),
+            iaAbierto&&h('div',{style:{marginTop:10,padding:14,background:'var(--cream)',border:'1px solid var(--gold-border)',borderRadius:12}},
+              h('textarea',{className:'form-input',rows:3,value:iaPrompt,onChange:function(e){setIaPrompt(e.target.value);},style:{width:'100%',resize:'vertical',fontFamily:'inherit'}}),
+              h('div',{style:{fontSize:10.5,color:'var(--text-soft)',marginTop:4}},'Puedes editar la descripción antes de generar. Cada foto tiene un costo pequeño en la cuenta de OpenAI.'),
+              h('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
+                h('button',{type:'button',className:'mk-btn p',disabled:iaGenerando,onClick:generarImagenIA,style:{height:34,fontSize:12}},iaGenerando?'Generando…':(iaPreview?'Generar otra':'Generar foto')),
+                iaPreview&&h('button',{type:'button',className:'mk-btn g',onClick:cerrarGeneradorIA,style:{height:34,fontSize:12}},'Usar esta'),
+                h('button',{type:'button',className:'mk-btn',onClick:cancelarGeneradorIA,style:{height:34,fontSize:12}},'Cancelar')),
+              iaGenerando&&h('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:10}},'Generando foto… puede tardar unos segundos.'))),
+          h('label',{style:{flexDirection:'row',alignItems:'center',gap:8}},h('input',{type:'checkbox',checked:!!F.activo,onChange:function(e){setF('activo',e.target.checked);},style:{width:18,height:18}}),'Visible en la tienda'),
+          h('label',{style:{flexDirection:'row',alignItems:'center',gap:8}},h('input',{type:'checkbox',checked:!!F.destacado,onChange:function(e){setF('destacado',e.target.checked);},style:{width:18,height:18}}),'Destacado (sale primero)')),
+        h('div',{style:{display:'flex',gap:8,marginTop:18,justifyContent:'flex-end'}},
+          h('button',{className:'mk-btn',onClick:function(){setFormRaw(null);}},'Cancelar'),
+          h('button',{className:'mk-btn p',disabled:guardando||subiendoFoto,onClick:guardar},guardando?'Guardando…':(F.id?'Guardar cambios':'Crear producto'))))));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
