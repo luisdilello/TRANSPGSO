@@ -87,6 +87,7 @@ function SeguimientoPedido(props){
       E('div',{style:{padding:'10px 20px 18px'}},
         E('div',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,color:COLORES.textoSuave,margin:'8px 0 6px'}},'DETALLE'),
         (d.items||[]).map(function(it,i){return E('div',{key:i,style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13.5,padding:'7px 0',borderTop:'1px solid '+COLORES.borde}},E('span',null,(+it.cantidad)+' × '+it.nombre),E('b',null,formatoCLP(it.subtotal)));}),
+        d.despacho!=null&&E('div',{style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13.5,padding:'7px 0',borderTop:'1px solid '+COLORES.borde}},E('span',null,'Envío'+(d.km?' ('+String(d.km).replace('.',',')+' km)':'')),E('b',null,+d.despacho>0?formatoCLP(d.despacho):'Gratis')),
         E('div',{style:{display:'flex',justifyContent:'space-between',fontFamily:'Bebas Neue',fontSize:22,color:COLORES.verde,paddingTop:8,borderTop:'2px solid '+COLORES.oscuro}},E('span',null,'TOTAL'),E('span',null,formatoCLP(d.total))),
         E('div',{style:{fontSize:12.5,color:COLORES.textoSuave,marginTop:10}},'Entrega en: '+d.direccion+', '+d.comuna)));
   }
@@ -122,6 +123,7 @@ function MarketPublico(){
   var _seg=useState(function(){try{var q=new URLSearchParams(location.search);var id=q.get('pedido'),t=q.get('t');return id&&t?{id:+id,t:t}:null;}catch(e){return null;}}),seg=_seg[0],setSeg=_seg[1];
   var _mis=useState(function(){try{return JSON.parse(localStorage.getItem('pgso_market_pedidos')||'[]');}catch(e){return [];}}),misPedidos=_mis[0],setMisPedidos=_mis[1];
   var _copiado=useState(false),copiado=_copiado[0],setCopiado=_copiado[1];
+  var _cot=useState({e:'idle'}),cot=_cot[0],setCot=_cot[1];
   var _fFoto=useState(0),fFoto=_fFoto[0],setFFoto=_fFoto[1];
   var _fZoom=useState(false),fZoom=_fZoom[0],setFZoom=_fZoom[1];
   var _fOrig=useState('50% 50%'),fOrig=_fOrig[0],setFOrig=_fOrig[1];
@@ -180,6 +182,38 @@ function MarketPublico(){
   }
 
   var totalCarrito=carrito.reduce(function(a,i){return a+i.precio*i.cantidad;},0);
+  // 12-12-2026: despacho por kilómetro desde la bodega (Exposición 1170). Se calcula con la dirección
+  // (Google Maps: ruta en auto); el servidor vuelve a validar la distancia y cobra el mismo valor.
+  var DESP=Object.assign({base:1990,kmIncluidos:5,porKm:250,tope:6990,gratisDesde:0,minimoCompra:0,comunasNo:[],bodega:{lat:-33.4638298,lng:-70.6786512}},(configTienda&&configTienda.despacho)||{});
+  function normCom(t){return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
+  var comunasNoSet={};(DESP.comunasNo||[]).forEach(function(c){comunasNoSet[normCom(c)]=1;});
+  function costoDespacho(km,sub){if(+DESP.gratisDesde>0&&sub>=+DESP.gratisDesde)return 0;var v=(+DESP.base||0)+Math.max(0,km-(+DESP.kmIncluidos||0))*(+DESP.porKm||0);if(+DESP.tope>0)v=Math.min(v,+DESP.tope);return Math.ceil(v/100)*100;}
+  var envioCot=cot.e==='ok'?costoDespacho(cot.km,totalCarrito):null;
+  var faltaMinimo=+DESP.minimoCompra>0&&totalCarrito<+DESP.minimoCompra;
+  useEffect(function(){
+    if(panel!=='checkout')return;
+    var dir=String(form.direccion||'').trim(),com=form.comuna;
+    if(dir.length<5||!com){setCot({e:'idle'});return;}
+    setCot({e:'calc'});var vivo=true;
+    var t=setTimeout(function(){
+      var G=window.google&&window.google.maps;
+      if(!G){setCot({e:'err',msg:'No pudimos calcular el envío. Recarga la página.'});return;}
+      new G.Geocoder().geocode({address:dir+', '+com+', Región Metropolitana, Chile',region:'CL',componentRestrictions:{country:'CL'}},function(r,st){
+        if(!vivo)return;
+        if(st!=='OK'||!r[0]){setCot({e:'err',msg:'No encontramos esa dirección. Revisa calle y número.'});return;}
+        var loc=r[0].geometry.location,lat=loc.lat(),lng=loc.lng();
+        if(lat<-34.4||lat>-32.8||lng<-71.8||lng>-69.7){setCot({e:'err',msg:'La dirección queda fuera de la Región Metropolitana.'});return;}
+        new G.DistanceMatrixService().getDistanceMatrix({origins:[{lat:+DESP.bodega.lat,lng:+DESP.bodega.lng}],destinations:[{lat:lat,lng:lng}],travelMode:'DRIVING'},function(dm,s2){
+          if(!vivo)return;
+          var el=s2==='OK'&&dm&&dm.rows&&dm.rows[0]&&dm.rows[0].elements[0];
+          var km=el&&el.status==='OK'?el.distance.value/1000:null;
+          if(km==null){var R=6371,toR=Math.PI/180,dLa=(lat-DESP.bodega.lat)*toR,dLo=(lng-DESP.bodega.lng)*toR;var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(DESP.bodega.lat*toR)*Math.cos(lat*toR)*Math.sin(dLo/2)*Math.sin(dLo/2);km=2*R*Math.asin(Math.sqrt(h))*1.4;}
+          setCot({e:'ok',km:Math.round(km*10)/10,lat:lat,lng:lng,dirG:r[0].formatted_address});
+        });
+      });
+    },900);
+    return function(){vivo=false;clearTimeout(t);};
+  },[panel,form.direccion,form.comuna,configTienda]);
   var cantidadItems=carrito.reduce(function(a,i){return a+i.cantidad;},0);
 
   function confirmarPedido(){
@@ -189,6 +223,8 @@ function MarketPublico(){
     }
     if(carrito.length===0){setErrorPedido('Tu carrito está vacío.');return;}
     if(!acepta){setErrorPedido('Debes aceptar los términos y condiciones para continuar.');return;}
+    if(faltaMinimo){setErrorPedido('La compra mínima es de '+formatoCLP(DESP.minimoCompra)+'.');return;}
+    if(cot.e!=='ok'){setErrorPedido(cot.e==='calc'?'Estamos calculando el envío, espera un momento.':(cot.msg||'Revisa tu dirección para calcular el envío.'));return;}
     setEnviando(true);setErrorPedido(null);
     var subirComprobante=Promise.resolve(null);
     if(comprobante){
@@ -202,7 +238,7 @@ function MarketPublico(){
     // 12-12-2026: el pedido se crea con market_crear_pedido (servidor): toma precios y stock reales,
     // valida datos y devuelve un enlace privado de seguimiento. Antes el insert directo fallaba para el público.
     subirComprobante.then(function(comprobante_url){
-      return db.rpc('market_crear_pedido',{p_datos:{nombre:form.nombre,telefono:form.telefono,direccion:form.direccion,comuna:form.comuna,referencia:form.referencia,comprobante_url:comprobante_url||''},
+      return db.rpc('market_crear_pedido',{p_datos:{nombre:form.nombre,telefono:form.telefono,direccion:form.direccion,comuna:form.comuna,referencia:form.referencia,lat:cot.lat,lng:cot.lng,km:cot.km,comprobante_url:comprobante_url||''},
         p_items:carrito.map(function(i){return {producto_id:i.producto_id,cantidad:i.cantidad};})});
     }).then(function(res){
       if(res.error)throw new Error(res.error.message||'No se pudo crear el pedido.');
@@ -392,9 +428,11 @@ function MarketPublico(){
           })
         ),
         React.createElement('div',{style:{display:'flex',justifyContent:'space-between',fontFamily:'Bebas Neue',fontSize:20,color:COLORES.verde,padding:'10px 0',borderTop:'2px solid '+COLORES.oscuro,marginBottom:16}},
-          React.createElement('span',null,'TOTAL'),React.createElement('span',null,formatoCLP(totalCarrito))
+          React.createElement('span',null,'SUBTOTAL'),React.createElement('span',null,formatoCLP(totalCarrito))
         ),
-        React.createElement('button',{style:Object.assign({},sBtnPrimario,{width:'100%',opacity:tiendaAbierta?1:0.5}),disabled:!tiendaAbierta,onClick:function(){setPanel('checkout');}},tiendaAbierta?'Continuar con el pedido →':'Tienda cerrada')
+        React.createElement('div',{style:{fontSize:12,color:COLORES.textoSuave,marginTop:-8,marginBottom:14}},'El envío se calcula según la distancia a tu dirección'+(+DESP.gratisDesde>0?' (gratis sobre '+formatoCLP(DESP.gratisDesde)+')':'')+'.'),
+        faltaMinimo&&React.createElement('div',{style:{background:'#fff6e0',color:'#8a6d1f',borderRadius:8,padding:'10px 12px',fontSize:12.5,marginBottom:12,fontWeight:600}},'La compra mínima es de '+formatoCLP(DESP.minimoCompra)+'. Te faltan '+formatoCLP(DESP.minimoCompra-totalCarrito)+'.'),
+        React.createElement('button',{style:Object.assign({},sBtnPrimario,{width:'100%',opacity:tiendaAbierta&&!faltaMinimo?1:0.5}),disabled:!tiendaAbierta||faltaMinimo,onClick:function(){setPanel('checkout');}},tiendaAbierta?'Continuar con el pedido →':'Tienda cerrada')
       )
     ),
 
@@ -410,11 +448,18 @@ function MarketPublico(){
         React.createElement('label',{style:sLabel},'Comuna'),
         React.createElement('select',{style:sInput,value:form.comuna,onChange:function(e){setForm(Object.assign({},form,{comuna:e.target.value}));}},
           React.createElement('option',{value:''},'Selecciona tu comuna'),
-          COMUNAS_CHILE.filter(function(c){return c.indexOf('PERIFERIA')===-1;}).map(function(c){return React.createElement('option',{key:c,value:c},c);})
+          COMUNAS_CHILE.filter(function(c){return c.indexOf('PERIFERIA')===-1&&!comunasNoSet[normCom(c)];}).map(function(c){return React.createElement('option',{key:c,value:c},c);})
         ),
         React.createElement('label',{style:sLabel},'Referencia (opcional)'),
         React.createElement('input',{style:sInput,value:form.referencia,onChange:function(e){setForm(Object.assign({},form,{referencia:e.target.value}));},placeholder:'Ej: Portón negro, casa del fondo'}),
 
+        React.createElement('div',{style:{background:'#fff',border:'1px solid '+COLORES.borde,borderRadius:10,padding:'12px 14px',marginBottom:14,fontSize:13}},
+          React.createElement('div',{style:{display:'flex',justifyContent:'space-between',padding:'3px 0'}},React.createElement('span',null,'Productos'),React.createElement('b',null,formatoCLP(totalCarrito))),
+          React.createElement('div',{style:{display:'flex',justifyContent:'space-between',padding:'3px 0',gap:10}},
+            React.createElement('span',null,'Envío'+(cot.e==='ok'?' ('+String(cot.km).replace('.',',')+' km)':'')),
+            React.createElement('b',{style:{color:cot.e==='err'?COLORES.peligro:COLORES.texto,textAlign:'right'}},cot.e==='ok'?(envioCot===0?'Gratis':formatoCLP(envioCot)):cot.e==='calc'?'Calculando…':cot.e==='err'?'—':'Ingresa tu dirección')),
+          cot.e==='err'&&React.createElement('div',{style:{color:COLORES.peligro,fontSize:12,marginTop:4}},cot.msg),
+          cot.e==='ok'&&cot.dirG&&React.createElement('div',{style:{color:COLORES.textoSuave,fontSize:11.5,marginTop:4}},'Entrega en: '+cot.dirG)),
         React.createElement('div',{style:{background:COLORES.verdeClaro,border:'1px solid '+COLORES.verde,borderRadius:10,padding:14,marginTop:6,marginBottom:16}},
           React.createElement('div',{style:{fontWeight:700,fontSize:12,color:COLORES.verde,marginBottom:8,letterSpacing:0.5}},'PAGO POR TRANSFERENCIA'),
           renderDatosBancarios(configTienda&&configTienda.datosBancarios),
@@ -430,9 +475,9 @@ function MarketPublico(){
         errorPedido&&React.createElement('div',{style:{background:'#fdecec',color:COLORES.peligro,borderRadius:8,padding:'10px 12px',fontSize:12,marginBottom:14,fontWeight:600}},errorPedido),
 
         React.createElement('div',{style:{display:'flex',justifyContent:'space-between',fontFamily:'Bebas Neue',fontSize:20,color:COLORES.verde,padding:'10px 0',borderTop:'2px solid '+COLORES.oscuro,marginBottom:16}},
-          React.createElement('span',null,'TOTAL A PAGAR'),React.createElement('span',null,formatoCLP(totalCarrito))
+          React.createElement('span',null,'TOTAL A PAGAR'),React.createElement('span',null,envioCot==null?formatoCLP(totalCarrito)+' + envío':formatoCLP(totalCarrito+envioCot))
         ),
-        React.createElement('button',{style:Object.assign({},sBtnPrimario,{width:'100%',opacity:enviando?0.6:1}),disabled:enviando,onClick:confirmarPedido},enviando?'Enviando pedido...':'Confirmar pedido')
+        React.createElement('button',{style:Object.assign({},sBtnPrimario,{width:'100%',opacity:enviando||cot.e!=='ok'?0.6:1}),disabled:enviando,onClick:confirmarPedido},enviando?'Enviando pedido...':'Confirmar pedido')
       )
     ),
 

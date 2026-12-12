@@ -125,7 +125,8 @@ function TabPedidos(props){
       estado:'en_bodega',
       mensajero:'',
       nota:'Pedido Pgso Market N°'+pedido.id,
-      fuente:'market'
+      fuente:'market',
+      lat:pedido.lat!=null?+pedido.lat:null,lng:pedido.lng!=null?+pedido.lng:null
     };
     function intentar(intentos){
       // confirmarCodigo() es SÍNCRONA (lee/escribe localStorage, no devuelve Promise) --
@@ -150,8 +151,8 @@ function TabPedidos(props){
     // envío -- evita duplicar el envío si dos administradores intentan confirmar el mismo
     // pedido casi al mismo tiempo.
     db.from('pedidos_market').select('estado_pago').eq('id',pedido.id).single().then(function(chk){
-      if(chk.error||!chk.data||chk.data.estado_pago!=='pendiente'){
-        toast&&toast('⚠ Este pedido ya no está pendiente -- recarga la lista.');
+      if(chk.error||!chk.data||chk.data.estado_pago==='confirmado'){
+        toast&&toast('Este pedido ya fue confirmado. Recarga la lista.');
         setProcesandoId(null);
         cargarPedidos();
         return;
@@ -163,7 +164,7 @@ function TabPedidos(props){
         }).eq('id',pedido.id).select().then(function(upd){
           if(upd.error)throw upd.error;
           sbRegistrarHistorial(envio.codigo,'en_bodega','Pedido Pgso Market N°'+pedido.id,(usuario&&(usuario.nombre||usuario.email))||'Admin','panel_admin');
-          toast&&toast('✓ Pago confirmado -- envío '+envio.codigo+' creado y listo para despachar');
+          toast&&toast('Pago confirmado. Envío '+envio.codigo+' creado y listo para despachar.');
           setProcesandoId(null);
           cargarPedidos();
         });
@@ -231,16 +232,20 @@ function TabPedidos(props){
                 );
               })
             ),
+            p.costo_despacho!=null&&p.subtotal_productos!=null&&React.createElement('div',{style:{fontSize:12,marginBottom:8,paddingTop:6,borderTop:'1px dashed var(--border)'}},
+              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Productos'),React.createElement('b',null,fmtCLP(p.subtotal_productos))),
+              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Envío'+(p.km_despacho!=null?' ('+String(p.km_despacho).replace('.',',')+' km desde la bodega)':'')),React.createElement('b',null,+p.costo_despacho>0?fmtCLP(p.costo_despacho):'Gratis'))),
             p.referencia&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:6}},'Referencia: '+p.referencia),
-            p.comprobante_url&&React.createElement('a',{href:p.comprobante_url,target:'_blank',rel:'noreferrer',style:{fontSize:12,color:'var(--gold)',fontWeight:700,display:'inline-block',marginBottom:8}},'📎 Ver comprobante adjunto'),
-            p.estado_pago==='confirmado'&&React.createElement('div',{style:{fontSize:12,color:'var(--success)',fontWeight:600}},'✓ Envío creado: '+(p.envio_codigo||'—')+' · confirmado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)),
-            p.estado_pago==='rechazado'&&React.createElement('div',{style:{fontSize:12,color:'var(--danger)',fontWeight:600}},'✕ Rechazado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)+(p.nota?' — "'+p.nota+'"':'')),
+            p.comprobante_url&&React.createElement('a',{href:p.comprobante_url,target:'_blank',rel:'noreferrer',style:{fontSize:12,color:'var(--gold)',fontWeight:700,display:'inline-block',marginBottom:8}},'Ver comprobante adjunto'),
+            p.estado_pago==='confirmado'&&React.createElement('div',{style:{fontSize:12,color:'var(--success)',fontWeight:600}},'Envío creado: '+(p.envio_codigo||'—')+' · confirmado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)),
+            p.estado_pago==='rechazado'&&React.createElement('div',{style:{fontSize:12,color:'var(--danger)',fontWeight:600}},(String(p.nota||'').indexOf('Anulado automáticamente')===0?'Anulado sin pago':'Rechazado por '+(p.confirmado_por||'—')+(p.confirmado_at?' el '+fmtFechaHora(p.confirmado_at):''))+(p.nota?' — "'+p.nota+'"':'')),
+            p.estado_pago==='rechazado'&&React.createElement('div',{style:{marginTop:8}},React.createElement('button',{className:'btn-secondary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'7px 14px',fontSize:12}},procesandoId===p.id?'Procesando...':'El pago sí llegó: confirmar y crear envío')),
             p.estado_pago==='pendiente'&&React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
-              React.createElement('button',{className:'btn-primary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'8px 18px'}},procesandoId===p.id?'Procesando...':'✓ Confirmar pago y crear envío'),
+              React.createElement('button',{className:'btn-primary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'8px 18px'}},procesandoId===p.id?'Procesando...':'Confirmar pago y crear envío'),
               rechazoId===p.id?React.createElement(React.Fragment,null,
                 React.createElement('input',{className:'form-input',placeholder:'Motivo (opcional)',value:rechazoNota,onChange:function(e){setRechazoNota(e.target.value);},style:{width:200,margin:0}}),
                 React.createElement('button',{className:'action-btn btn-delete',onClick:function(e){e.stopPropagation();rechazarPago(p);}},'Confirmar rechazo')
-              ):React.createElement('button',{className:'btn-secondary',onClick:function(e){e.stopPropagation();setRechazoId(p.id);},style:{padding:'8px 18px'}},'✕ Rechazar')
+              ):React.createElement('button',{className:'btn-secondary',onClick:function(e){e.stopPropagation();setRechazoId(p.id);},style:{padding:'8px 18px'}},'Rechazar')
             )
           )
         );
@@ -728,6 +733,25 @@ function TabConfig(props){
         );
       })
     ),
+    (function(){var D=Object.assign({base:1990,kmIncluidos:5,porKm:250,tope:6990,gratisDesde:0,minimoCompra:0,comunasNo:[],bodega:{direccion:'Exposición 1170, Santiago Centro',lat:-33.4638298,lng:-70.6786512}},config.despacho||{});
+      var setD=function(k,v){setConfig(function(c){var d=Object.assign({},D,c.despacho||{});d[k]=v;return Object.assign({},c,{despacho:d});});};
+      var norm=function(t){return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();};
+      var no={};(D.comunasNo||[]).forEach(function(c){no[norm(c)]=1;});
+      var COM=(window.__app&&window.__app.COMUNAS_CHILE||[]).filter(function(c){return c.indexOf('PERIFERIA')===-1;});
+      var ej=function(km){var v=(+D.base||0)+Math.max(0,km-(+D.kmIncluidos||0))*(+D.porKm||0);if(+D.tope>0)v=Math.min(v,+D.tope);return fmtCLP(Math.ceil(v/100)*100);};
+      return React.createElement('div',null,
+        React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'22px 0 4px',color:'var(--dark)'}},'Despacho'),
+        React.createElement('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginBottom:10}},'Se cobra aparte, según los kilómetros en auto desde la bodega ('+(D.bodega&&D.bodega.direccion||'Exposición 1170')+') hasta la dirección del comprador.'),
+        React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:14}},
+          [['base','Cargo base $'],['kmIncluidos','Km incluidos en el base'],['porKm','Por km adicional $'],['tope','Tope del envío $ (0 = sin tope)'],['gratisDesde','Envío gratis desde $ (0 = nunca)'],['minimoCompra','Compra mínima $ (0 = sin mínimo)']].map(function(f){
+            return React.createElement('div',{className:'form-group',key:f[0]},React.createElement('label',{className:'form-label'},f[1]),
+              React.createElement('input',{className:'form-input',type:'number',min:0,value:D[f[0]],onChange:function(e){setD(f[0],e.target.value===''?0:+e.target.value);}}));})),
+        React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',margin:'2px 0 12px'}},'Ejemplos: 3 km '+ej(3)+' · 8 km '+ej(8)+' · 15 km '+ej(15)+' · 25 km '+ej(25)),
+        React.createElement('div',{className:'form-label',style:{marginBottom:6}},'Comunas con despacho (toca para activar o desactivar)'),
+        React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:6,marginBottom:6}},COM.map(function(c){var off=!!no[norm(c)];
+          return React.createElement('button',{key:c,type:'button',onClick:function(){var L=(D.comunasNo||[]).filter(function(x){return norm(x)!==norm(c);});if(!off)L.push(norm(c));setD('comunasNo',L);},
+            style:{padding:'5px 10px',borderRadius:999,fontSize:11,fontWeight:700,cursor:'pointer',border:'1px solid '+(off?'var(--border)':'var(--success)'),background:off?'#fff':'rgba(46,125,79,0.1)',color:off?'var(--text-soft)':'var(--success)',textDecoration:off?'line-through':'none'}},c);})));
+    })(),
     React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'22px 0 10px',color:'var(--dark)'}},'Datos de la empresa (pie de la tienda y seguimiento)'),
     React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
       [['razon','Razón social'],['rut','RUT'],['direccion','Dirección'],['email','Email de contacto'],['telefono','Teléfono'],['whatsapp','WhatsApp (solo números, ej: 56912345678)'],['instagram','Instagram (sin @)'],['despacho','Frase de despacho (se muestra en la tienda)']].map(function(f){
