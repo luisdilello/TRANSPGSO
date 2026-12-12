@@ -36,7 +36,7 @@ function Permisos(p){
     db.from('configuracion').select('clave,valor').in('clave',['cobros_gestionan','gerencia_extra']).then(function(r){(r.data||[]).forEach(function(x){if(x.clave==='cobros_gestionan')setCobrosList(Array.isArray(x.valor)?x.valor:[]);if(x.clave==='gerencia_extra')setGerExtra(Array.isArray(x.valor)?x.valor:[]);});});}
   useEffect(cargar,[]);
   var roles=puestos.map(function(x){return {rol:'puesto:'+x.id,l:x.nombre,puesto:x,sub:'Puesto de trabajo'};}).concat([{rol:'admin',l:'Admin sin puesto',sub:'Usuarios Admin sin puesto asignado'},{rol:'administracion',l:'Administración',sub:'Rol Administración'},{rol:'operador',l:'Operador',sub:'Rol Operador (supervisa mensajeros)'}]);
-  useEffect(function(){if(!selRol&&roles.length)setSelRol(roles[0].rol);},[puestos.length]);
+  useEffect(function(){if(!selRol&&puestos.length)setSelRol('puesto:'+puestos[0].id);},[puestos.length]);
   var todos=[];ACC.forEach(function(g){g.items.forEach(function(it){todos.push(it);});});
   function efectivo(rol,it){if(it.dueno||it.fin)return false;var v=permisos[rol+'|acc:'+it.k];if(v!==undefined)return v===true;if(it.def&&it.def.t==='persona')return false;return !!defRol(it,rol,permisos);}
   function miembros(rol){return users.filter(function(u){if(rol.indexOf('puesto:')===0)return asig[u.id]===+rol.slice(7);if(rol==='admin')return u.rol==='admin'&&!asig[u.id];return u.rol===rol;});}
