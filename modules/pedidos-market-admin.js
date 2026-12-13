@@ -368,7 +368,7 @@ function FichaProducto(props){
     return function(){window.removeEventListener('keydown',k);document.body.style.overflow=ov;};},[full,p.id]);
   var foto=fotos[iFoto]||'';var st=mkStock(p);
   var carac=String(p.caracteristicas||'').split(/\n+/).map(function(s){return s.replace(/^[-•*\s]+/,'').trim();}).filter(Boolean);
-  var filas=[['Código',p.codigo],['Rubro',props.rubro],['Marca',p.marca],['Origen',p.origen],['Presentación',p.presentacion],['Unidad de venta',mkUnidad(p.unidad_venta).replace('por ','Por ')],['Stock disponible',mkCant(p.stock_disponible)],['Estado en la tienda',p.activo?'Visible':'Oculto'],['Creado',mkFecha(p.created_at)],['Última actualización',mkFecha(p.updated_at)]].filter(function(f){return f[1]!=null&&f[1]!=='';});
+  var filas=[['Código',p.codigo],['Rubro',props.rubro],['Proveedor',p.proveedor],['Comisión',p.comision_pct!=null?String(p.comision_pct).replace('.',',')+'% · '+fmtCLP((+p.precio||0)*(+p.comision_pct)/100)+' por unidad':(p.proveedor?'Sin definir':null)],['Precio por mayor',p.precio_mayorista],['Marca',p.marca],['Origen',p.origen],['Presentación',p.presentacion],['Unidad de venta',mkUnidad(p.unidad_venta).replace('por ','Por ')],['Stock disponible',mkCant(p.stock_disponible)],['Estado en la tienda',p.activo?'Visible':'Oculto'],['Creado',mkFecha(p.created_at)],['Última actualización',mkFecha(p.updated_at)]].filter(function(f){return f[1]!=null&&f[1]!=='';});
   function mover(e){var r=e.currentTarget.getBoundingClientRect();setOrig(((e.clientX-r.left)/r.width*100).toFixed(1)+'% '+((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}
   return h('div',{className:'mk-ov',onClick:function(e){if(e.target===e.currentTarget)props.onClose();}},
     h('div',{className:'mk-fic',style:{position:'relative'}},
@@ -420,7 +420,7 @@ function TabProductos(props){
   var _productos=useState([]),productos=_productos[0],setProductos=_productos[1];
   var _rubros=useState([]),rubros=_rubros[0],setRubros=_rubros[1];
   var _cargando=useState(true),cargando=_cargando[0],setCargando=_cargando[1];
-  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:'',fotos:[],codigo:'',marca:'',origen:'',presentacion:'',caracteristicas:'',destacado:false};
+  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:'',fotos:[],codigo:'',marca:'',origen:'',presentacion:'',caracteristicas:'',destacado:false,proveedor:'',comision_pct:'',precio_mayorista:''};
   var _form=useState(null),form=_form[0],setFormRaw=_form[1];
   function setForm(v){setFormRaw(v);}
   var _guardando=useState(false),guardando=_guardando[0],setGuardando=_guardando[1];
@@ -505,7 +505,7 @@ function TabProductos(props){
       nombre:form.nombre.trim(),descripcion:t(form.descripcion),rubro_id:Number(form.rubro_id),precio:Number(form.precio)||0,
       unidad_venta:form.unidad_venta,stock_disponible:Number(form.stock_disponible)||0,activo:!!form.activo,
       foto_url:form.foto_url||null,fotos:form.fotos||[],codigo:t(form.codigo),marca:t(form.marca),origen:t(form.origen),
-      presentacion:t(form.presentacion),caracteristicas:t(form.caracteristicas),destacado:!!form.destacado,updated_at:new Date().toISOString()
+      presentacion:t(form.presentacion),caracteristicas:t(form.caracteristicas),destacado:!!form.destacado,proveedor:t(form.proveedor),comision_pct:form.comision_pct===''||form.comision_pct==null?null:Number(form.comision_pct),precio_mayorista:t(form.precio_mayorista),updated_at:new Date().toISOString()
     };
     var q2=form.id?db.from('productos').update(payload).eq('id',form.id):db.from('productos').insert(payload);
     q2.select().then(function(res){
@@ -518,7 +518,7 @@ function TabProductos(props){
   }
   function editar(p){
     setIaAbierto(false);setIaPreview('');
-    setFormRaw(Object.assign({},vacio,{id:p.id,nombre:p.nombre||'',descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta||'unidad',stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||'',fotos:p.fotos||[],codigo:p.codigo||'',marca:p.marca||'',origen:p.origen||'',presentacion:p.presentacion||'',caracteristicas:p.caracteristicas||'',destacado:!!p.destacado}));
+    setFormRaw(Object.assign({},vacio,{id:p.id,nombre:p.nombre||'',descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta||'unidad',stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||'',fotos:p.fotos||[],codigo:p.codigo||'',marca:p.marca||'',origen:p.origen||'',presentacion:p.presentacion||'',caracteristicas:p.caracteristicas||'',destacado:!!p.destacado,proveedor:p.proveedor||'',comision_pct:p.comision_pct==null?'':p.comision_pct,precio_mayorista:p.precio_mayorista||''}));
     setSelId(null);
   }
   function duplicar(p){editar(p);setFormRaw(function(f){return Object.assign({},f,{id:null,nombre:f.nombre+' (copia)',codigo:''});});}
@@ -591,7 +591,10 @@ function TabProductos(props){
           inp('stock_disponible','Stock disponible',{type:'number',min:0}),
           inp('presentacion','Presentación',{placeholder:'Ej: malla de 1 kg, caja de 12 unidades'}),
           inp('marca','Marca',{placeholder:'Opcional'}),
-          inp('origen','Origen',{placeholder:'Ej: Valle de Aconcagua, Chile'}),
+          inp('origen','Origen',{placeholder:'Ej: Importado'}),
+          inp('proveedor','Proveedor (si se vende por comisión)',{placeholder:'Vacío = producto propio'}),
+          inp('comision_pct','Comisión % para TransPgso',{type:'number',min:0,max:100,step:0.5,placeholder:'Ej: 10'}),
+          inp('precio_mayorista','Precio por mayor del proveedor',{placeholder:'Ej: $25.800 bulto x 20 unidades'}),
           h('label',{className:'s2'},'Descripción',h('textarea',{rows:3,value:F.descripcion||'',onChange:function(e){setF('descripcion',e.target.value);},placeholder:'Cómo es el producto, para qué sirve, cómo conservarlo'})),
           h('label',{className:'s2'},'Características (una por línea)',h('textarea',{rows:3,value:F.caracteristicas||'',onChange:function(e){setF('caracteristicas',e.target.value);},placeholder:'Cosecha del día\nCalibre grande\nSin químicos'})),
           h('div',{className:'s2'},

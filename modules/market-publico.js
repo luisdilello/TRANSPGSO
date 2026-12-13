@@ -508,6 +508,7 @@ function MarketPublico(){
             fotos.length>1&&E('div',{style:{display:'flex',gap:8,overflowX:'auto'}},fotos.map(function(u,i){return E('button',{key:u,onClick:function(){setFFoto(i);setFZoom(false);},style:{flex:'0 0 60px',height:60,padding:0,borderRadius:10,overflow:'hidden',border:'2px solid '+(i===fFoto?COLORES.dorado:'transparent'),background:'#fff',cursor:'pointer'}},E('img',{src:u,alt:'',style:{width:'100%',height:'100%',objectFit:'cover'}}));}))),
           E('div',{style:{flex:'1 1 320px',minWidth:0,padding:'22px 22px 20px',display:'flex',flexDirection:'column',gap:12}},
             rub&&E('div',{style:{fontSize:10.5,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#a08530'}},rub),
+            p.proveedor&&E('div',{style:{fontSize:12,color:COLORES.textoSuave,marginTop:-6}},'Vendido por ',E('b',{style:{color:COLORES.texto}},p.proveedor),' · despachado por Pgso Market'),
             E('div',{style:{fontFamily:'Bebas Neue',fontSize:34,lineHeight:1,letterSpacing:1,color:COLORES.oscuro}},p.nombre),
             E('div',{style:{display:'flex',alignItems:'baseline',gap:8}},E('span',{style:{fontFamily:'Bebas Neue',fontSize:38,color:COLORES.verde,lineHeight:1}},formatoCLP(p.precio)),E('span',{style:{fontSize:13,color:COLORES.textoSuave}},unidadLabel(p.unidad_venta))),
             p.descripcion&&E('div',{style:{fontSize:14,lineHeight:1.6,color:'#4a4d3c',whiteSpace:'pre-line'}},p.descripcion),
