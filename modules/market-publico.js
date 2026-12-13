@@ -379,9 +379,11 @@ function MarketPublico(){
   '.pm-wa{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}'+
   '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:330px;order:-1}.pm-ring{width:140px;height:180px}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:160px}.pm-cat .ims{height:86px}.pm-cat .ims img{width:58px;height:58px}.pm-cat .ims img:nth-child(1){right:78px;top:18px}.pm-cat .ims img:nth-child(2){right:8px;top:4px}.pm-cat .ims img:nth-child(3){right:42px;top:22px}.pm-cat .tx b{font-size:21px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
   '@media (prefers-reduced-motion:reduce){.pm-ring,.pm-hero:before,.pm-h1 b{animation:none}}';
-  var ringItems=conFoto.slice(0,Math.max(6,Math.min(10,conFoto.length)));
+  // Carrusel: primero los productos destacados (de distintas categorías), después el resto.
+  var ringBase=conFoto.filter(function(x){return x.destacado;}).concat(conFoto.filter(function(x){return !x.destacado;}));
+  var ringItems=ringBase.slice(0,Math.min(8,ringBase.length));
   while(ringItems.length>0&&ringItems.length<6)ringItems=ringItems.concat(ringItems).slice(0,6);
-  var radio=ringItems.length?Math.round(95/Math.tan(Math.PI/ringItems.length))+20:0;
+  var radio=ringItems.length?Math.max(220,Math.round(100/Math.tan(Math.PI/ringItems.length))+20):0;
   var ico=function(d){return React.createElement('svg',{width:24,height:24,viewBox:'0 0 24 24',fill:'none',stroke:'#e8c766',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:d}));};
 
   return React.createElement('div',{className:'pm',style:{minHeight:'100vh',fontFamily:'DM Sans',paddingBottom:90}},
