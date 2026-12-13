@@ -340,15 +340,15 @@ function MarketPublico(){
   '.pm-cat{position:relative;height:190px;border-radius:20px;border:1px solid var(--linea);background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.02));overflow:hidden;cursor:pointer;padding:0;text-align:left;color:#fff;font-family:"DM Sans";transform-style:preserve-3d;transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .18s ease-out,border-color .2s,box-shadow .2s}'+
   '.pm-cat:hover,.pm-cat.on{border-color:var(--oro);box-shadow:0 14px 40px rgba(232,199,102,.2)}'+
   '.pm-cat.on{background:linear-gradient(145deg,rgba(232,199,102,.2),rgba(232,199,102,.04))}'+
-  '.pm-cat .ims{position:absolute;right:-6px;top:14px;width:62%;height:150px;transform-style:preserve-3d}'+
-  '.pm-cat .ims img{position:absolute;width:92px;height:92px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.9);box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .35s}'+
-  '.pm-cat .ims img:nth-child(1){right:70px;top:30px;transform:translateZ(10px) rotate(-10deg)}'+
-  '.pm-cat .ims img:nth-child(2){right:18px;top:4px;transform:translateZ(40px) rotate(6deg)}'+
-  '.pm-cat .ims img:nth-child(3){right:30px;top:62px;transform:translateZ(70px) rotate(-3deg)}'+
+  '.pm-cat .ims{position:absolute;right:0;top:10px;width:70%;height:112px;transform-style:preserve-3d}'+
+  '.pm-cat .ims img{position:absolute;width:78px;height:78px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.9);box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .35s}'+
+  '.pm-cat .ims img:nth-child(1){right:112px;top:26px;transform:translateZ(10px) rotate(-10deg)}'+
+  '.pm-cat .ims img:nth-child(2){right:16px;top:6px;transform:translateZ(40px) rotate(6deg)}'+
+  '.pm-cat .ims img:nth-child(3){right:62px;top:30px;transform:translateZ(70px) rotate(-3deg)}'+
   '.pm-cat:hover .ims img:nth-child(1){transform:translateZ(30px) rotate(-16deg) translateX(-10px)}'+
   '.pm-cat:hover .ims img:nth-child(2){transform:translateZ(60px) rotate(12deg) translateY(-6px)}'+
   '.pm-cat:hover .ims img:nth-child(3){transform:translateZ(90px) rotate(0) translateY(6px)}'+
-  '.pm-cat .tx{position:absolute;left:18px;bottom:16px;transform:translateZ(50px)}'+
+  '.pm-cat .tx{position:absolute;left:18px;right:14px;bottom:16px;transform:translateZ(50px)}'+
   '.pm-cat .tx b{display:block;font-family:"Bebas Neue";font-size:28px;font-weight:400;letter-spacing:.5px;line-height:1}'+
   '.pm-cat .tx span{font-size:12px;color:var(--oro);font-weight:700}'+
   '.pm-cat .todo{position:absolute;right:18px;top:18px;font-family:"Bebas Neue";font-size:76px;line-height:1;color:rgba(232,199,102,.22)}'+
@@ -377,7 +377,7 @@ function MarketPublico(){
   '.pm-qty button{width:32px;height:32px;border-radius:9px;border:0;background:var(--oro);color:#1a1d13;font-size:18px;font-weight:900;cursor:pointer}'+
   '.pm-cart{position:relative;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 14px;font:800 13px "DM Sans";cursor:pointer;background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13}'+
   '.pm-wa{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}'+
-  '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:330px;order:-1}.pm-ring{width:140px;height:180px}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:150px}.pm-cat .ims img{width:66px;height:66px}.pm-cat .ims img:nth-child(1){right:50px;top:24px}.pm-cat .tx b{font-size:22px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
+  '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:330px;order:-1}.pm-ring{width:140px;height:180px}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:160px}.pm-cat .ims{height:86px}.pm-cat .ims img{width:58px;height:58px}.pm-cat .ims img:nth-child(1){right:78px;top:18px}.pm-cat .ims img:nth-child(2){right:8px;top:4px}.pm-cat .ims img:nth-child(3){right:42px;top:22px}.pm-cat .tx b{font-size:21px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
   '@media (prefers-reduced-motion:reduce){.pm-ring,.pm-hero:before,.pm-h1 b{animation:none}}';
   var ringItems=conFoto.slice(0,Math.max(6,Math.min(10,conFoto.length)));
   while(ringItems.length>0&&ringItems.length<6)ringItems=ringItems.concat(ringItems).slice(0,6);
