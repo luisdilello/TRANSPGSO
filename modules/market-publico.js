@@ -287,7 +287,7 @@ function MarketPublico(){
   // (carrusel 3D en la portada, tarjetas que se inclinan con el mouse, categorías en tarjetas) ──
   var conFoto=productos.filter(function(x){return x.foto_url;});
   // Miniaturas livianas (Supabase redimensiona); la ficha sigue mostrando la foto original en alta.
-  function mini(u,w){u=String(u||'');return u.indexOf('/storage/v1/object/public/')>0?u.replace('/storage/v1/object/public/','/storage/v1/render/image/public/')+'?width='+w+'&quality=72':u;}
+  function mini(u,w){u=String(u||'');return u.indexOf('/storage/v1/object/public/')>0?u.replace('/storage/v1/object/public/','/storage/v1/render/image/public/')+'?width='+w+'&height='+w+'&resize=contain&quality=72':u;}
   var esMovil=typeof window!=='undefined'&&window.innerWidth<820;
   var rubrosCon=rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});});
   function nomRubro(n){n=String(n||'');return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n;}
