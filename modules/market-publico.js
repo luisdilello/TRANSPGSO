@@ -341,14 +341,14 @@ function MarketPublico(){
   '.pm-cat:hover,.pm-cat.on{border-color:var(--oro);box-shadow:0 14px 40px rgba(232,199,102,.2)}'+
   '.pm-cat.on{background:linear-gradient(145deg,rgba(232,199,102,.2),rgba(232,199,102,.04))}'+
   '.pm-cat .ims{position:absolute;right:0;top:10px;width:70%;height:112px;transform-style:preserve-3d}'+
-  '.pm-cat .ims img{position:absolute;width:78px;height:78px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.9);box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .35s}'+
-  '.pm-cat .ims img:nth-child(1){right:112px;top:26px;transform:translateZ(10px) rotate(-10deg)}'+
-  '.pm-cat .ims img:nth-child(2){right:16px;top:6px;transform:translateZ(40px) rotate(6deg)}'+
-  '.pm-cat .ims img:nth-child(3){right:62px;top:30px;transform:translateZ(70px) rotate(-3deg)}'+
-  '.pm-cat:hover .ims img:nth-child(1){transform:translateZ(30px) rotate(-16deg) translateX(-10px)}'+
-  '.pm-cat:hover .ims img:nth-child(2){transform:translateZ(60px) rotate(12deg) translateY(-6px)}'+
-  '.pm-cat:hover .ims img:nth-child(3){transform:translateZ(90px) rotate(0) translateY(6px)}'+
-  '.pm-cat .tx{position:absolute;left:18px;right:14px;bottom:16px;transform:translateZ(50px)}'+
+  '.pm-cat .ims img{position:absolute;width:70px;height:70px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.9);box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .35s}'+
+  '.pm-cat .ims img:nth-child(1){right:104px;top:16px;transform:translateZ(6px) rotate(-10deg)}'+
+  '.pm-cat .ims img:nth-child(2){right:14px;top:2px;transform:translateZ(18px) rotate(6deg)}'+
+  '.pm-cat .ims img:nth-child(3){right:58px;top:22px;transform:translateZ(30px) rotate(-3deg)}'+
+  '.pm-cat:hover .ims img:nth-child(1){transform:translateZ(14px) rotate(-16deg) translateX(-10px)}'+
+  '.pm-cat:hover .ims img:nth-child(2){transform:translateZ(26px) rotate(12deg) translateY(-6px)}'+
+  '.pm-cat:hover .ims img:nth-child(3){transform:translateZ(38px) rotate(0) translateY(4px)}'+
+  '.pm-cat .tx{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 14px;transform:translateZ(60px);background:linear-gradient(to top,rgba(14,16,10,.96) 55%,rgba(14,16,10,0));border-radius:0 0 20px 20px}'+
   '.pm-cat .tx b{display:block;font-family:"Bebas Neue";font-size:28px;font-weight:400;letter-spacing:.5px;line-height:1}'+
   '.pm-cat .tx span{font-size:12px;color:var(--oro);font-weight:700}'+
   '.pm-cat .todo{position:absolute;right:18px;top:18px;font-family:"Bebas Neue";font-size:76px;line-height:1;color:rgba(232,199,102,.22)}'+
