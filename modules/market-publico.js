@@ -98,23 +98,30 @@ function AutocompletarDireccion(props){
     var p=G.importLibrary?G.importLibrary('places').then(function(L){return L&&L.AutocompleteSuggestion?{modo:'nuevo',L:L}:(G.places&&G.places.AutocompleteService?{modo:'clasico'}:{modo:'geo'});},function(){return {modo:'geo'};}):Promise.resolve({modo:'geo'});
     return p.then(function(r){libRef.current=r;return r;});
   }
+  function conTiempo(p,ms){return Promise.race([p,new Promise(function(_,j){setTimeout(function(){j(new Error('tiempo'));},ms);})]);}
+  function porNuevo(L,txt){
+    if(!tokRef.current)tokRef.current=new L.AutocompleteSessionToken();
+    return conTiempo(L.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:txt,sessionToken:tokRef.current,includedRegionCodes:['cl'],locationRestriction:RM_BOUNDS,language:'es',region:'cl'}),5000).then(function(r){
+      return (r.suggestions||[]).filter(function(x){return x.placePrediction;}).slice(0,5).map(function(x){var pp=x.placePrediction;return {t1:pp.mainText?pp.mainText.text:String(pp.text&&pp.text.text||''),t2:pp.secondaryText?pp.secondaryText.text:'',pp:pp};});});
+  }
+  function porClasico(txt){var G=window.google.maps;
+    return conTiempo(new Promise(function(res,rej){new G.places.AutocompleteService().getPlacePredictions({input:txt,componentRestrictions:{country:'cl'},bounds:RM_BOUNDS,strictBounds:true,types:['address']},function(r,st){if(st==='OK'||st==='ZERO_RESULTS')res((r||[]).slice(0,5).map(function(x){return {t1:x.structured_formatting.main_text,t2:x.structured_formatting.secondary_text,placeId:x.place_id};}));else rej(new Error(st));});}),5000);
+  }
+  function porGeo(txt){var G=window.google.maps;
+    return conTiempo(new Promise(function(res){new G.Geocoder().geocode({address:txt+', Región Metropolitana, Chile',region:'CL',bounds:RM_BOUNDS,componentRestrictions:{country:'CL'}},function(r,st){res(st==='OK'?(r||[]).filter(function(x){var l=x.geometry.location;return l.lat()<-32.9&&l.lat()>-34.3;}).slice(0,5).map(function(x){var f=x.formatted_address.split(',');return {t1:f[0],t2:f.slice(1).join(',').trim(),res:x};}):[]);});}),6000);
+  }
   function buscar(txt){
     var id=++pidRef.current;setBuscando(true);
     lib().then(function(l){
-      var G=window.google.maps;
-      if(l.modo==='nuevo'){
-        if(!tokRef.current)tokRef.current=new l.L.AutocompleteSessionToken();
-        return l.L.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:txt,sessionToken:tokRef.current,includedRegionCodes:['cl'],locationRestriction:RM_BOUNDS,language:'es',region:'cl'}).then(function(r){
-          return (r.suggestions||[]).filter(function(x){return x.placePrediction;}).slice(0,5).map(function(x){var pp=x.placePrediction;return {t1:pp.mainText?pp.mainText.text:String(pp.text&&pp.text.text||''),t2:pp.secondaryText?pp.secondaryText.text:'',pp:pp};});
-        });
-      }
-      if(l.modo==='clasico'){
-        return new Promise(function(res){new G.places.AutocompleteService().getPlacePredictions({input:txt,componentRestrictions:{country:'cl'},bounds:RM_BOUNDS,strictBounds:true,types:['address']},function(r){res((r||[]).slice(0,5).map(function(x){return {t1:x.structured_formatting.main_text,t2:x.structured_formatting.secondary_text,placeId:x.place_id};}));});});
-      }
-      if(l.modo==='geo'){
-        return new Promise(function(res){new G.Geocoder().geocode({address:txt+', Región Metropolitana, Chile',region:'CL',bounds:RM_BOUNDS,componentRestrictions:{country:'CL'}},function(r,st){res(st==='OK'?(r||[]).slice(0,5).map(function(x){var f=x.formatted_address.split(',');return {t1:f[0],t2:f.slice(1).join(',').trim(),res:x};}):[]);});});
-      }
-      return [];
+      if(l.modo==='nada')return [];
+      var intento=l.modo==='nuevo'?porNuevo(l.L,txt):l.modo==='clasico'?porClasico(txt):porGeo(txt);
+      return intento.catch(function(){
+        // si un servicio no está habilitado en la llave, se pasa al siguiente y se recuerda
+        if(l.modo==='nuevo'){var G=window.google.maps;libRef.current={modo:G.places&&G.places.AutocompleteService?'clasico':'geo'};}
+        else if(l.modo==='clasico')libRef.current={modo:'geo'};
+        else return [];
+        return libRef.current.modo==='clasico'?porClasico(txt).catch(function(){libRef.current={modo:'geo'};return porGeo(txt);}):porGeo(txt);
+      });
     }).then(function(list){if(id!==pidRef.current)return;setSug(list||[]);setAbierto(true);setBuscando(false);},function(){if(id===pidRef.current){setSug([]);setBuscando(false);}});
   }
   function comunaDe(comps){
