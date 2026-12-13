@@ -773,7 +773,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261212210640;
+window.__MODULES_VERSION=20261212212014;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -16305,8 +16305,8 @@ function App(){
   // no rompa las reglas de hooks del resto de App(). Va ANTES que cualquier otro hook de App().
   // 12-12-2026: también se abre la tienda directo en market.transpgso.cl (sin parámetros).
   const _mktFlag=useState(()=>{try{return /^market\./i.test(window.location.hostname)||new URLSearchParams(window.location.search).get('portal')==='market';}catch(e){return false;}}),esMarketPublico=_mktFlag[0];
-  useEffect(()=>{if(!esMarketPublico)return;try{document.title='Pgso Market · Alimentos frescos a domicilio';
-    var m=document.querySelector('meta[name="description"]');if(!m){m=document.createElement('meta');m.name='description';document.head.appendChild(m);}m.content='Verduras, frutas y productos para el hogar con despacho a domicilio en Santiago. Tienda online de TransPgso.';
+  useEffect(()=>{if(!esMarketPublico)return;try{document.title='Pgso Market · Compra online con despacho a domicilio';
+    var m=document.querySelector('meta[name="description"]');if(!m){m=document.createElement('meta');m.name='description';document.head.appendChild(m);}m.content='Compra online con despacho a domicilio en Santiago. Tienda online de TransPgso.';
     var mf=document.querySelector('link[rel="manifest"]');if(mf)mf.remove();}catch(e){}},[esMarketPublico]);
   const _mktReady=useState(()=>!!window.MarketPublico),marketReady=_mktReady[0],setMarketReady=_mktReady[1];
   useEffect(()=>{

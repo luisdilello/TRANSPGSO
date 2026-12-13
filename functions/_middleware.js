@@ -2,8 +2,8 @@
 // 12-12-2026: cuando la página se abre desde market.transpgso.cl, se ajustan título y etiquetas de
 // vista previa (WhatsApp, Instagram, Google) para que el enlace muestre la tienda Pgso Market y no el
 // sistema interno. Para cualquier otro dominio no toca nada. GitHub Pages ignora esta carpeta.
-const TIT = 'Pgso Market · Alimentos frescos a domicilio';
-const DES = 'Verduras, frutas y productos para el hogar con despacho a domicilio en Santiago. Tienda online de TransPgso.';
+const TIT = 'Pgso Market · Compra online con despacho a domicilio';
+const DES = 'Compra online con despacho a domicilio en Santiago. Tienda online de TransPgso.';
 export async function onRequest(ctx) {
   const res = await ctx.next();
   try {

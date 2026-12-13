@@ -283,109 +283,207 @@ function MarketPublico(){
 
   if(seg)return React.createElement(SeguimientoPedido,{id:seg.id,t:seg.t,empresa:empresa,onVolver:cerrarSeguimiento});
 
-  return React.createElement('div',{style:{minHeight:'100vh',background:COLORES.fondo,fontFamily:'DM Sans',color:COLORES.texto,paddingBottom:90}},
+  // ── 12-12-2026 v2: tienda general con envío a domicilio. Estética tecnológica, efectos 3D
+  // (carrusel 3D en la portada, tarjetas que se inclinan con el mouse, categorías en tarjetas) ──
+  var conFoto=productos.filter(function(x){return x.foto_url;});
+  var rubrosCon=rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});});
+  function nomRubro(n){n=String(n||'');return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n;}
+  function abrirFicha(id){setFichaId(id);setFFoto(0);setFZoom(false);}
+  function irProductos(){var el=document.getElementById('pm-productos');if(el)el.scrollIntoView({behavior:'smooth'});}
+  function inclinar(e){var el=e.currentTarget,r=el.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+    el.style.setProperty('--ry',((px-.5)*16).toFixed(2)+'deg');el.style.setProperty('--rx',((.5-py)*12).toFixed(2)+'deg');el.style.setProperty('--gx',(px*100).toFixed(1)+'%');el.style.setProperty('--gy',(py*100).toFixed(1)+'%');}
+  function soltar(e){var el=e.currentTarget;el.style.setProperty('--rx','0deg');el.style.setProperty('--ry','0deg');}
+  function volar(e,p){try{var card=e.currentTarget.closest('.pm-card');var img=card&&card.querySelector('img');var cart=document.getElementById('pm-cart');if(!img||!cart||!img.animate)return;
+    var a=img.getBoundingClientRect(),b=cart.getBoundingClientRect();var c=img.cloneNode();c.style.cssText='position:fixed;z-index:9999;pointer-events:none;border-radius:16px;object-fit:cover;left:'+a.left+'px;top:'+a.top+'px;width:'+a.width+'px;height:'+a.height+'px;box-shadow:0 10px 30px rgba(0,0,0,.4)';document.body.appendChild(c);
+    var dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+b.height/2-(a.top+a.height/2);
+    c.animate([{transform:'translate(0,0) scale(1) rotate(0)',opacity:1},{transform:'translate('+dx*.5+'px,'+(dy*.5-120)+'px) scale(.55) rotate(-12deg)',opacity:1,offset:.55},{transform:'translate('+dx+'px,'+dy+'px) scale(.08) rotate(-30deg)',opacity:.3}],{duration:750,easing:'cubic-bezier(.5,0,.2,1)'}).onfinish=function(){c.remove();cart.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:320});};}catch(x){}}
+  var CSS_PM=''+
+  '.pm{--oro:#e8c766;--oro2:#C8A84B;--bg:#0c0e09;--panel:rgba(255,255,255,.045);--linea:rgba(232,199,102,.18);background:var(--bg);color:#f1ecda}'+
+  '.pm-grid-bg{background-image:linear-gradient(rgba(232,199,102,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(232,199,102,.06) 1px,transparent 1px);background-size:44px 44px}'+
+  '.pm-wrap{max-width:1140px;margin:0 auto;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}'+
+  '.pm-top{position:sticky;top:0;z-index:50;background:rgba(12,14,9,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--linea)}'+
+  '.pm-hero{position:relative;overflow:hidden;padding:46px 0 70px}'+
+  '.pm-hero:before{content:"";position:absolute;width:720px;height:720px;right:-160px;top:-260px;background:radial-gradient(circle,rgba(232,199,102,.28),transparent 62%);filter:blur(10px);animation:pmPulso 7s ease-in-out infinite}'+
+  '.pm-hero:after{content:"";position:absolute;width:520px;height:520px;left:-200px;bottom:-280px;background:radial-gradient(circle,rgba(110,140,70,.35),transparent 65%)}'+
+  '@keyframes pmPulso{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.12);opacity:1}}'+
+  '.pm-hgrid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:30px;align-items:center}'+
+  '.pm-badge{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:1.8px;color:var(--oro);border:1px solid var(--linea);background:rgba(232,199,102,.08);border-radius:999px;padding:6px 12px}'+
+  '.pm-badge i{width:7px;height:7px;border-radius:50%;background:#5be38f;box-shadow:0 0 10px #5be38f;animation:pmPulso 1.6s infinite}'+
+  '.pm-h1{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:clamp(46px,7vw,84px);line-height:.92;letter-spacing:1px;margin:16px 0 14px;color:#fff}'+
+  '.pm-h1 b{font-weight:400;background:linear-gradient(90deg,#fff2c2,#e8c766 40%,#C8A84B 70%,#fff2c2);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pmBrillo 5s linear infinite}'+
+  '@keyframes pmBrillo{to{background-position:200% center}}'+
+  '.pm-lead{font-size:16px;line-height:1.6;color:rgba(241,236,218,.78);max-width:540px;margin:0 0 24px}'+
+  '.pm-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:14px;padding:15px 22px;font:800 15px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;transition:transform .15s,box-shadow .15s}'+
+  '.pm-btn.p{background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13;box-shadow:0 8px 24px rgba(232,199,102,.35)}'+
+  '.pm-btn.p:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(232,199,102,.5)}'+
+  '.pm-btn.s{background:rgba(255,255,255,.06);color:#f1ecda;border:1px solid rgba(255,255,255,.18)}'+
+  '.pm-stats{display:flex;gap:26px;margin-top:30px;flex-wrap:wrap}'+
+  '.pm-stats b{display:block;font-family:"Bebas Neue";font-size:34px;line-height:1;color:var(--oro)}'+
+  '.pm-stats span{font-size:11px;letter-spacing:1.2px;font-weight:700;color:rgba(241,236,218,.6);text-transform:uppercase}'+
+  '.pm-stage{position:relative;height:420px;perspective:1100px;display:flex;align-items:center;justify-content:center}'+
+  '.pm-ring{position:relative;width:180px;height:230px;transform-style:preserve-3d;animation:pmGira 26s linear infinite}'+
+  '.pm-stage:hover .pm-ring{animation-play-state:paused}'+
+  '@keyframes pmGira{from{transform:rotateX(-8deg) rotateY(0)}to{transform:rotateX(-8deg) rotateY(-360deg)}}'+
+  '.pm-slot{position:absolute;inset:0;border-radius:20px;overflow:hidden;background:#fff;border:1px solid rgba(232,199,102,.5);box-shadow:0 0 30px rgba(232,199,102,.18);cursor:pointer;padding:0;-webkit-box-reflect:below 10px linear-gradient(transparent 70%,rgba(255,255,255,.18))}'+
+  '.pm-slot img{width:100%;height:76%;object-fit:cover;display:block}'+
+  '.pm-slot div{height:24%;background:#16190f;color:#fff;padding:6px 10px;text-align:left;font:700 12px "DM Sans";display:flex;flex-direction:column;justify-content:center}'+
+  '.pm-slot div b{color:var(--oro);font-family:"Bebas Neue";font-size:19px;font-weight:400;line-height:1}'+
+  '.pm-floor{position:absolute;bottom:22px;left:50%;width:420px;height:80px;margin-left:-210px;background:radial-gradient(ellipse,rgba(232,199,102,.35),transparent 70%);filter:blur(6px)}'+
+  '.pm-trust{position:relative;z-index:2;margin-top:-34px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}'+
+  '.pm-tr{background:rgba(22,25,15,.85);backdrop-filter:blur(10px);border:1px solid var(--linea);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center}'+
+  '.pm-tr svg{flex-shrink:0}'+
+  '.pm-tr b{display:block;font-size:13.5px;color:#fff}.pm-tr span{font-size:11.5px;color:rgba(241,236,218,.6)}'+
+  '.pm-sec{padding:54px 0 10px}'+
+  '.pm-h2{font-family:"Bebas Neue";font-size:40px;letter-spacing:1px;line-height:1;margin:0;color:#fff}'+
+  '.pm-h2 small{display:block;font-family:"DM Sans";font-size:13px;letter-spacing:0;color:rgba(241,236,218,.6);margin-top:6px;font-weight:500}'+
+  '.pm-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:20px}'+
+  '.pm-cat{position:relative;height:190px;border-radius:20px;border:1px solid var(--linea);background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.02));overflow:hidden;cursor:pointer;padding:0;text-align:left;color:#fff;font-family:"DM Sans";transform-style:preserve-3d;transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .18s ease-out,border-color .2s,box-shadow .2s}'+
+  '.pm-cat:hover,.pm-cat.on{border-color:var(--oro);box-shadow:0 14px 40px rgba(232,199,102,.2)}'+
+  '.pm-cat.on{background:linear-gradient(145deg,rgba(232,199,102,.2),rgba(232,199,102,.04))}'+
+  '.pm-cat .ims{position:absolute;right:-6px;top:14px;width:62%;height:150px;transform-style:preserve-3d}'+
+  '.pm-cat .ims img{position:absolute;width:92px;height:92px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.9);box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .35s}'+
+  '.pm-cat .ims img:nth-child(1){right:70px;top:30px;transform:translateZ(10px) rotate(-10deg)}'+
+  '.pm-cat .ims img:nth-child(2){right:18px;top:4px;transform:translateZ(40px) rotate(6deg)}'+
+  '.pm-cat .ims img:nth-child(3){right:30px;top:62px;transform:translateZ(70px) rotate(-3deg)}'+
+  '.pm-cat:hover .ims img:nth-child(1){transform:translateZ(30px) rotate(-16deg) translateX(-10px)}'+
+  '.pm-cat:hover .ims img:nth-child(2){transform:translateZ(60px) rotate(12deg) translateY(-6px)}'+
+  '.pm-cat:hover .ims img:nth-child(3){transform:translateZ(90px) rotate(0) translateY(6px)}'+
+  '.pm-cat .tx{position:absolute;left:18px;bottom:16px;transform:translateZ(50px)}'+
+  '.pm-cat .tx b{display:block;font-family:"Bebas Neue";font-size:28px;font-weight:400;letter-spacing:.5px;line-height:1}'+
+  '.pm-cat .tx span{font-size:12px;color:var(--oro);font-weight:700}'+
+  '.pm-cat .todo{position:absolute;right:18px;top:18px;font-family:"Bebas Neue";font-size:76px;line-height:1;color:rgba(232,199,102,.22)}'+
+  '.pm-bar{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}'+
+  '.pm-search{height:46px;min-width:0;flex:0 1 320px;border-radius:14px;border:1px solid var(--linea);background:rgba(255,255,255,.05);color:#fff;padding:0 16px;font:500 14px "DM Sans";outline:none}'+
+  '.pm-search:focus{border-color:var(--oro);box-shadow:0 0 0 3px rgba(232,199,102,.15)}'+
+  '.pm-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px;margin-top:22px}'+
+  '.pm-card{position:relative;border-radius:20px;background:linear-gradient(160deg,#1c2014,#12150d);border:1px solid rgba(255,255,255,.08);transform-style:preserve-3d;transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .16s ease-out,box-shadow .2s,border-color .2s;display:flex;flex-direction:column;animation:pmEntra .5s both}'+
+  '.pm-card:hover{border-color:rgba(232,199,102,.55);box-shadow:0 22px 50px rgba(0,0,0,.5),0 0 0 1px rgba(232,199,102,.25)}'+
+  '@keyframes pmEntra{from{opacity:0;transform:translateY(18px)}to{opacity:1}}'+
+  '.pm-card .im{position:relative;margin:10px 10px 0;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;transform:translateZ(30px)}'+
+  '.pm-card .im img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}'+
+  '.pm-card:hover .im img{transform:scale(1.07)}'+
+  '.pm-card .gl{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.35),transparent 55%);opacity:0;transition:opacity .2s}'+
+  '.pm-card:hover .gl{opacity:1}'+
+  '.pm-card .tag{position:absolute;left:10px;top:10px;background:rgba(12,14,9,.85);color:var(--oro);font:800 10px "DM Sans";letter-spacing:1px;border-radius:999px;padding:4px 9px;text-transform:uppercase}'+
+  '.pm-card .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1;transform:translateZ(20px)}'+
+  '.pm-card .rb{font-size:10px;font-weight:800;letter-spacing:1.3px;color:var(--oro2);text-transform:uppercase}'+
+  '.pm-card .nm{font-weight:700;font-size:14.5px;color:#fff;line-height:1.25;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}'+
+  '.pm-card .ps{font-size:11.5px;color:rgba(241,236,218,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.pm-card .pr{font-family:"Bebas Neue";font-size:28px;line-height:1;color:var(--oro);margin-top:6px}'+
+  '.pm-card .pr small{font-family:"DM Sans";font-size:12px;color:rgba(241,236,218,.55);margin-left:4px}'+
+  '.pm-add{margin-top:10px;height:42px;border-radius:12px;border:0;font:800 13.5px "DM Sans";cursor:pointer;background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13;transition:transform .12s}'+
+  '.pm-add:active{transform:scale(.96)}'+
+  '.pm-qty{margin-top:10px;height:42px;display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--oro);padding:0 6px;color:#fff;font-weight:800}'+
+  '.pm-qty button{width:32px;height:32px;border-radius:9px;border:0;background:var(--oro);color:#1a1d13;font-size:18px;font-weight:900;cursor:pointer}'+
+  '.pm-cart{position:relative;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 14px;font:800 13px "DM Sans";cursor:pointer;background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13}'+
+  '.pm-wa{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}'+
+  '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:330px;order:-1}.pm-ring{width:140px;height:180px}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:150px}.pm-cat .ims img{width:66px;height:66px}.pm-cat .ims img:nth-child(1){right:50px;top:24px}.pm-cat .tx b{font-size:22px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
+  '@media (prefers-reduced-motion:reduce){.pm-ring,.pm-hero:before,.pm-h1 b{animation:none}}';
+  var ringItems=conFoto.slice(0,Math.max(6,Math.min(10,conFoto.length)));
+  while(ringItems.length>0&&ringItems.length<6)ringItems=ringItems.concat(ringItems).slice(0,6);
+  var radio=ringItems.length?Math.round(95/Math.tan(Math.PI/ringItems.length))+20:0;
+  var ico=function(d){return React.createElement('svg',{width:24,height:24,viewBox:'0 0 24 24',fill:'none',stroke:'#e8c766',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:d}));};
 
-    // ── Header (12-12-2026: rediseño para que se entienda al tiro que es una tienda) ──
-    React.createElement('style',null,'.pm-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center}.pm-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pm-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pm-card{transition:transform .18s,box-shadow .18s}.pm-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(43,46,32,.14)!important}@media (max-width:760px){.pm-hero{grid-template-columns:1fr;gap:18px}.pm-pasos{grid-template-columns:1fr}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-h1{font-size:40px!important}}'),
-    React.createElement('div',{style:{position:'sticky',top:0,zIndex:50,background:'rgba(43,46,32,.97)',backdropFilter:'blur(6px)',borderBottom:'3px solid '+COLORES.dorado,padding:'10px 20px',paddingTop:'max(10px,env(safe-area-inset-top))',boxShadow:'0 4px 16px rgba(0,0,0,0.25)'}},
-      React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,maxWidth:1080,margin:'0 auto'}},
-        React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,minWidth:0}},
-          React.createElement('img',{src:'logo.jpg',alt:'',style:{width:40,height:40,borderRadius:10,objectFit:'cover',border:'1px solid rgba(200,168,75,.6)'}}),
+  return React.createElement('div',{className:'pm',style:{minHeight:'100vh',fontFamily:'DM Sans',paddingBottom:90}},
+    React.createElement('style',null,CSS_PM),
+
+    // ── Barra superior ──
+    React.createElement('div',{className:'pm-top',style:{paddingTop:'env(safe-area-inset-top)'}},
+      React.createElement('div',{className:'pm-wrap',style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,height:64}},
+        React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,minWidth:0,cursor:'pointer'},onClick:function(){window.scrollTo({top:0,behavior:'smooth'});}},
+          React.createElement('img',{src:'logo.jpg',alt:'',style:{width:38,height:38,borderRadius:10,objectFit:'cover',border:'1px solid rgba(232,199,102,.6)'}}),
           React.createElement('div',{style:{minWidth:0}},
-            React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:25,letterSpacing:2,color:COLORES.dorado,lineHeight:1}},'PGSO MARKET'),
-            React.createElement('div',{style:{fontSize:10,color:'rgba(255,255,255,0.7)',letterSpacing:1.2,marginTop:2,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},'TIENDA ONLINE · DESPACHO A DOMICILIO'))),
+            React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:2,color:'#e8c766',lineHeight:1}},'PGSO MARKET'),
+            React.createElement('div',{style:{fontSize:9.5,color:'rgba(241,236,218,.6)',letterSpacing:1.4,marginTop:2,whiteSpace:'nowrap'}},'TIENDA ONLINE · ENVÍO A DOMICILIO'))),
         React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
-        misPedidos.length>0&&React.createElement('button',{onClick:function(){setPanel('mispedidos');},style:{background:'none',border:'1px solid rgba(200,168,75,.5)',borderRadius:10,padding:'10px 12px',color:COLORES.dorado,fontSize:12,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},'Mis pedidos'),
-        React.createElement('button',{onClick:function(){setPanel('carrito');},style:{position:'relative',display:'flex',alignItems:'center',gap:8,background:COLORES.dorado,border:'none',borderRadius:10,padding:'10px 14px',color:'#1f2116',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},
-          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},React.createElement('circle',{cx:9,cy:20,r:1.4}),React.createElement('circle',{cx:18,cy:20,r:1.4}),React.createElement('path',{d:'M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6.2'})),
-          cantidadItems>0?formatoCLP(totalCarrito):'Carrito',
-          cantidadItems>0&&React.createElement('span',{style:{position:'absolute',top:-7,right:-7,background:COLORES.peligro,color:'#fff',borderRadius:10,fontSize:10,fontWeight:800,padding:'2px 6px',minWidth:16,textAlign:'center'}},cantidadItems)
-        ))
-      )
-    ),
+          misPedidos.length>0&&React.createElement('button',{onClick:function(){setPanel('mispedidos');},className:'pm-btn s',style:{padding:'10px 12px',fontSize:12,borderRadius:12}},'Mis pedidos'),
+          React.createElement('button',{id:'pm-cart',className:'pm-cart',onClick:function(){setPanel('carrito');}},
+            React.createElement('svg',{width:19,height:19,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},React.createElement('circle',{cx:9,cy:20,r:1.4}),React.createElement('circle',{cx:18,cy:20,r:1.4}),React.createElement('path',{d:'M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6.2'})),
+            cantidadItems>0?formatoCLP(totalCarrito):'Carrito',
+            cantidadItems>0&&React.createElement('span',{style:{position:'absolute',top:-7,right:-7,background:'#e0473c',color:'#fff',borderRadius:10,fontSize:10,fontWeight:800,padding:'2px 6px',minWidth:16,textAlign:'center'}},Math.round(cantidadItems*10)/10))))),
 
-    !tiendaAbierta&&React.createElement('div',{style:{background:'#fdecec',borderBottom:'1px solid '+COLORES.peligro,color:COLORES.peligro,textAlign:'center',padding:'10px 16px',fontSize:13,fontWeight:600}},
-      (configTienda&&configTienda.mensajeCerrado)||'Pgso Market está cerrado por el momento. Puedes ver el catálogo, pero no se pueden generar pedidos ahora mismo.'
-    ),
+    !tiendaAbierta&&React.createElement('div',{style:{background:'#3a1512',color:'#ffb3a8',textAlign:'center',padding:'10px 16px',fontSize:13,fontWeight:600}},
+      (configTienda&&configTienda.mensajeCerrado)||'Pgso Market está cerrado por el momento. Puedes ver el catálogo, pero no se pueden generar pedidos ahora mismo.'),
 
-    // ── Portada ──
-    React.createElement('div',{style:{background:'radial-gradient(120% 140% at 85% 0%,#4a5232 0%,#2b2e20 55%,#1d2015 100%)',color:'#fff',padding:'34px 20px 38px'}},
-      React.createElement('div',{className:'pm-hero',style:{maxWidth:1080,margin:'0 auto'}},
+    // ── Portada con carrusel 3D ──
+    React.createElement('div',{className:'pm-hero pm-grid-bg'},
+      React.createElement('div',{className:'pm-wrap pm-hgrid'},
         React.createElement('div',null,
-          React.createElement('div',{style:{display:'inline-block',fontSize:11,fontWeight:800,letterSpacing:1.6,color:'#1f2116',background:COLORES.dorado,borderRadius:999,padding:'5px 12px',marginBottom:14}},'COMPRA ONLINE EN SANTIAGO'),
-          React.createElement('h1',{className:'pm-h1',style:{fontFamily:'Bebas Neue',fontWeight:400,fontSize:56,lineHeight:.95,letterSpacing:1,margin:'0 0 12px',color:'#fff'}},'Verduras frescas y productos para tu hogar, ',React.createElement('span',{style:{color:COLORES.dorado}},'directo a tu puerta')),
-          React.createElement('p',{style:{fontSize:15.5,lineHeight:1.55,color:'rgba(255,255,255,.82)',margin:'0 0 20px',maxWidth:520}},'Elige tus productos, paga por transferencia y te lo llevamos a casa con la flota de reparto de TransPgso. Sigue tu pedido en línea hasta que llegue.'),
+          React.createElement('div',{className:'pm-badge'},React.createElement('i'),'TIENDA ONLINE · DESPACHO EN SANTIAGO'),
+          React.createElement('h1',{className:'pm-h1'},'Compra lo que necesitas. ',React.createElement('b',null,'Te lo llevamos a la puerta.')),
+          React.createElement('p',{className:'pm-lead'},'Productos para tu casa, tu día a día y mucho más, con despacho a domicilio en Santiago por la flota de TransPgso. Compras en minutos y sigues tu pedido en línea hasta que llega.'),
           React.createElement('div',{style:{display:'flex',gap:10,flexWrap:'wrap'}},
-            React.createElement('button',{onClick:function(){var el=document.getElementById('pm-productos');if(el)el.scrollIntoView({behavior:'smooth'});},style:{background:COLORES.dorado,color:'#1f2116',border:'none',borderRadius:12,padding:'14px 22px',fontSize:15,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},'Ver productos'),
-            empresa.whatsapp&&React.createElement('a',{href:'https://wa.me/'+empresa.whatsapp+'?text='+encodeURIComponent('Hola, tengo una consulta sobre Pgso Market'),target:'_blank',rel:'noopener',style:{border:'1.5px solid rgba(255,255,255,.4)',color:'#fff',borderRadius:12,padding:'13px 20px',fontSize:15,fontWeight:700,textDecoration:'none',fontFamily:'DM Sans'}},'Consultar por WhatsApp'))),
-        (function(){var fotos=productos.filter(function(x){return x.foto_url;}).slice(0,4);if(!fotos.length)return null;
-          return React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}},fotos.map(function(x,i){
-            return React.createElement('button',{key:x.id,onClick:function(){setFichaId(x.id);setFFoto(0);setFZoom(false);},style:{padding:0,border:'none',cursor:'pointer',borderRadius:16,overflow:'hidden',aspectRatio:'1/1',background:'#fff',boxShadow:'0 10px 24px rgba(0,0,0,.35)',transform:i%2?'translateY(14px)':'none',position:'relative'}},
-              React.createElement('img',{src:x.foto_url,alt:x.nombre,style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}),
-              React.createElement('span',{style:{position:'absolute',left:8,bottom:8,background:'rgba(255,255,255,.95)',color:COLORES.oscuro,borderRadius:8,padding:'3px 8px',fontSize:11.5,fontWeight:800,fontFamily:'DM Sans'}},formatoCLP(x.precio)));}));})())),
+            React.createElement('button',{className:'pm-btn p',onClick:irProductos},'Ver productos',React.createElement('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round'},React.createElement('path',{d:'M5 12h14M13 6l6 6-6 6'}))),
+            empresa.whatsapp&&React.createElement('a',{className:'pm-btn s',href:'https://wa.me/'+empresa.whatsapp+'?text='+encodeURIComponent('Hola, tengo una consulta sobre Pgso Market'),target:'_blank',rel:'noopener'},'Hablar con nosotros')),
+          React.createElement('div',{className:'pm-stats'},
+            React.createElement('div',null,React.createElement('b',null,productos.length),React.createElement('span',null,'productos')),
+            React.createElement('div',null,React.createElement('b',null,rubrosCon.length),React.createElement('span',null,'categorías')),
+            React.createElement('div',null,React.createElement('b',null,'24 H'),React.createElement('span',null,'despacho hábil')))),
+        ringItems.length>0&&React.createElement('div',{className:'pm-stage'},
+          React.createElement('div',{className:'pm-floor'}),
+          React.createElement('div',{className:'pm-ring'},ringItems.map(function(x,i){
+            return React.createElement('button',{key:i,className:'pm-slot',onClick:function(){abrirFicha(x.id);},style:{transform:'rotateY('+(i*360/ringItems.length)+'deg) translateZ('+radio+'px)'}},
+              React.createElement('img',{src:x.foto_url,alt:x.nombre,loading:'lazy'}),
+              React.createElement('div',null,React.createElement('span',{style:{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},x.nombre),React.createElement('b',null,formatoCLP(x.precio))));}))))),
 
-    // ── Por qué comprar ──
-    React.createElement('div',{style:{maxWidth:1080,margin:'-18px auto 0',padding:'0 20px',position:'relative'}},
-      React.createElement('div',{className:'pm-trust',style:{background:'#fff',borderRadius:16,border:'1px solid '+COLORES.borde,boxShadow:'0 8px 24px rgba(43,46,32,.1)',padding:'14px 16px'}},
-        [['Despacho a domicilio','Con nuestra propia flota, en Santiago','M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
-         ['Envío según distancia','Calculado desde nuestra bodega','M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
-         ['Pago por transferencia','Datos al confirmar tu pedido','M3 6h18v12H3zM3 10h18M7 15h4'],
-         ['Sigue tu pedido','Enlace con el estado en línea','M4 12l5 5L20 6']].map(function(t){
-          return React.createElement('div',{key:t[0],style:{display:'flex',gap:10,alignItems:'flex-start'}},
-            React.createElement('div',{style:{width:36,height:36,borderRadius:10,background:COLORES.verdeClaro,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}},
-              React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:COLORES.verde,strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:t[2]}))),
-            React.createElement('div',{style:{minWidth:0}},React.createElement('div',{style:{fontWeight:800,fontSize:13,color:COLORES.texto}},t[0]),React.createElement('div',{style:{fontSize:11.5,color:COLORES.textoSuave,lineHeight:1.35}},t[1])));}))),
+    // ── Beneficios ──
+    React.createElement('div',{className:'pm-wrap'},
+      React.createElement('div',{className:'pm-trust'},
+        [['Envío a domicilio','Flota propia en Santiago','M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+         ['Envío según distancia','Lo ves antes de pagar','M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+         ['Pago por transferencia','Rápido y sin comisiones','M3 6h18v12H3zM3 10h18M7 15h4'],
+         ['Seguimiento en línea','Sabes dónde va tu pedido','M3 12h4l3-8 4 16 3-8h4']].map(function(t){
+          return React.createElement('div',{key:t[0],className:'pm-tr'},ico(t[2]),React.createElement('div',{style:{minWidth:0}},React.createElement('b',null,t[0]),React.createElement('span',null,t[1])));}))),
 
-    // ── Rubros + buscador ──
-    React.createElement('div',{id:'pm-productos',style:{maxWidth:1080,margin:'0 auto',padding:'28px 20px 4px',scrollMarginTop:80}},
-      React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-end',gap:12,flexWrap:'wrap',marginBottom:12}},
-        React.createElement('div',null,
-          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:32,letterSpacing:1,color:COLORES.oscuro,lineHeight:1}},'Nuestros productos'),
-          React.createElement('div',{style:{fontSize:13,color:COLORES.textoSuave,marginTop:3}},'Toca un producto para ver su foto y detalles. Precios con IVA incluido.')),
-        React.createElement('input',{value:busca,onChange:function(e){setBusca(e.target.value);},placeholder:'Buscar producto',style:{height:40,border:'1.5px solid '+COLORES.borde,borderRadius:10,padding:'0 12px',fontSize:14,fontFamily:'DM Sans',minWidth:0,flex:'0 1 260px',background:'#fff'}})),
-      React.createElement('div',{style:{display:'flex',gap:8,overflowX:'auto',paddingBottom:4,WebkitOverflowScrolling:'touch'}},
-        React.createElement('button',{style:sChip(rubroActivo==='todos'),onClick:function(){setRubroActivo('todos');}},'Todo ('+productos.length+')'),
-        rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});}).map(function(r){
-          var n=productos.filter(function(x){return x.rubro_id===r.id;}).length;
-          var nom=String(r.nombre||'');nom=nom===nom.toUpperCase()?nom.charAt(0)+nom.slice(1).toLowerCase():nom;
-          return React.createElement('button',{key:r.id,style:sChip(String(rubroActivo)===String(r.id)),onClick:function(){setRubroActivo(r.id);}},nom+' ('+n+')');
-        })
-      )
-    ),
+    // ── Categorías en tarjetas 3D ──
+    rubrosCon.length>0&&React.createElement('div',{className:'pm-wrap pm-sec'},
+      React.createElement('h2',{className:'pm-h2'},'Explora por categoría',React.createElement('small',null,'Elige una categoría para ver sus productos.')),
+      React.createElement('div',{className:'pm-cats'},
+        [{id:'todos',nombre:'Todo el catálogo'}].concat(rubrosCon).map(function(r){
+          var ps=r.id==='todos'?productos:productos.filter(function(x){return x.rubro_id===r.id;});
+          var ims=ps.filter(function(x){return x.foto_url;}).slice(0,3);
+          var on=String(rubroActivo)===String(r.id);
+          return React.createElement('button',{key:r.id,className:'pm-cat'+(on?' on':''),onMouseMove:inclinar,onMouseLeave:soltar,onClick:function(){setRubroActivo(r.id);setTimeout(irProductos,60);}},
+            r.id==='todos'&&React.createElement('div',{className:'todo'},ps.length),
+            r.id!=='todos'&&React.createElement('div',{className:'ims'},ims.map(function(x){return React.createElement('img',{key:x.id,src:x.foto_url,alt:'',loading:'lazy'});})),
+            React.createElement('div',{className:'tx'},React.createElement('b',null,r.id==='todos'?r.nombre:nomRubro(r.nombre)),React.createElement('span',null,ps.length+' producto'+(ps.length!==1?'s':'')+'  →')));}))),
 
-    // ── Grilla de productos ──
-    React.createElement('div',{style:{maxWidth:1080,margin:'0 auto',padding:'14px 20px 40px'}},
-      productosFiltrados.length===0&&React.createElement('div',{style:{textAlign:'center',color:COLORES.textoSuave,padding:'60px 20px',fontSize:14}},
-        busca?'No encontramos productos con esa búsqueda.':'No hay productos disponibles en esta sección por ahora.'
-      ),
-      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(165px,1fr))',gap:16}},
-        productosFiltrados.map(function(p){
+    // ── Productos ──
+    React.createElement('div',{id:'pm-productos',className:'pm-wrap pm-sec',style:{scrollMarginTop:70,paddingBottom:50}},
+      React.createElement('div',{className:'pm-bar'},
+        React.createElement('h2',{className:'pm-h2'},rubroActivo==='todos'?'Todos los productos':nomRubro((rubros.find(function(r){return String(r.id)===String(rubroActivo);})||{}).nombre),
+          React.createElement('small',null,productosFiltrados.length+' producto'+(productosFiltrados.length!==1?'s':'')+' · Toca uno para ver fotos y detalles · Precios con IVA incluido')),
+        React.createElement('div',{style:{display:'flex',gap:8,flex:'0 1 380px',minWidth:0}},
+          rubroActivo!=='todos'&&React.createElement('button',{className:'pm-btn s',style:{padding:'0 14px',height:46,fontSize:12.5,borderRadius:14,whiteSpace:'nowrap'},onClick:function(){setRubroActivo('todos');}},'Ver todo'),
+          React.createElement('input',{className:'pm-search',style:{flex:1},value:busca,onChange:function(e){setBusca(e.target.value);},placeholder:'Buscar en la tienda'}))),
+      productosFiltrados.length===0&&React.createElement('div',{style:{textAlign:'center',color:'rgba(241,236,218,.6)',padding:'60px 20px',fontSize:14}},busca?'No encontramos productos con esa búsqueda.':'No hay productos disponibles en esta categoría por ahora.'),
+      React.createElement('div',{className:'pm-prods'},
+        productosFiltrados.map(function(p,idx){
           var enCarro=carrito.find(function(i){return i.producto_id===p.id;});
           var sinStock=p.stock_disponible<=0;
-          return React.createElement('div',{key:p.id,className:'pm-card',style:{background:COLORES.fondoCard,borderRadius:14,border:'1px solid '+COLORES.borde,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:'0 2px 8px rgba(43,46,32,0.06)',opacity:sinStock?0.55:1}},
-            React.createElement('div',{onClick:function(){setFichaId(p.id);setFFoto(0);setFZoom(false);},style:{aspectRatio:'1/1',cursor:'pointer',background:COLORES.verdeClaro,display:'flex',alignItems:'center',justifyContent:'center',fontSize:38,overflow:'hidden'}},
-              p.foto_url?React.createElement('img',{src:p.foto_url,style:{width:'100%',height:'100%',objectFit:'cover'},onError:function(e){e.target.style.display='none';}}):iconoRubro((rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre)
-            ),
-            React.createElement('div',{style:{padding:'10px 12px',display:'flex',flexDirection:'column',flex:1,gap:6}},
-              React.createElement('div',{onClick:function(){setFichaId(p.id);setFFoto(0);setFZoom(false);},style:{fontWeight:700,fontSize:13,lineHeight:1.25,cursor:'pointer'}},p.nombre),
-              p.presentacion&&React.createElement('div',{style:{fontSize:11,color:COLORES.textoSuave}},p.presentacion),
-
-              React.createElement('div',{style:{marginTop:'auto',display:'flex',alignItems:'baseline',gap:4}},
-                React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:COLORES.verde}},formatoCLP(p.precio)),
-                React.createElement('span',{style:{fontSize:11,color:COLORES.textoSuave}},unidadLabel(p.unidad_venta))
-              ),
-              sinStock?React.createElement('div',{style:{fontSize:11,fontWeight:700,color:COLORES.peligro,textAlign:'center',padding:'8px 0'}},'Agotado'):
-              (enCarro?React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',background:COLORES.verdeClaro,borderRadius:8,padding:'4px 6px'}},
-                React.createElement('button',{onClick:function(){cambiarCantidad(p.id,-pasoCantidad(p.unidad_venta));},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:6,width:26,height:26,fontSize:16,cursor:'pointer',lineHeight:'26px',padding:0}},'−'),
-                React.createElement('span',{style:{fontSize:12,fontWeight:700}},enCarro.cantidad+(p.unidad_venta==='kg'?' kg':'')),
-                React.createElement('button',{onClick:function(){cambiarCantidad(p.id,pasoCantidad(p.unidad_venta));},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:6,width:26,height:26,fontSize:16,cursor:'pointer',lineHeight:'26px',padding:0}},'+')
-              ):React.createElement('button',{onClick:function(){agregarAlCarrito(p);},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:8,padding:'8px 0',fontSize:12,fontWeight:700,cursor:'pointer'}},'Agregar al carrito'))
-            )
-          );
+          var rn=nomRubro((rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre);
+          return React.createElement('div',{key:p.id,className:'pm-card',onMouseMove:inclinar,onMouseLeave:soltar,style:{animationDelay:Math.min(idx,12)*40+'ms',opacity:sinStock?.55:1}},
+            React.createElement('div',{className:'im',onClick:function(){abrirFicha(p.id);}},
+              p.foto_url?React.createElement('img',{src:p.foto_url,alt:p.nombre,loading:'lazy',onError:function(e){e.target.style.display='none';}}):React.createElement('div',{style:{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:34,color:'#c9c4ad'}},'PGSO'),
+              React.createElement('div',{className:'gl'}),
+              sinStock?React.createElement('span',{className:'tag',style:{color:'#ff9a8a'}},'Agotado'):p.destacado?React.createElement('span',{className:'tag'},'Destacado'):null),
+            React.createElement('div',{className:'bd'},
+              React.createElement('div',{className:'rb'},rn),
+              React.createElement('div',{className:'nm',onClick:function(){abrirFicha(p.id);}},p.nombre),
+              React.createElement('div',{className:'ps'},[p.presentacion,p.marca].filter(Boolean).join(' · ')||' '),
+              React.createElement('div',{className:'pr'},formatoCLP(p.precio),React.createElement('small',null,unidadLabel(p.unidad_venta))),
+              sinStock?React.createElement('div',{className:'pm-qty',style:{justifyContent:'center',borderColor:'rgba(255,255,255,.15)',color:'rgba(241,236,218,.5)'}},'Sin stock'):
+              enCarro?React.createElement('div',{className:'pm-qty'},
+                React.createElement('button',{onClick:function(){cambiarCantidad(p.id,-pasoCantidad(p.unidad_venta));}},'−'),
+                React.createElement('span',null,enCarro.cantidad+(p.unidad_venta==='kg'?' kg':'')),
+                React.createElement('button',{onClick:function(){cambiarCantidad(p.id,pasoCantidad(p.unidad_venta));}},'+')):
+              React.createElement('button',{className:'pm-add',onClick:function(e){volar(e,p);agregarAlCarrito(p);}},'Agregar al carrito')));
         })
       )
     ),
 
+    empresa.whatsapp&&React.createElement('a',{className:'pm-wa',href:'https://wa.me/'+empresa.whatsapp+'?text='+encodeURIComponent('Hola, tengo una consulta sobre Pgso Market'),target:'_blank',rel:'noopener',title:'Escríbenos por WhatsApp',style:{bottom:cantidadItems>0&&!panel?'max(96px,calc(env(safe-area-inset-bottom) + 96px))':undefined}},
+      React.createElement('svg',{width:28,height:28,viewBox:'0 0 24 24',fill:'#fff'},React.createElement('path',{d:'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z'}))),
     // ── Ficha del producto (12-12-2026): foto en tamaño completo con zoom, galería y datos ──
     (function(){var p=productos.find(function(x){return x.id===fichaId;});if(!p)return null;
       var fotos=[];if(p.foto_url)fotos.push(p.foto_url);(p.fotos||[]).forEach(function(u){if(u&&fotos.indexOf(u)<0)fotos.push(u);});
