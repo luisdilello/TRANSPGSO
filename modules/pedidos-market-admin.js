@@ -61,15 +61,65 @@ function PedidosMarketAdmin(props){
 
   return React.createElement('div',null,
     React.createElement('div',{style:{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}},
-      [['pedidos','Pedidos'],['productos','Catálogo'],['rubros','Rubros'],['config','Configuración']].map(function(t){
+      [['pedidos','Pedidos'],['productos','Catálogo'],['rubros','Rubros'],['cupones','Cupones'],['config','Configuración']].map(function(t){
         return React.createElement('button',{key:t[0],onClick:function(){setSubTab(t[0]);},style:{padding:'10px 18px',fontSize:12,fontWeight:700,letterSpacing:0.5,textTransform:'uppercase',background:'none',border:'none',borderBottom:'3px solid '+(subTab===t[0]?'var(--gold)':'transparent'),color:subTab===t[0]?'var(--gold)':'var(--text-mid)',cursor:'pointer'}},t[1]);
       })
     ),
     subTab==='pedidos'&&React.createElement(TabPedidos,{toast:toast,usuario:usuario}),
     subTab==='productos'&&React.createElement(TabProductos,{toast:toast}),
     subTab==='rubros'&&React.createElement(TabRubros,{toast:toast}),
+    subTab==='cupones'&&React.createElement(TabCupones,{toast:toast}),
     subTab==='config'&&React.createElement(TabConfig,{toast:toast})
   );
+}
+
+// 13-12-2026: cupones de descuento para la tienda (porcentaje, monto fijo o envío gratis).
+function TabCupones(props){
+  var E=React.createElement,toast=props.toast;
+  var _l=useState(null),lista=_l[0],setLista=_l[1];
+  var vacio={codigo:'',tipo:'pct',valor:'',minimo:'',usos_max:'',vence:'',descripcion:''};
+  var _f=useState(vacio),f=_f[0],setF=_f[1];
+  var _g=useState(false),guardando=_g[0],setGuardando=_g[1];
+  function cargar(){db.from('market_cupones').select('*').order('created_at',{ascending:false}).then(function(r){setLista(r.data||[]);});}
+  useEffect(cargar,[]);
+  function set(k,v){var o={};o[k]=v;setF(Object.assign({},f,o));}
+  function crear(){
+    var cod=String(f.codigo||'').trim().toUpperCase().replace(/\s+/g,'');
+    if(!cod){toast&&toast('Escribe el código del cupón');return;}
+    if(f.tipo!=='envio'&&!(+f.valor>0)){toast&&toast('Indica el valor del descuento');return;}
+    if(f.tipo==='pct'&&+f.valor>90){toast&&toast('El porcentaje máximo es 90%');return;}
+    setGuardando(true);
+    db.from('market_cupones').insert({codigo:cod,tipo:f.tipo,valor:f.tipo==='envio'?0:+f.valor,minimo:+f.minimo||0,usos_max:+f.usos_max>0?+f.usos_max:null,vence:f.vence||null,descripcion:f.descripcion.trim()||null}).then(function(r){
+      setGuardando(false);
+      if(r.error){toast&&toast(r.error.code==='23505'?'Ese código ya existe':'No se pudo crear el cupón');return;}
+      toast&&toast('Cupón '+cod+' creado');setF(vacio);cargar();
+    });
+  }
+  function toggle(c){db.from('market_cupones').update({activo:!c.activo}).eq('id',c.id).then(function(r){if(r.error){toast&&toast('No se pudo actualizar');return;}cargar();});}
+  function desc(c){return c.tipo==='pct'?(+c.valor)+'% de descuento':c.tipo==='monto'?fmtCLP(c.valor)+' de descuento':'Envío gratis';}
+  return E('div',null,
+    E('div',{style:{background:'#fff',border:'1px solid var(--border)',borderRadius:10,padding:16,marginBottom:16}},
+      E('div',{style:{fontWeight:700,marginBottom:10}},'Nuevo cupón'),
+      E('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10}},
+        E('div',null,E('label',{className:'form-label'},'Código'),E('input',{className:'form-input',value:f.codigo,placeholder:'VERANO15',onChange:function(e){set('codigo',e.target.value.toUpperCase());}})),
+        E('div',null,E('label',{className:'form-label'},'Tipo'),E('select',{className:'form-input',value:f.tipo,onChange:function(e){set('tipo',e.target.value);}},E('option',{value:'pct'},'Porcentaje'),E('option',{value:'monto'},'Monto fijo'),E('option',{value:'envio'},'Envío gratis'))),
+        f.tipo!=='envio'&&E('div',null,E('label',{className:'form-label'},f.tipo==='pct'?'Descuento (%)':'Descuento ($)'),E('input',{className:'form-input',type:'number',value:f.valor,onChange:function(e){set('valor',e.target.value);}})),
+        E('div',null,E('label',{className:'form-label'},'Compra mínima ($)'),E('input',{className:'form-input',type:'number',value:f.minimo,placeholder:'0',onChange:function(e){set('minimo',e.target.value);}})),
+        E('div',null,E('label',{className:'form-label'},'Usos máximos'),E('input',{className:'form-input',type:'number',value:f.usos_max,placeholder:'Sin límite',onChange:function(e){set('usos_max',e.target.value);}})),
+        E('div',null,E('label',{className:'form-label'},'Vence'),E('input',{className:'form-input',type:'date',value:f.vence,onChange:function(e){set('vence',e.target.value);}}))),
+      E('label',{className:'form-label'},'Texto que ve el cliente (opcional)'),
+      E('input',{className:'form-input',value:f.descripcion,placeholder:'Ej: 15% de descuento de verano',onChange:function(e){set('descripcion',e.target.value);}}),
+      E('button',{className:'btn-primary',disabled:guardando,onClick:crear,style:{marginTop:6}},guardando?'Guardando...':'Crear cupón')),
+    lista===null?E('div',{style:{color:'var(--text-soft)'}},'Cargando...'):lista.length===0?E('div',{className:'info-banner'},'Todavía no hay cupones.'):
+    E('div',{style:{display:'flex',flexDirection:'column',gap:8}},lista.map(function(c){
+      var vencido=c.vence&&c.vence<fechaHoyCL(),agotado=c.usos_max!=null&&c.usos>=c.usos_max;
+      return E('div',{key:c.id,style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',background:'#fff',border:'1px solid var(--border)',borderLeft:'4px solid '+(c.activo&&!vencido&&!agotado?'var(--success)':'#bbb'),borderRadius:10,padding:'10px 14px'}},
+        E('div',{style:{flex:1,minWidth:180}},
+          E('div',{style:{fontFamily:'monospace',fontWeight:800,fontSize:15,letterSpacing:1}},c.codigo),
+          E('div',{style:{fontSize:12,color:'var(--text-soft)'}},(c.descripcion||desc(c))+(+c.minimo>0?' · desde '+fmtCLP(c.minimo):'')+(c.vence?' · vence '+String(c.vence).split('-').reverse().join('-'):''))),
+        E('div',{style:{fontSize:12,textAlign:'right'}},E('b',null,c.usos+(c.usos_max!=null?' / '+c.usos_max:'')),E('div',{style:{color:'var(--text-soft)'}},'usos')),
+        E('span',{style:{fontSize:10,fontWeight:700,padding:'2px 10px',borderRadius:12,background:c.activo&&!vencido&&!agotado?'#e6f7ee':'#eee',color:c.activo&&!vencido&&!agotado?'#00753a':'#777'}},!c.activo?'PAUSADO':vencido?'VENCIDO':agotado?'AGOTADO':'ACTIVO'),
+        E('button',{className:'action-btn',onClick:function(){toggle(c);}},c.activo?'Pausar':'Activar'));})));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -122,6 +172,7 @@ function TabPedidos(props){
       referencia:pedido.referencia||'',
       monto:0,
       fecha:fechaHoyCL(),
+      fecha_programada:pedido.fecha_entrega||null,
       estado:'en_bodega',
       mensajero:'',
       nota:'Pedido Pgso Market N°'+pedido.id,
@@ -155,6 +206,15 @@ function TabPedidos(props){
         toast&&toast('Este pedido ya fue confirmado. Recarga la lista.');
         setProcesandoId(null);
         cargarPedidos();
+        return;
+      }
+      // 13-12-2026: retiro en bodega no genera envío; solo queda confirmado para entregar en mesón.
+      if(pedido.tipo_entrega==='retiro'){
+        db.from('pedidos_market').update({estado_pago:'confirmado',confirmado_por:(usuario&&(usuario.nombre||usuario.email))||'Admin',confirmado_at:new Date().toISOString()}).eq('id',pedido.id).select().then(function(upd){
+          setProcesandoId(null);
+          if(upd.error){toast&&toast('No se pudo confirmar el pago');return;}
+          toast&&toast('Pago confirmado. El cliente retira en bodega.');cargarPedidos();
+        });
         return;
       }
       insertarEnvioMarket(pedido).then(function(envio){
@@ -210,7 +270,12 @@ function TabPedidos(props){
           React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,flexWrap:'wrap',cursor:'pointer'},onClick:function(){setExpandido(abierto?null:p.id);}},
             React.createElement('div',null,
               React.createElement('div',{style:{fontWeight:700,fontSize:14}},'Pedido N° '+p.id+' — '+p.comprador_nombre),
-              React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},p.comprador_telefono+' · '+p.direccion+', '+p.comuna),
+              React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},p.comprador_telefono+' · '+(p.tipo_entrega==='retiro'?'Retira en bodega':p.direccion+', '+p.comuna)),
+              (p.fecha_entrega||p.tipo_entrega==='retiro'||(p.documento&&p.documento.tipo==='factura')||p.cupon)&&React.createElement('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:4}},
+                p.tipo_entrega==='retiro'&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#efe6ff',color:'#5b3fa8'}},'RETIRO EN BODEGA'),
+                p.fecha_entrega&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#e6f0ff',color:'#2f6fd6'}},(p.tipo_entrega==='retiro'?'RETIRA ':'ENTREGA ')+String(p.fecha_entrega).split('-').reverse().join('-')),
+                p.documento&&p.documento.tipo==='factura'&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#fff4d6',color:'#8a6d1f'}},'FACTURA'),
+                p.cupon&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#e6f7ee',color:'#00753a'}},'CUPÓN '+p.cupon)),
               React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:2}},fmtFechaHora(p.created_at))
             ),
             React.createElement('div',{style:{textAlign:'right'}},
@@ -234,18 +299,22 @@ function TabPedidos(props){
             ),
             p.costo_despacho!=null&&p.subtotal_productos!=null&&React.createElement('div',{style:{fontSize:12,marginBottom:8,paddingTop:6,borderTop:'1px dashed var(--border)'}},
               React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Productos'),React.createElement('b',null,fmtCLP(p.subtotal_productos))),
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Envío'+(p.km_despacho!=null?' ('+String(p.km_despacho).replace('.',',')+' km desde la bodega)':'')),React.createElement('b',null,+p.costo_despacho>0?fmtCLP(p.costo_despacho):'Gratis'))),
+              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,p.tipo_entrega==='retiro'?'Retiro en bodega':'Envío'+(p.km_despacho!=null?' ('+String(p.km_despacho).replace('.',',')+' km desde la bodega)':'')),React.createElement('b',null,+p.costo_despacho>0?fmtCLP(p.costo_despacho):'Gratis'))),
+            +p.descuento_cupon>0&&React.createElement('div',{style:{fontSize:12,marginBottom:6,display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Cupón '+p.cupon),React.createElement('b',{style:{color:'var(--success)'}},'- '+fmtCLP(p.descuento_cupon))),
+            p.documento&&p.documento.tipo==='factura'&&React.createElement('div',{style:{fontSize:12,marginBottom:8,background:'#fffaf0',border:'1px solid #f0e2b8',borderRadius:8,padding:'8px 10px'}},
+              React.createElement('b',null,'Emitir factura a: '),p.documento.razon+' · RUT '+p.documento.rut+(p.documento.giro?' · Giro: '+p.documento.giro:'')+(p.documento.direccion?' · '+p.documento.direccion:'')+(p.documento.email?' · '+p.documento.email:'')),
+            p.email&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:6}},'Email: '+p.email),
             p.referencia&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:6}},'Referencia: '+p.referencia),
             p.nota_entrega&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Nota del cliente: '),p.nota_entrega),
             p.entrega_alternativa&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Si no hay nadie: '),p.entrega_alternativa==='vecino'?'entregar a un vecino':'entregar en portería'),
             p.calificacion&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Opinión: '),'★★★★★'.slice(0,p.calificacion)+'☆☆☆☆☆'.slice(0,5-p.calificacion)+(p.comentario_cliente?' · '+p.comentario_cliente:'')),
             p.medio_pago==='mercadopago'&&React.createElement('div',{style:{fontSize:12,marginBottom:6,color:'#009ee3',fontWeight:700}},'Pago con Mercado Pago'+(p.mp_status?' · '+({approved:'aprobado',pending:'pendiente',in_process:'en proceso',rejected:'rechazado'}[p.mp_status]||p.mp_status):'')),
             p.comprobante_url&&React.createElement('a',{href:p.comprobante_url,target:'_blank',rel:'noreferrer',style:{fontSize:12,color:'var(--gold)',fontWeight:700,display:'inline-block',marginBottom:8}},'Ver comprobante adjunto'),
-            p.estado_pago==='confirmado'&&React.createElement('div',{style:{fontSize:12,color:'var(--success)',fontWeight:600}},'Envío creado: '+(p.envio_codigo||'—')+' · confirmado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)),
+            p.estado_pago==='confirmado'&&React.createElement('div',{style:{fontSize:12,color:'var(--success)',fontWeight:600}},(p.tipo_entrega==='retiro'?'Pagado · retira en bodega':'Envío creado: '+(p.envio_codigo||'—'))+' · confirmado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)),
             p.estado_pago==='rechazado'&&React.createElement('div',{style:{fontSize:12,color:'var(--danger)',fontWeight:600}},(String(p.nota||'').indexOf('Anulado automáticamente')===0?'Anulado sin pago':'Rechazado por '+(p.confirmado_por||'—')+(p.confirmado_at?' el '+fmtFechaHora(p.confirmado_at):''))+(p.nota?' — "'+p.nota+'"':'')),
             p.estado_pago==='rechazado'&&React.createElement('div',{style:{marginTop:8}},React.createElement('button',{className:'btn-secondary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'7px 14px',fontSize:12}},procesandoId===p.id?'Procesando...':'El pago sí llegó: confirmar y crear envío')),
             p.estado_pago==='pendiente'&&React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
-              React.createElement('button',{className:'btn-primary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'8px 18px'}},procesandoId===p.id?'Procesando...':'Confirmar pago y crear envío'),
+              React.createElement('button',{className:'btn-primary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'8px 18px'}},procesandoId===p.id?'Procesando...':(p.tipo_entrega==='retiro'?'Confirmar pago (retiro en bodega)':'Confirmar pago y crear envío')),
               rechazoId===p.id?React.createElement(React.Fragment,null,
                 React.createElement('input',{className:'form-input',placeholder:'Motivo (opcional)',value:rechazoNota,onChange:function(e){setRechazoNota(e.target.value);},style:{width:200,margin:0}}),
                 React.createElement('button',{className:'action-btn btn-delete',onClick:function(e){e.stopPropagation();rechazarPago(p);}},'Confirmar rechazo')
