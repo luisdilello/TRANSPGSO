@@ -728,6 +728,10 @@ function TabConfig(props){
       React.createElement('label',{className:'form-label'},'Mensaje que verán los compradores'),
       React.createElement('input',{className:'form-input',value:config.mensajeCerrado,onChange:function(e){setConfig(Object.assign({},config,{mensajeCerrado:e.target.value}));},placeholder:'Ej: Volvemos a recibir pedidos el lunes.'})
     ),
+    (function(){var mp=Object.assign({activo:false},(config.mercadopago)||(config._otros&&config._otros.mercadopago)||{});
+      return React.createElement('div',{style:{display:'flex',alignItems:'flex-start',gap:10,margin:'16px 0',padding:'12px 16px',borderRadius:10,background:mp.activo?'rgba(0,158,227,0.08)':'var(--cream)',border:'1px solid '+(mp.activo?'#009ee3':'var(--border)')}},
+        React.createElement('input',{type:'checkbox',id:'mp-activo',checked:!!mp.activo,onChange:function(e){var v=e.target.checked;setConfig(function(c){return Object.assign({},c,{mercadopago:Object.assign({},mp,{activo:v})});});},style:{marginTop:3}}),
+        React.createElement('label',{htmlFor:'mp-activo',style:{fontSize:13}},React.createElement('b',null,'Pago con Mercado Pago'),React.createElement('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginTop:2}},'Activa esta opción solo después de cargar la llave de Mercado Pago (MP_ACCESS_TOKEN) en Supabase. Con Mercado Pago el pedido se confirma y el envío se crea solo cuando el pago se aprueba.')));})(),
     React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'16px 0 10px',color:'var(--dark)'}},'Datos bancarios (se muestran al comprador al pagar)'),
     React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
       [['banco','Banco'],['tipoCuenta','Tipo de cuenta'],['numero','N° de cuenta'],['rut','RUT'],['titular','Titular'],['email','Email de aviso (opcional)']].map(function(f){
