@@ -82,6 +82,71 @@ function DatosTransferencia(props){
     cop==='x'&&E('div',{style:{fontSize:12,color:COLORES.peligro,marginTop:6}},'No se pudo copiar. Mantén presionado el dato para copiarlo.'));
 }
 
+// 13-12-2026: dirección con sugerencias reales de Google mientras el cliente escribe.
+// Usa Places (nuevo) si está disponible en la llave; si no, el Places clásico; si no, el geocodificador.
+var RM_BOUNDS={south:-34.3,west:-71.75,north:-32.9,east:-69.75};
+function normC(t){return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
+function AutocompletarDireccion(props){
+  var E=React.createElement;
+  var _s=useState([]),sug=_s[0],setSug=_s[1];
+  var _a=useState(false),abierto=_a[0],setAbierto=_a[1];
+  var _b=useState(false),buscando=_b[0],setBuscando=_b[1];
+  var tRef=React.useRef(null),tokRef=React.useRef(null),libRef=React.useRef(null),pidRef=React.useRef(0);
+  function lib(){
+    if(libRef.current)return Promise.resolve(libRef.current);
+    var G=window.google&&window.google.maps;if(!G)return Promise.resolve({modo:'nada'});
+    var p=G.importLibrary?G.importLibrary('places').then(function(L){return L&&L.AutocompleteSuggestion?{modo:'nuevo',L:L}:(G.places&&G.places.AutocompleteService?{modo:'clasico'}:{modo:'geo'});},function(){return {modo:'geo'};}):Promise.resolve({modo:'geo'});
+    return p.then(function(r){libRef.current=r;return r;});
+  }
+  function buscar(txt){
+    var id=++pidRef.current;setBuscando(true);
+    lib().then(function(l){
+      var G=window.google.maps;
+      if(l.modo==='nuevo'){
+        if(!tokRef.current)tokRef.current=new l.L.AutocompleteSessionToken();
+        return l.L.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:txt,sessionToken:tokRef.current,includedRegionCodes:['cl'],locationRestriction:RM_BOUNDS,language:'es',region:'cl'}).then(function(r){
+          return (r.suggestions||[]).filter(function(x){return x.placePrediction;}).slice(0,5).map(function(x){var pp=x.placePrediction;return {t1:pp.mainText?pp.mainText.text:String(pp.text&&pp.text.text||''),t2:pp.secondaryText?pp.secondaryText.text:'',pp:pp};});
+        });
+      }
+      if(l.modo==='clasico'){
+        return new Promise(function(res){new G.places.AutocompleteService().getPlacePredictions({input:txt,componentRestrictions:{country:'cl'},bounds:RM_BOUNDS,strictBounds:true,types:['address']},function(r){res((r||[]).slice(0,5).map(function(x){return {t1:x.structured_formatting.main_text,t2:x.structured_formatting.secondary_text,placeId:x.place_id};}));});});
+      }
+      if(l.modo==='geo'){
+        return new Promise(function(res){new G.Geocoder().geocode({address:txt+', Región Metropolitana, Chile',region:'CL',bounds:RM_BOUNDS,componentRestrictions:{country:'CL'}},function(r,st){res(st==='OK'?(r||[]).slice(0,5).map(function(x){var f=x.formatted_address.split(',');return {t1:f[0],t2:f.slice(1).join(',').trim(),res:x};}):[]);});});
+      }
+      return [];
+    }).then(function(list){if(id!==pidRef.current)return;setSug(list||[]);setAbierto(true);setBuscando(false);},function(){if(id===pidRef.current){setSug([]);setBuscando(false);}});
+  }
+  function comunaDe(comps){
+    var c=null;(comps||[]).forEach(function(x){var ty=x.types||[];var nm=x.longText||x.long_name;if(!c&&(ty.indexOf('administrative_area_level_3')>=0||ty.indexOf('locality')>=0))c=nm;});
+    if(!c)return '';var n=normC(c);var hit=(props.comunas||[]).find(function(k){return normC(k)===n;});return hit||'';
+  }
+  function calle(comps,fallback){
+    var r='',num='';(comps||[]).forEach(function(x){var ty=x.types||[];var nm=x.longText||x.long_name;if(ty.indexOf('route')>=0)r=nm;if(ty.indexOf('street_number')>=0)num=nm;});
+    return r?(r+(num?' '+num:'')):fallback;
+  }
+  function elegir(s){
+    setAbierto(false);setSug([]);
+    var G=window.google.maps;
+    if(s.pp){
+      var pl=s.pp.toPlace();
+      pl.fetchFields({fields:['addressComponents','location','formattedAddress']}).then(function(){tokRef.current=null;props.onElegir(calle(pl.addressComponents,s.t1),comunaDe(pl.addressComponents));},function(){props.onElegir(s.t1,'');});
+    }else if(s.placeId){
+      new G.Geocoder().geocode({placeId:s.placeId},function(r,st){var x=st==='OK'&&r&&r[0];props.onElegir(x?calle(x.address_components,s.t1):s.t1,x?comunaDe(x.address_components):'');});
+    }else if(s.res){props.onElegir(calle(s.res.address_components,s.t1),comunaDe(s.res.address_components));}
+  }
+  return E('div',{style:{position:'relative'}},
+    E('input',{style:props.style,value:props.value,placeholder:props.placeholder,autoComplete:'off',
+      onChange:function(e){var v=e.target.value;props.onChange(v);clearTimeout(tRef.current);if(v.trim().length>=4)tRef.current=setTimeout(function(){buscar(v.trim());},350);else{setSug([]);setAbierto(false);}},
+      onFocus:function(){if(sug.length)setAbierto(true);},onBlur:function(){setTimeout(function(){setAbierto(false);},200);}}),
+    abierto&&(sug.length>0||buscando)&&E('div',{style:{position:'absolute',left:0,right:0,top:'calc(100% - 10px)',zIndex:20,background:'#fff',border:'1px solid '+COLORES.borde,borderRadius:12,boxShadow:'0 12px 28px rgba(0,0,0,.18)',overflow:'hidden'}},
+      buscando&&!sug.length&&E('div',{style:{padding:'10px 12px',fontSize:12.5,color:COLORES.textoSuave}},'Buscando direcciones…'),
+      sug.map(function(s,i){return E('button',{key:i,type:'button',onMouseDown:function(e){e.preventDefault();},onClick:function(){elegir(s);},style:{display:'flex',gap:10,alignItems:'flex-start',width:'100%',textAlign:'left',padding:'10px 12px',border:'none',borderTop:i?'1px solid '+COLORES.borde:'none',background:'#fff',cursor:'pointer',fontFamily:'DM Sans'}},
+        E('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:COLORES.verde,strokeWidth:2,style:{flexShrink:0,marginTop:2}},E('path',{d:'M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z'}),E('circle',{cx:12,cy:9.5,r:2.5})),
+        E('span',{style:{minWidth:0}},E('b',{style:{display:'block',fontSize:13.5,color:COLORES.texto}},s.t1),E('span',{style:{fontSize:11.5,color:COLORES.textoSuave}},s.t2)));}),
+      E('div',{style:{padding:'5px 12px',fontSize:10,color:COLORES.textoSuave,textAlign:'right',borderTop:'1px solid '+COLORES.borde}},'Sugerencias de Google')));
+}
+
 // 12-12-2026: seguimiento público del pedido (enlace privado con token, rpc market_seguimiento).
 function SeguimientoPedido(props){
   var E=React.createElement;
@@ -664,7 +729,11 @@ function MarketPublico(){
         React.createElement('label',{style:sLabel},'Teléfono'),
         React.createElement('input',{style:sInput,value:form.telefono,onChange:function(e){setForm(Object.assign({},form,{telefono:e.target.value}));},placeholder:'+56 9 1234 5678'}),
         React.createElement('label',{style:sLabel},'Dirección'),
-        React.createElement('input',{style:sInput,value:form.direccion,onChange:function(e){setForm(Object.assign({},form,{direccion:e.target.value}));},placeholder:'Calle, número, depto/casa'}),
+        React.createElement(AutocompletarDireccion,{style:sInput,value:form.direccion,placeholder:'Escribe tu calle y número',
+          comunas:COMUNAS_CHILE.filter(function(c){return c.indexOf('PERIFERIA')===-1&&!comunasNoSet[normCom(c)];}),
+          onChange:function(v){setForm(function(f){return Object.assign({},f,{direccion:v});});},
+          onElegir:function(dir,com){setForm(function(f){return Object.assign({},f,{direccion:dir,comuna:com||f.comuna});});}}),
+        React.createElement('div',{style:{fontSize:11.5,color:COLORES.textoSuave,marginTop:-8,marginBottom:12}},'Elige tu dirección de la lista para evitar errores. Si es depto o casa interior, agrégalo en Referencia.'),
         React.createElement('label',{style:sLabel},'Comuna'),
         React.createElement('select',{style:sInput,value:form.comuna,onChange:function(e){setForm(Object.assign({},form,{comuna:e.target.value}));}},
           React.createElement('option',{value:''},'Selecciona tu comuna'),
