@@ -84,7 +84,7 @@ function DatosTransferencia(props){
 
 // 13-12-2026: dirección con sugerencias reales de Google mientras el cliente escribe.
 // Usa Places (nuevo) si está disponible en la llave; si no, el Places clásico; si no, el geocodificador.
-var RM_BOUNDS={south:-34.3,west:-71.75,north:-32.9,east:-69.75};
+var RM_BOUNDS={south:-33.8,west:-71.0,north:-33.15,east:-70.4}; // Gran Santiago
 function normC(t){return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
 function AutocompletarDireccion(props){
   var E=React.createElement;
