@@ -420,7 +420,7 @@ function TabProductos(props){
   var _productos=useState([]),productos=_productos[0],setProductos=_productos[1];
   var _rubros=useState([]),rubros=_rubros[0],setRubros=_rubros[1];
   var _cargando=useState(true),cargando=_cargando[0],setCargando=_cargando[1];
-  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:'',fotos:[],codigo:'',marca:'',origen:'',presentacion:'',caracteristicas:'',destacado:false,proveedor:'',comision_pct:'',precio_mayorista:''};
+  var vacio={id:null,nombre:'',descripcion:'',rubro_id:'',precio:'',unidad_venta:'unidad',stock_disponible:'',activo:true,foto_url:'',fotos:[],codigo:'',marca:'',origen:'',presentacion:'',caracteristicas:'',destacado:false,proveedor:'',comision_pct:'',precio_mayorista:'',precio_antes:''};
   var _form=useState(null),form=_form[0],setFormRaw=_form[1];
   function setForm(v){setFormRaw(v);}
   var _guardando=useState(false),guardando=_guardando[0],setGuardando=_guardando[1];
@@ -505,7 +505,7 @@ function TabProductos(props){
       nombre:form.nombre.trim(),descripcion:t(form.descripcion),rubro_id:Number(form.rubro_id),precio:Number(form.precio)||0,
       unidad_venta:form.unidad_venta,stock_disponible:Number(form.stock_disponible)||0,activo:!!form.activo,
       foto_url:form.foto_url||null,fotos:form.fotos||[],codigo:t(form.codigo),marca:t(form.marca),origen:t(form.origen),
-      presentacion:t(form.presentacion),caracteristicas:t(form.caracteristicas),destacado:!!form.destacado,proveedor:t(form.proveedor),comision_pct:form.comision_pct===''||form.comision_pct==null?null:Number(form.comision_pct),precio_mayorista:t(form.precio_mayorista),updated_at:new Date().toISOString()
+      presentacion:t(form.presentacion),caracteristicas:t(form.caracteristicas),destacado:!!form.destacado,proveedor:t(form.proveedor),comision_pct:form.comision_pct===''||form.comision_pct==null?null:Number(form.comision_pct),precio_mayorista:t(form.precio_mayorista),precio_antes:+form.precio_antes>0?Number(form.precio_antes):null,updated_at:new Date().toISOString()
     };
     var q2=form.id?db.from('productos').update(payload).eq('id',form.id):db.from('productos').insert(payload);
     q2.select().then(function(res){
@@ -518,7 +518,7 @@ function TabProductos(props){
   }
   function editar(p){
     setIaAbierto(false);setIaPreview('');
-    setFormRaw(Object.assign({},vacio,{id:p.id,nombre:p.nombre||'',descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta||'unidad',stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||'',fotos:p.fotos||[],codigo:p.codigo||'',marca:p.marca||'',origen:p.origen||'',presentacion:p.presentacion||'',caracteristicas:p.caracteristicas||'',destacado:!!p.destacado,proveedor:p.proveedor||'',comision_pct:p.comision_pct==null?'':p.comision_pct,precio_mayorista:p.precio_mayorista||''}));
+    setFormRaw(Object.assign({},vacio,{id:p.id,nombre:p.nombre||'',descripcion:p.descripcion||'',rubro_id:p.rubro_id||'',precio:p.precio,unidad_venta:p.unidad_venta||'unidad',stock_disponible:p.stock_disponible,activo:p.activo,foto_url:p.foto_url||'',fotos:p.fotos||[],codigo:p.codigo||'',marca:p.marca||'',origen:p.origen||'',presentacion:p.presentacion||'',caracteristicas:p.caracteristicas||'',destacado:!!p.destacado,proveedor:p.proveedor||'',comision_pct:p.comision_pct==null?'':p.comision_pct,precio_mayorista:p.precio_mayorista||'',precio_antes:p.precio_antes||''}));
     setSelId(null);
   }
   function duplicar(p){editar(p);setFormRaw(function(f){return Object.assign({},f,{id:null,nombre:f.nombre+' (copia)',codigo:''});});}
@@ -587,6 +587,7 @@ function TabProductos(props){
           h('label',null,'Rubro *',h('select',{value:F.rubro_id,onChange:function(e){setF('rubro_id',e.target.value);}},h('option',{value:''},'Selecciona un rubro'),rubros.map(function(r){return h('option',{key:r.id,value:r.id},r.nombre);}))),
           inp('codigo','Código / SKU',{placeholder:'Opcional'}),
           inp('precio','Precio (IVA incluido) *',{type:'number',min:0}),
+          inp('precio_antes','Precio antes (para mostrar oferta)',{type:'number',min:0,placeholder:'Vacío = sin oferta'}),
           h('label',null,'Unidad de venta',h('select',{value:F.unidad_venta,onChange:function(e){setF('unidad_venta',e.target.value);}},h('option',{value:'unidad'},'Unidad'),h('option',{value:'kg'},'Kilo (kg)'),h('option',{value:'paquete'},'Paquete'))),
           inp('stock_disponible','Stock disponible',{type:'number',min:0}),
           inp('presentacion','Presentación',{placeholder:'Ej: malla de 1 kg, caja de 12 unidades'}),
@@ -736,7 +737,7 @@ function TabConfig(props){
         );
       })
     ),
-    (function(){var D=Object.assign({base:1990,kmIncluidos:5,porKm:250,tope:6990,gratisDesde:0,minimoCompra:0,comunasNo:[],bodega:{direccion:'Exposición 1170, Santiago Centro',lat:-33.4638298,lng:-70.6786512}},config.despacho||{});
+    (function(){var D=Object.assign({modo:'km',fijo:2990,base:1990,kmIncluidos:5,porKm:250,tope:6990,gratisDesde:0,minimoCompra:0,comunasNo:[],bodega:{direccion:'Exposición 1170, Santiago Centro',lat:-33.4638298,lng:-70.6786512}},config.despacho||{});
       var setD=function(k,v){setConfig(function(c){var d=Object.assign({},D,c.despacho||{});d[k]=v;return Object.assign({},c,{despacho:d});});};
       var norm=function(t){return String(t||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();};
       var no={};(D.comunasNo||[]).forEach(function(c){no[norm(c)]=1;});
@@ -744,12 +745,14 @@ function TabConfig(props){
       var ej=function(km){var v=(+D.base||0)+Math.max(0,km-(+D.kmIncluidos||0))*(+D.porKm||0);if(+D.tope>0)v=Math.min(v,+D.tope);return fmtCLP(Math.ceil(v/100)*100);};
       return React.createElement('div',null,
         React.createElement('div',{style:{fontWeight:700,fontSize:13,margin:'22px 0 4px',color:'var(--dark)'}},'Despacho'),
-        React.createElement('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginBottom:10}},'Se cobra aparte, según los kilómetros en auto desde la bodega ('+(D.bodega&&D.bodega.direccion||'Exposición 1170')+') hasta la dirección del comprador.'),
+        React.createElement('div',{style:{display:'flex',gap:8,margin:'6px 0 12px',flexWrap:'wrap'}},
+          [['fijo','Precio fijo'],['km','Según kilómetros']].map(function(m){return React.createElement('button',{key:m[0],type:'button',onClick:function(){setD('modo',m[0]);},style:{padding:'8px 16px',borderRadius:999,fontWeight:800,fontSize:12.5,cursor:'pointer',border:'1px solid '+(D.modo===m[0]?'var(--dark)':'var(--border)'),background:D.modo===m[0]?'var(--dark)':'#fff',color:D.modo===m[0]?'#f7dd8c':'var(--dark)'}},m[1]);})),
+        React.createElement('div',{style:{fontSize:11.5,color:'var(--text-soft)',marginBottom:10}},D.modo==='fijo'?'Todos los pedidos pagan el mismo envío, sin importar la distancia.':'Se cobra según los kilómetros en auto desde la bodega ('+(D.bodega&&D.bodega.direccion||'Exposición 1170')+') hasta la dirección del comprador.'),
         React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:14}},
-          [['base','Cargo base $'],['kmIncluidos','Km incluidos en el base'],['porKm','Por km adicional $'],['tope','Tope del envío $ (0 = sin tope)'],['gratisDesde','Envío gratis desde $ (0 = nunca)'],['minimoCompra','Compra mínima $ (0 = sin mínimo)']].map(function(f){
+          (D.modo==='fijo'?[['fijo','Precio del envío $']]:[['base','Cargo base $'],['kmIncluidos','Km incluidos en el base'],['porKm','Por km adicional $'],['tope','Tope del envío $ (0 = sin tope)']]).concat([['gratisDesde','Envío gratis desde $ (0 = nunca)'],['minimoCompra','Compra mínima $ (0 = sin mínimo)']]).map(function(f){
             return React.createElement('div',{className:'form-group',key:f[0]},React.createElement('label',{className:'form-label'},f[1]),
               React.createElement('input',{className:'form-input',type:'number',min:0,value:D[f[0]],onChange:function(e){setD(f[0],e.target.value===''?0:+e.target.value);}}));})),
-        React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',margin:'2px 0 12px'}},'Ejemplos: 3 km '+ej(3)+' · 8 km '+ej(8)+' · 15 km '+ej(15)+' · 25 km '+ej(25)),
+        D.modo!=='fijo'&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',margin:'2px 0 12px'}},'Ejemplos: 3 km '+ej(3)+' · 8 km '+ej(8)+' · 15 km '+ej(15)+' · 25 km '+ej(25)),
         React.createElement('div',{className:'form-label',style:{marginBottom:6}},'Comunas con despacho (toca para activar o desactivar)'),
         React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:6,marginBottom:6}},COM.map(function(c){var off=!!no[norm(c)];
           return React.createElement('button',{key:c,type:'button',onClick:function(){var L=(D.comunasNo||[]).filter(function(x){return norm(x)!==norm(c);});if(!off)L.push(norm(c));setD('comunasNo',L);},
