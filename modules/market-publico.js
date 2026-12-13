@@ -87,7 +87,7 @@ function SeguimientoPedido(props){
       E('div',{style:{padding:'10px 20px 18px'}},
         E('div',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,color:COLORES.textoSuave,margin:'8px 0 6px'}},'DETALLE'),
         (d.items||[]).map(function(it,i){return E('div',{key:i,style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13.5,padding:'7px 0',borderTop:'1px solid '+COLORES.borde}},E('span',null,(+it.cantidad)+' × '+it.nombre),E('b',null,formatoCLP(it.subtotal)));}),
-        d.despacho!=null&&E('div',{style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13.5,padding:'7px 0',borderTop:'1px solid '+COLORES.borde}},E('span',null,'Envío'+(d.km?' ('+String(d.km).replace('.',',')+' km)':'')),E('b',null,+d.despacho>0?formatoCLP(d.despacho):'Gratis')),
+        d.despacho!=null&&E('div',{style:{display:'flex',justifyContent:'space-between',gap:10,fontSize:13.5,padding:'7px 0',borderTop:'1px solid '+COLORES.borde}},E('span',null,'Envío a domicilio'),E('b',null,+d.despacho>0?formatoCLP(d.despacho):'Gratis')),
         E('div',{style:{display:'flex',justifyContent:'space-between',fontFamily:'Bebas Neue',fontSize:22,color:COLORES.verde,paddingTop:8,borderTop:'2px solid '+COLORES.oscuro}},E('span',null,'TOTAL'),E('span',null,formatoCLP(d.total))),
         E('div',{style:{fontSize:12.5,color:COLORES.textoSuave,marginTop:10}},'Entrega en: '+d.direccion+', '+d.comuna)));
   }
