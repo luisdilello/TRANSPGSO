@@ -286,6 +286,9 @@ function MarketPublico(){
   // ── 12-12-2026 v2: tienda general con envío a domicilio. Estética tecnológica, efectos 3D
   // (carrusel 3D en la portada, tarjetas que se inclinan con el mouse, categorías en tarjetas) ──
   var conFoto=productos.filter(function(x){return x.foto_url;});
+  // Miniaturas livianas (Supabase redimensiona); la ficha sigue mostrando la foto original en alta.
+  function mini(u,w){u=String(u||'');return u.indexOf('/storage/v1/object/public/')>0?u.replace('/storage/v1/object/public/','/storage/v1/render/image/public/')+'?width='+w+'&quality=72':u;}
+  var esMovil=typeof window!=='undefined'&&window.innerWidth<820;
   var rubrosCon=rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});});
   function nomRubro(n){n=String(n||'');return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n;}
   function abrirFicha(id){setFichaId(id);setFFoto(0);setFZoom(false);}
@@ -324,7 +327,7 @@ function MarketPublico(){
   '.pm-ring{position:relative;width:180px;height:230px;transform-style:preserve-3d;animation:pmGira 26s linear infinite}'+
   '.pm-stage:hover .pm-ring{animation-play-state:paused}'+
   '@keyframes pmGira{from{transform:rotateX(-8deg) rotateY(0)}to{transform:rotateX(-8deg) rotateY(-360deg)}}'+
-  '.pm-slot{position:absolute;inset:0;border-radius:20px;overflow:hidden;background:#fff;border:1px solid rgba(232,199,102,.5);box-shadow:0 0 30px rgba(232,199,102,.18);cursor:pointer;padding:0;-webkit-box-reflect:below 10px linear-gradient(transparent 70%,rgba(255,255,255,.18))}'+
+  '.pm-slot{position:absolute;inset:0;border-radius:20px;overflow:hidden;background:#fff;border:1px solid rgba(232,199,102,.5);box-shadow:0 0 30px rgba(232,199,102,.18);cursor:pointer;padding:0}'+
   '.pm-slot img{width:100%;height:76%;object-fit:cover;display:block}'+
   '.pm-slot div{height:24%;background:#16190f;color:#fff;padding:6px 10px;text-align:left;font:700 12px "DM Sans";display:flex;flex-direction:column;justify-content:center}'+
   '.pm-slot div b{color:var(--oro);font-family:"Bebas Neue";font-size:19px;font-weight:400;line-height:1}'+
@@ -377,13 +380,13 @@ function MarketPublico(){
   '.pm-qty button{width:32px;height:32px;border-radius:9px;border:0;background:var(--oro);color:#1a1d13;font-size:18px;font-weight:900;cursor:pointer}'+
   '.pm-cart{position:relative;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 14px;font:800 13px "DM Sans";cursor:pointer;background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13}'+
   '.pm-wa{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}'+
-  '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:330px;order:-1}.pm-ring{width:140px;height:180px}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:160px}.pm-cat .ims{height:86px}.pm-cat .ims img{width:58px;height:58px}.pm-cat .ims img:nth-child(1){right:78px;top:18px}.pm-cat .ims img:nth-child(2){right:8px;top:4px}.pm-cat .ims img:nth-child(3){right:42px;top:22px}.pm-cat .tx b{font-size:21px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
+  '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:280px;order:-1}.pm-ring{width:122px;height:162px}.pm-floor{width:280px;margin-left:-140px}.pm-slot div{font-size:10.5px;padding:4px 7px}.pm-slot div b{font-size:15px}.pm-card,.pm-cat{transform:none!important}.pm-card .im,.pm-card .bd,.pm-cat .tx{transform:none}.pm-cat .ims,.pm-cat .ims img{transform:none!important}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:160px}.pm-cat .ims{height:86px}.pm-cat .ims img{width:58px;height:58px}.pm-cat .ims img:nth-child(1){right:78px;top:18px}.pm-cat .ims img:nth-child(2){right:8px;top:4px}.pm-cat .ims img:nth-child(3){right:42px;top:22px}.pm-cat .tx b{font-size:21px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
   '@media (prefers-reduced-motion:reduce){.pm-ring,.pm-hero:before,.pm-h1 b{animation:none}}';
   // Carrusel: primero los productos destacados (de distintas categorías), después el resto.
   var ringBase=conFoto.filter(function(x){return x.destacado;}).concat(conFoto.filter(function(x){return !x.destacado;}));
   var ringItems=ringBase.slice(0,Math.min(8,ringBase.length));
   while(ringItems.length>0&&ringItems.length<6)ringItems=ringItems.concat(ringItems).slice(0,6);
-  var radio=ringItems.length?Math.max(220,Math.round(100/Math.tan(Math.PI/ringItems.length))+20):0;
+  var radio=ringItems.length?(esMovil?Math.max(150,Math.round(66/Math.tan(Math.PI/ringItems.length))+14):Math.max(220,Math.round(100/Math.tan(Math.PI/ringItems.length))+20)):0;
   var ico=function(d){return React.createElement('svg',{width:24,height:24,viewBox:'0 0 24 24',fill:'none',stroke:'#e8c766',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:d}));};
 
   return React.createElement('div',{className:'pm',style:{minHeight:'100vh',fontFamily:'DM Sans',paddingBottom:90}},
@@ -425,7 +428,7 @@ function MarketPublico(){
           React.createElement('div',{className:'pm-floor'}),
           React.createElement('div',{className:'pm-ring'},ringItems.map(function(x,i){
             return React.createElement('button',{key:i,className:'pm-slot',onClick:function(){abrirFicha(x.id);},style:{transform:'rotateY('+(i*360/ringItems.length)+'deg) translateZ('+radio+'px)'}},
-              React.createElement('img',{src:x.foto_url,alt:x.nombre,loading:'lazy'}),
+              React.createElement('img',{src:mini(x.foto_url,360),alt:x.nombre,decoding:'async'}),
               React.createElement('div',null,React.createElement('span',{style:{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},x.nombre),React.createElement('b',null,formatoCLP(x.precio))));}))))),
 
     // ── Beneficios ──
@@ -447,7 +450,7 @@ function MarketPublico(){
           var on=String(rubroActivo)===String(r.id);
           return React.createElement('button',{key:r.id,className:'pm-cat'+(on?' on':''),onMouseMove:inclinar,onMouseLeave:soltar,onClick:function(){setRubroActivo(r.id);setTimeout(irProductos,60);}},
             r.id==='todos'&&React.createElement('div',{className:'todo'},ps.length),
-            r.id!=='todos'&&React.createElement('div',{className:'ims'},ims.map(function(x){return React.createElement('img',{key:x.id,src:x.foto_url,alt:'',loading:'lazy'});})),
+            r.id!=='todos'&&React.createElement('div',{className:'ims'},ims.map(function(x){return React.createElement('img',{key:x.id,src:mini(x.foto_url,180),alt:''});})),
             React.createElement('div',{className:'tx'},React.createElement('b',null,r.id==='todos'?r.nombre:nomRubro(r.nombre)),React.createElement('span',null,ps.length+' producto'+(ps.length!==1?'s':'')+'  →')));}))),
 
     // ── Productos ──
@@ -466,7 +469,7 @@ function MarketPublico(){
           var rn=nomRubro((rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre);
           return React.createElement('div',{key:p.id,className:'pm-card',onMouseMove:inclinar,onMouseLeave:soltar,style:{animationDelay:Math.min(idx,12)*40+'ms',opacity:sinStock?.55:1}},
             React.createElement('div',{className:'im',onClick:function(){abrirFicha(p.id);}},
-              p.foto_url?React.createElement('img',{src:p.foto_url,alt:p.nombre,loading:'lazy',onError:function(e){e.target.style.display='none';}}):React.createElement('div',{style:{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:34,color:'#c9c4ad'}},'PGSO'),
+              p.foto_url?React.createElement('img',{src:mini(p.foto_url,480),alt:p.nombre,loading:'lazy',onError:function(e){e.target.style.display='none';}}):React.createElement('div',{style:{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:34,color:'#c9c4ad'}},'PGSO'),
               React.createElement('div',{className:'gl'}),
               sinStock?React.createElement('span',{className:'tag',style:{color:'#ff9a8a'}},'Agotado'):p.destacado?React.createElement('span',{className:'tag'},'Destacado'):null),
             React.createElement('div',{className:'bd'},
