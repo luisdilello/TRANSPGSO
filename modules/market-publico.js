@@ -124,6 +124,7 @@ function MarketPublico(){
   var _mis=useState(function(){try{return JSON.parse(localStorage.getItem('pgso_market_pedidos')||'[]');}catch(e){return [];}}),misPedidos=_mis[0],setMisPedidos=_mis[1];
   var _copiado=useState(false),copiado=_copiado[0],setCopiado=_copiado[1];
   var _cot=useState({e:'idle'}),cot=_cot[0],setCot=_cot[1];
+  var _busca=useState(''),busca=_busca[0],setBusca=_busca[1];
   var _fFoto=useState(0),fFoto=_fFoto[0],setFFoto=_fFoto[1];
   var _fZoom=useState(false),fZoom=_fZoom[0],setFZoom=_fZoom[1];
   var _fOrig=useState('50% 50%'),fOrig=_fOrig[0],setFOrig=_fOrig[1];
@@ -151,11 +152,12 @@ function MarketPublico(){
   var empresa=Object.assign({},(legDef&&legDef.empresa)||{},(configTienda&&configTienda.empresa)||{});
   var legales=Object.assign({},(legDef&&legDef.legales)||{},(configTienda&&configTienda.legales)||{});
   var esHostMarket=/^market\./i.test(location.hostname);
-  function urlPedido(id,t){return location.origin+'/?'+(esHostMarket?'':'portal=market&')+'pedido='+id+'&t='+t;}
+  function urlPedido(id,t){return location.origin+(esHostMarket?'/?':'/tienda/?')+'pedido='+id+'&t='+t;}
   function abrirSeguimiento(id,t){setSeg({id:id,t:t});setPanel(null);try{history.pushState(null,'',urlPedido(id,t));}catch(e){}}
   function cerrarSeguimiento(){setSeg(null);try{history.pushState(null,'',location.origin+'/'+(esHostMarket?'':'?portal=market'));}catch(e){}}
 
-  var productosFiltrados=rubroActivo==='todos'?productos:productos.filter(function(p){return String(p.rubro_id)===String(rubroActivo);}).slice().sort(function(a,b){return (b.destacado?1:0)-(a.destacado?1:0);});
+  var _qb=String(busca||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  var productosFiltrados=(rubroActivo==='todos'?productos:productos.filter(function(p){return String(p.rubro_id)===String(rubroActivo);})).filter(function(p){return !_qb||[p.nombre,p.presentacion,p.marca].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').indexOf(_qb)>=0;}).slice().sort(function(a,b){return (b.destacado?1:0)-(a.destacado?1:0);});
 
   function agregarAlCarrito(producto){
     setCarrito(function(prev){
@@ -283,18 +285,21 @@ function MarketPublico(){
 
   return React.createElement('div',{style:{minHeight:'100vh',background:COLORES.fondo,fontFamily:'DM Sans',color:COLORES.texto,paddingBottom:90}},
 
-    // ── Header ──
-    React.createElement('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(135deg,'+COLORES.oscuro+','+COLORES.oscuroMed+')',borderBottom:'3px solid '+COLORES.dorado,padding:'16px 20px',paddingTop:'max(16px,env(safe-area-inset-top))',boxShadow:'0 4px 16px rgba(0,0,0,0.25)'}},
-      React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',maxWidth:960,margin:'0 auto'}},
-        React.createElement('div',null,
-          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:2,color:COLORES.dorado,lineHeight:1}},'PGSO MARKET'),
-          React.createElement('div',{style:{fontSize:10,color:'rgba(255,255,255,0.65)',letterSpacing:1.5,marginTop:2}},'ALIMENTOS DEL CAMPO · DESPACHO A DOMICILIO')
-        ),
+    // ── Header (12-12-2026: rediseño para que se entienda al tiro que es una tienda) ──
+    React.createElement('style',null,'.pm-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center}.pm-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pm-trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pm-card{transition:transform .18s,box-shadow .18s}.pm-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(43,46,32,.14)!important}@media (max-width:760px){.pm-hero{grid-template-columns:1fr;gap:18px}.pm-pasos{grid-template-columns:1fr}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-h1{font-size:40px!important}}'),
+    React.createElement('div',{style:{position:'sticky',top:0,zIndex:50,background:'rgba(43,46,32,.97)',backdropFilter:'blur(6px)',borderBottom:'3px solid '+COLORES.dorado,padding:'10px 20px',paddingTop:'max(10px,env(safe-area-inset-top))',boxShadow:'0 4px 16px rgba(0,0,0,0.25)'}},
+      React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,maxWidth:1080,margin:'0 auto'}},
+        React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,minWidth:0}},
+          React.createElement('img',{src:'logo.jpg',alt:'',style:{width:40,height:40,borderRadius:10,objectFit:'cover',border:'1px solid rgba(200,168,75,.6)'}}),
+          React.createElement('div',{style:{minWidth:0}},
+            React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:25,letterSpacing:2,color:COLORES.dorado,lineHeight:1}},'PGSO MARKET'),
+            React.createElement('div',{style:{fontSize:10,color:'rgba(255,255,255,0.7)',letterSpacing:1.2,marginTop:2,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},'TIENDA ONLINE · DESPACHO A DOMICILIO'))),
         React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
         misPedidos.length>0&&React.createElement('button',{onClick:function(){setPanel('mispedidos');},style:{background:'none',border:'1px solid rgba(200,168,75,.5)',borderRadius:10,padding:'10px 12px',color:COLORES.dorado,fontSize:12,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},'Mis pedidos'),
-        React.createElement('button',{onClick:function(){setPanel('carrito');},style:{position:'relative',background:'rgba(200,168,75,0.15)',border:'1.5px solid '+COLORES.dorado,borderRadius:10,padding:'10px 14px',color:COLORES.dorado,fontSize:20,cursor:'pointer'}},
-          React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},React.createElement('circle',{cx:9,cy:20,r:1.4}),React.createElement('circle',{cx:18,cy:20,r:1.4}),React.createElement('path',{d:'M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6.2'})),
-          cantidadItems>0&&React.createElement('span',{style:{position:'absolute',top:-6,right:-6,background:COLORES.peligro,color:'#fff',borderRadius:10,fontSize:10,fontWeight:800,padding:'2px 6px',minWidth:16,textAlign:'center'}},cantidadItems)
+        React.createElement('button',{onClick:function(){setPanel('carrito');},style:{position:'relative',display:'flex',alignItems:'center',gap:8,background:COLORES.dorado,border:'none',borderRadius:10,padding:'10px 14px',color:'#1f2116',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},
+          React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},React.createElement('circle',{cx:9,cy:20,r:1.4}),React.createElement('circle',{cx:18,cy:20,r:1.4}),React.createElement('path',{d:'M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6.2'})),
+          cantidadItems>0?formatoCLP(totalCarrito):'Carrito',
+          cantidadItems>0&&React.createElement('span',{style:{position:'absolute',top:-7,right:-7,background:COLORES.peligro,color:'#fff',borderRadius:10,fontSize:10,fontWeight:800,padding:'2px 6px',minWidth:16,textAlign:'center'}},cantidadItems)
         ))
       )
     ),
@@ -303,31 +308,68 @@ function MarketPublico(){
       (configTienda&&configTienda.mensajeCerrado)||'Pgso Market está cerrado por el momento. Puedes ver el catálogo, pero no se pueden generar pedidos ahora mismo.'
     ),
 
-    // ── Rubros (chips) ──
-    React.createElement('div',{style:{display:'flex',gap:8,overflowX:'auto',padding:'16px 20px 4px',maxWidth:960,margin:'0 auto',WebkitOverflowScrolling:'touch'}},
-      React.createElement('button',{style:sChip(rubroActivo==='todos'),onClick:function(){setRubroActivo('todos');}},'🛒 Todos'),
-      rubros.map(function(r){
-        return React.createElement('button',{key:r.id,style:sChip(String(rubroActivo)===String(r.id)),onClick:function(){setRubroActivo(r.id);}},iconoRubro(r.nombre)+' '+r.nombre);
-      })
+    // ── Portada ──
+    React.createElement('div',{style:{background:'radial-gradient(120% 140% at 85% 0%,#4a5232 0%,#2b2e20 55%,#1d2015 100%)',color:'#fff',padding:'34px 20px 38px'}},
+      React.createElement('div',{className:'pm-hero',style:{maxWidth:1080,margin:'0 auto'}},
+        React.createElement('div',null,
+          React.createElement('div',{style:{display:'inline-block',fontSize:11,fontWeight:800,letterSpacing:1.6,color:'#1f2116',background:COLORES.dorado,borderRadius:999,padding:'5px 12px',marginBottom:14}},'COMPRA ONLINE EN SANTIAGO'),
+          React.createElement('h1',{className:'pm-h1',style:{fontFamily:'Bebas Neue',fontWeight:400,fontSize:56,lineHeight:.95,letterSpacing:1,margin:'0 0 12px',color:'#fff'}},'Verduras frescas y productos para tu hogar, ',React.createElement('span',{style:{color:COLORES.dorado}},'directo a tu puerta')),
+          React.createElement('p',{style:{fontSize:15.5,lineHeight:1.55,color:'rgba(255,255,255,.82)',margin:'0 0 20px',maxWidth:520}},'Elige tus productos, paga por transferencia y te lo llevamos a casa con la flota de reparto de TransPgso. Sigue tu pedido en línea hasta que llegue.'),
+          React.createElement('div',{style:{display:'flex',gap:10,flexWrap:'wrap'}},
+            React.createElement('button',{onClick:function(){var el=document.getElementById('pm-productos');if(el)el.scrollIntoView({behavior:'smooth'});},style:{background:COLORES.dorado,color:'#1f2116',border:'none',borderRadius:12,padding:'14px 22px',fontSize:15,fontWeight:800,cursor:'pointer',fontFamily:'DM Sans'}},'Ver productos'),
+            empresa.whatsapp&&React.createElement('a',{href:'https://wa.me/'+empresa.whatsapp+'?text='+encodeURIComponent('Hola, tengo una consulta sobre Pgso Market'),target:'_blank',rel:'noopener',style:{border:'1.5px solid rgba(255,255,255,.4)',color:'#fff',borderRadius:12,padding:'13px 20px',fontSize:15,fontWeight:700,textDecoration:'none',fontFamily:'DM Sans'}},'Consultar por WhatsApp'))),
+        (function(){var fotos=productos.filter(function(x){return x.foto_url;}).slice(0,4);if(!fotos.length)return null;
+          return React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}},fotos.map(function(x,i){
+            return React.createElement('button',{key:x.id,onClick:function(){setFichaId(x.id);setFFoto(0);setFZoom(false);},style:{padding:0,border:'none',cursor:'pointer',borderRadius:16,overflow:'hidden',aspectRatio:'1/1',background:'#fff',boxShadow:'0 10px 24px rgba(0,0,0,.35)',transform:i%2?'translateY(14px)':'none',position:'relative'}},
+              React.createElement('img',{src:x.foto_url,alt:x.nombre,style:{width:'100%',height:'100%',objectFit:'cover',display:'block'}}),
+              React.createElement('span',{style:{position:'absolute',left:8,bottom:8,background:'rgba(255,255,255,.95)',color:COLORES.oscuro,borderRadius:8,padding:'3px 8px',fontSize:11.5,fontWeight:800,fontFamily:'DM Sans'}},formatoCLP(x.precio)));}));})())),
+
+    // ── Por qué comprar ──
+    React.createElement('div',{style:{maxWidth:1080,margin:'-18px auto 0',padding:'0 20px',position:'relative'}},
+      React.createElement('div',{className:'pm-trust',style:{background:'#fff',borderRadius:16,border:'1px solid '+COLORES.borde,boxShadow:'0 8px 24px rgba(43,46,32,.1)',padding:'14px 16px'}},
+        [['Despacho a domicilio','Con nuestra propia flota, en Santiago','M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+         ['Envío según distancia','Calculado desde nuestra bodega','M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+         ['Pago por transferencia','Datos al confirmar tu pedido','M3 6h18v12H3zM3 10h18M7 15h4'],
+         ['Sigue tu pedido','Enlace con el estado en línea','M4 12l5 5L20 6']].map(function(t){
+          return React.createElement('div',{key:t[0],style:{display:'flex',gap:10,alignItems:'flex-start'}},
+            React.createElement('div',{style:{width:36,height:36,borderRadius:10,background:COLORES.verdeClaro,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}},
+              React.createElement('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:COLORES.verde,strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:t[2]}))),
+            React.createElement('div',{style:{minWidth:0}},React.createElement('div',{style:{fontWeight:800,fontSize:13,color:COLORES.texto}},t[0]),React.createElement('div',{style:{fontSize:11.5,color:COLORES.textoSuave,lineHeight:1.35}},t[1])));}))),
+
+    // ── Rubros + buscador ──
+    React.createElement('div',{id:'pm-productos',style:{maxWidth:1080,margin:'0 auto',padding:'28px 20px 4px',scrollMarginTop:80}},
+      React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-end',gap:12,flexWrap:'wrap',marginBottom:12}},
+        React.createElement('div',null,
+          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:32,letterSpacing:1,color:COLORES.oscuro,lineHeight:1}},'Nuestros productos'),
+          React.createElement('div',{style:{fontSize:13,color:COLORES.textoSuave,marginTop:3}},'Toca un producto para ver su foto y detalles. Precios con IVA incluido.')),
+        React.createElement('input',{value:busca,onChange:function(e){setBusca(e.target.value);},placeholder:'Buscar producto',style:{height:40,border:'1.5px solid '+COLORES.borde,borderRadius:10,padding:'0 12px',fontSize:14,fontFamily:'DM Sans',minWidth:0,flex:'0 1 260px',background:'#fff'}})),
+      React.createElement('div',{style:{display:'flex',gap:8,overflowX:'auto',paddingBottom:4,WebkitOverflowScrolling:'touch'}},
+        React.createElement('button',{style:sChip(rubroActivo==='todos'),onClick:function(){setRubroActivo('todos');}},'Todo ('+productos.length+')'),
+        rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});}).map(function(r){
+          var n=productos.filter(function(x){return x.rubro_id===r.id;}).length;
+          var nom=String(r.nombre||'');nom=nom===nom.toUpperCase()?nom.charAt(0)+nom.slice(1).toLowerCase():nom;
+          return React.createElement('button',{key:r.id,style:sChip(String(rubroActivo)===String(r.id)),onClick:function(){setRubroActivo(r.id);}},nom+' ('+n+')');
+        })
+      )
     ),
 
     // ── Grilla de productos ──
-    React.createElement('div',{style:{maxWidth:960,margin:'0 auto',padding:'12px 20px 40px'}},
+    React.createElement('div',{style:{maxWidth:1080,margin:'0 auto',padding:'14px 20px 40px'}},
       productosFiltrados.length===0&&React.createElement('div',{style:{textAlign:'center',color:COLORES.textoSuave,padding:'60px 20px',fontSize:14}},
-        '📭 No hay productos disponibles en esta sección por ahora.'
+        busca?'No encontramos productos con esa búsqueda.':'No hay productos disponibles en esta sección por ahora.'
       ),
-      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))',gap:14}},
+      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(165px,1fr))',gap:16}},
         productosFiltrados.map(function(p){
           var enCarro=carrito.find(function(i){return i.producto_id===p.id;});
           var sinStock=p.stock_disponible<=0;
-          return React.createElement('div',{key:p.id,style:{background:COLORES.fondoCard,borderRadius:14,border:'1px solid '+COLORES.borde,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:'0 2px 8px rgba(43,46,32,0.06)',opacity:sinStock?0.55:1}},
+          return React.createElement('div',{key:p.id,className:'pm-card',style:{background:COLORES.fondoCard,borderRadius:14,border:'1px solid '+COLORES.borde,overflow:'hidden',display:'flex',flexDirection:'column',boxShadow:'0 2px 8px rgba(43,46,32,0.06)',opacity:sinStock?0.55:1}},
             React.createElement('div',{onClick:function(){setFichaId(p.id);setFFoto(0);setFZoom(false);},style:{aspectRatio:'1/1',cursor:'pointer',background:COLORES.verdeClaro,display:'flex',alignItems:'center',justifyContent:'center',fontSize:38,overflow:'hidden'}},
               p.foto_url?React.createElement('img',{src:p.foto_url,style:{width:'100%',height:'100%',objectFit:'cover'},onError:function(e){e.target.style.display='none';}}):iconoRubro((rubros.find(function(r){return r.id===p.rubro_id;})||{}).nombre)
             ),
             React.createElement('div',{style:{padding:'10px 12px',display:'flex',flexDirection:'column',flex:1,gap:6}},
               React.createElement('div',{onClick:function(){setFichaId(p.id);setFFoto(0);setFZoom(false);},style:{fontWeight:700,fontSize:13,lineHeight:1.25,cursor:'pointer'}},p.nombre),
               p.presentacion&&React.createElement('div',{style:{fontSize:11,color:COLORES.textoSuave}},p.presentacion),
-              p.descripcion&&React.createElement('div',{style:{fontSize:11,color:COLORES.textoSuave,lineHeight:1.3}},p.descripcion),
+
               React.createElement('div',{style:{marginTop:'auto',display:'flex',alignItems:'baseline',gap:4}},
                 React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:COLORES.verde}},formatoCLP(p.precio)),
                 React.createElement('span',{style:{fontSize:11,color:COLORES.textoSuave}},unidadLabel(p.unidad_venta))
@@ -337,7 +379,7 @@ function MarketPublico(){
                 React.createElement('button',{onClick:function(){cambiarCantidad(p.id,-pasoCantidad(p.unidad_venta));},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:6,width:26,height:26,fontSize:16,cursor:'pointer',lineHeight:'26px',padding:0}},'−'),
                 React.createElement('span',{style:{fontSize:12,fontWeight:700}},enCarro.cantidad+(p.unidad_venta==='kg'?' kg':'')),
                 React.createElement('button',{onClick:function(){cambiarCantidad(p.id,pasoCantidad(p.unidad_venta));},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:6,width:26,height:26,fontSize:16,cursor:'pointer',lineHeight:'26px',padding:0}},'+')
-              ):React.createElement('button',{onClick:function(){agregarAlCarrito(p);},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:8,padding:'8px 0',fontSize:12,fontWeight:700,cursor:'pointer'}},'Agregar'))
+              ):React.createElement('button',{onClick:function(){agregarAlCarrito(p);},style:{background:COLORES.verde,color:'#fff',border:'none',borderRadius:8,padding:'8px 0',fontSize:12,fontWeight:700,cursor:'pointer'}},'Agregar al carrito'))
             )
           );
         })

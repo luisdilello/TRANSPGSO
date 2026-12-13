@@ -219,7 +219,7 @@ function TabPedidos(props){
             )
           ),
           abierto&&React.createElement('div',{style:{marginTop:12,paddingTop:12,borderTop:'1px dashed var(--border)'}},
-            p.token&&(function(){var url=(window.__MARKET_BASE||'https://sistema.transpgso.cl/?portal=market&')+'pedido='+p.id+'&t='+p.token;var tel=String(p.comprador_telefono||'').replace(/\D/g,'');if(tel.length===9)tel='56'+tel;
+            p.token&&(function(){var url=(window.__MARKET_BASE||'https://sistema.transpgso.cl/tienda/?')+'pedido='+p.id+'&t='+p.token;var tel=String(p.comprador_telefono||'').replace(/\D/g,'');if(tel.length===9)tel='56'+tel;
               return React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:10,fontSize:12}},
                 React.createElement('span',{style:{color:'var(--text-soft)'}},'Seguimiento del comprador:'),
                 React.createElement('button',{className:'action-btn',onClick:function(e){e.stopPropagation();try{navigator.clipboard.writeText(url);toast&&toast('Enlace copiado');}catch(x){}}},'Copiar enlace'),
