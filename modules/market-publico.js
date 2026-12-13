@@ -205,6 +205,21 @@ function SeguimientoPedido(props){
       (em.whatsapp||em.telefono)&&E('div',{style:{textAlign:'center',fontSize:12.5,color:COLORES.textoSuave,marginTop:16}},'¿Dudas con tu pedido? ',em.whatsapp?E('a',{href:'https://wa.me/'+em.whatsapp,target:'_blank',rel:'noopener',style:{color:COLORES.verde,fontWeight:800}},'Escríbenos por WhatsApp'):em.telefono)));
 }
 
+// ── Panel deslizante genérico (carrito/checkout/confirmación). 13-12-2026: fuera de MarketPublico para que
+// no se vuelva a crear en cada render (se perdía el foco de los campos y las sugerencias de dirección).
+function PanelOverlay(props){
+  return React.createElement('div',{style:{position:'fixed',inset:0,background:'rgba(43,46,32,0.5)',zIndex:100,display:'flex',justifyContent:'flex-end'},onClick:function(e){if(e.target===e.currentTarget)props.onClose();}},
+    React.createElement('div',{style:{width:'min(420px,100%)',height:'100%',background:COLORES.fondo,color:COLORES.texto,boxShadow:'-8px 0 24px rgba(0,0,0,0.2)',display:'flex',flexDirection:'column',overflow:'hidden'}},
+      React.createElement('div',{style:{background:'linear-gradient(135deg,'+COLORES.oscuro+','+COLORES.oscuroMed+')',padding:'16px 20px',paddingTop:'max(16px,env(safe-area-inset-top))',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'3px solid '+COLORES.dorado}},
+        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:19,letterSpacing:1,color:'#fff'}},props.titulo),
+        React.createElement('button',{onClick:props.onClose,style:{background:'none',border:'none',color:COLORES.dorado,fontSize:20,cursor:'pointer'}},'✕')
+      ),
+      React.createElement('div',{style:{flex:1,overflowY:'auto',padding:'18px 20px'}},props.children)
+    )
+  );
+}
+
+
 function MarketPublico(){
   var _rubros=useState([]),rubros=_rubros[0],setRubros=_rubros[1];
   var _productos=useState([]),productos=_productos[0],setProductos=_productos[1];
@@ -816,19 +831,6 @@ function MarketPublico(){
       React.createElement('div',{style:{fontSize:13.5,lineHeight:1.65,color:COLORES.texto,whiteSpace:'pre-line'}},legales[legalVer]||'Cargando…'),
       legales.actualizado&&React.createElement('div',{style:{fontSize:11,color:COLORES.textoSuave,marginTop:16}},'Última actualización: '+legales.actualizado.split('-').reverse().join('-')))
   );
-
-  // ── Subcomponente: panel deslizante genérico (carrito/checkout/confirmación) ──
-  function PanelOverlay(props){
-    return React.createElement('div',{style:{position:'fixed',inset:0,background:'rgba(43,46,32,0.5)',zIndex:100,display:'flex',justifyContent:'flex-end'},onClick:function(e){if(e.target===e.currentTarget)props.onClose();}},
-      React.createElement('div',{style:{width:'min(420px,100%)',height:'100%',background:COLORES.fondo,color:COLORES.texto,boxShadow:'-8px 0 24px rgba(0,0,0,0.2)',display:'flex',flexDirection:'column',overflow:'hidden'}},
-        React.createElement('div',{style:{background:'linear-gradient(135deg,'+COLORES.oscuro+','+COLORES.oscuroMed+')',padding:'16px 20px',paddingTop:'max(16px,env(safe-area-inset-top))',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'3px solid '+COLORES.dorado}},
-          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:19,letterSpacing:1,color:'#fff'}},props.titulo),
-          React.createElement('button',{onClick:props.onClose,style:{background:'none',border:'none',color:COLORES.dorado,fontSize:20,cursor:'pointer'}},'✕')
-        ),
-        React.createElement('div',{style:{flex:1,overflowY:'auto',padding:'18px 20px'}},props.children)
-      )
-    );
-  }
 
   function renderDatosBancarios(d,monto,pedido){return React.createElement(DatosTransferencia,{datos:d,monto:monto,pedido:pedido});}
 }
