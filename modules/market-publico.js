@@ -618,13 +618,13 @@ function MarketPublico(){
       React.createElement('div',{style:{maxWidth:960,margin:'18px auto 0',paddingTop:14,borderTop:'1px solid rgba(255,255,255,.1)',fontSize:11,color:'rgba(255,255,255,.5)'}},'© '+new Date().getFullYear()+' '+(empresa.razon||'TransPgso SpA')+'. Precios en pesos chilenos con IVA incluido.')),
 
     // ── Barra fija de carrito cuando hay items y el panel está cerrado ──
-    cantidadItems>0&&!panel&&React.createElement('div',{style:{position:'fixed',left:0,right:0,bottom:0,padding:'14px 20px',paddingBottom:'max(14px,env(safe-area-inset-bottom))',background:'#fff',borderTop:'1px solid '+COLORES.borde,boxShadow:'0 -4px 16px rgba(0,0,0,0.08)',zIndex:60}},
+    cantidadItems>0&&!panel&&React.createElement('div',{style:{position:'fixed',left:0,right:0,bottom:0,padding:'12px 18px',paddingBottom:'max(12px,env(safe-area-inset-bottom))',background:'rgba(18,21,13,.96)',backdropFilter:'blur(10px)',borderTop:'1px solid rgba(232,199,102,.35)',boxShadow:'0 -4px 16px rgba(0,0,0,0.08)',zIndex:60}},
       React.createElement('div',{style:{maxWidth:960,margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'space-between',gap:14}},
         React.createElement('div',null,
-          React.createElement('div',{style:{fontSize:10,color:COLORES.textoSuave,letterSpacing:1,textTransform:'uppercase'}},cantidadItems+' producto'+(cantidadItems!==1?'s':'')),
-          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:20,color:COLORES.verde}},formatoCLP(totalCarrito))
+          React.createElement('div',{style:{fontSize:10,color:'rgba(241,236,218,.6)',letterSpacing:1,textTransform:'uppercase'}},(Math.round(cantidadItems*10)/10)+' producto'+(cantidadItems!==1?'s':'')),
+          React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:22,color:'#e8c766'}},formatoCLP(totalCarrito))
         ),
-        React.createElement('button',{style:sBtnPrimario,onClick:function(){setPanel('carrito');}},'Ver carrito →')
+        React.createElement('button',{className:'pm-btn p',style:{padding:'12px 20px'},onClick:function(){setPanel('carrito');}},'Ver carrito')
       )
     ),
 
@@ -744,7 +744,7 @@ function MarketPublico(){
   // ── Subcomponente: panel deslizante genérico (carrito/checkout/confirmación) ──
   function PanelOverlay(props){
     return React.createElement('div',{style:{position:'fixed',inset:0,background:'rgba(43,46,32,0.5)',zIndex:100,display:'flex',justifyContent:'flex-end'},onClick:function(e){if(e.target===e.currentTarget)props.onClose();}},
-      React.createElement('div',{style:{width:'min(420px,100%)',height:'100%',background:COLORES.fondo,boxShadow:'-8px 0 24px rgba(0,0,0,0.2)',display:'flex',flexDirection:'column',overflow:'hidden'}},
+      React.createElement('div',{style:{width:'min(420px,100%)',height:'100%',background:COLORES.fondo,color:COLORES.texto,boxShadow:'-8px 0 24px rgba(0,0,0,0.2)',display:'flex',flexDirection:'column',overflow:'hidden'}},
         React.createElement('div',{style:{background:'linear-gradient(135deg,'+COLORES.oscuro+','+COLORES.oscuroMed+')',padding:'16px 20px',paddingTop:'max(16px,env(safe-area-inset-top))',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'3px solid '+COLORES.dorado}},
           React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:19,letterSpacing:1,color:'#fff'}},props.titulo),
           React.createElement('button',{onClick:props.onClose,style:{background:'none',border:'none',color:COLORES.dorado,fontSize:20,cursor:'pointer'}},'✕')
