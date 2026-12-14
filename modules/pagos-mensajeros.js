@@ -1644,7 +1644,7 @@ function CobrosClientesTab(_ref4){
               h('div',{style:{fontSize:11.5,color:'var(--text-soft)'}},(cd.pagaIVA?'Paga IVA':'Sin IVA')+' · tarifa '+fmt(cd.tarifa||0))),
             anillo(r.efectividad,52,colEf(r.efectividad))),
           h('div',{style:{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:6,marginBottom:10}},
-            [['Recibidas',r.total,'var(--dark)'],['Entregadas',r.entregados,'#2e7d4f'],['Retornadas',v.retornado,v.retornado?'#b03030':'var(--text-soft)'],['A cobrar',v.aCobrar,'#a0842a']].map(function(x){return h('div',{key:x[0],style:{padding:'8px 6px',borderRadius:10,background:'#fff',border:'1px solid rgba(200,168,75,.22)',textAlign:'center'}},
+            (function(){var o=oficial[r.nombre];if(o&&!o.error){v={retornado:o.noFacturables,aCobrar:o.facturables};}return [['Recibidas',r.total,'var(--dark)'],['Entregadas',r.entregados,'#2e7d4f'],['Retornadas',v.retornado,v.retornado?'#b03030':'var(--text-soft)'],['A cobrar',v.aCobrar,'#a0842a']];})().map(function(x){return h('div',{key:x[0],style:{padding:'8px 6px',borderRadius:10,background:'#fff',border:'1px solid rgba(200,168,75,.22)',textAlign:'center'}},
               h('div',{style:{fontSize:9.5,fontWeight:800,letterSpacing:1,textTransform:'uppercase',color:'var(--text-soft)'}},x[0]),h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,color:x[2],lineHeight:1.1}},(+x[1]||0).toLocaleString('es-CL')));})),
           (tipos.length||secs.length)?h('div',{style:{marginBottom:10}},
             h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'var(--text-soft)',marginBottom:5}},'Detalle facturable'),

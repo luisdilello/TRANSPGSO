@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214135516;
+window.__MODULES_VERSION=20261214135906;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2480,7 +2480,21 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       // termina cayendo en el grupo No Facturable, no se corrige el mes ya facturado
                       // -- se resta como "ajuste de período anterior" en el recibo donde eso ocurra
                       // (ver bloque de ajuste automático más abajo).
-                      const ESTADOS_FACTURABLE=['entregado','en_ruta','en_bodega','reprogramado','en_bodega_fecha'];
+                      const ESTADOS_FACTURABLE=['entregado','en_ruta','en_bodega','reprogramado','en_bodega_fecha','pendiente_cierre'];
+                      // 14-12-2026: ESTADO AL CIERRE. Si el período ya terminó, se cobra según el estado que tenía cada envío
+                      // al cierre (regla de Luis: lo pendiente al cierre se cobra; si después se cancela, se resta en el período
+                      // siguiente). Un envío hoy cancelado/retorno/siniestro que pasó a ese estado DESPUÉS del cierre se cobra
+                      // en este período como "Pendiente al cierre".
+                      if(rango&&rango.hasta&&rango.hasta<fechaHoyCL()){
+                        const cierreISO=new Date(rango.hasta+'T23:59:59-03:00').toISOString();
+                        const nf0=enviosCli.filter(e=>ESTADOS_NO_FACTURABLE.includes(e.estado)).map(e=>e.codigo).filter(Boolean);
+                        const primeraNF={};
+                        for(let i=0;i<nf0.length;i+=150){
+                          try{const{data:hh}=await db.from('historial_envios').select('codigo_envio,estado,created_at').in('codigo_envio',nf0.slice(i,i+150)).in('estado',ESTADOS_NO_FACTURABLE);
+                            (hh||[]).forEach(x=>{const a=primeraNF[x.codigo_envio];if(!a||x.created_at<a)primeraNF[x.codigo_envio]=x.created_at;});}catch(er){console.warn('historial al cierre:',er.message);}
+                        }
+                        enviosCli=enviosCli.map(e=>(ESTADOS_NO_FACTURABLE.includes(e.estado)&&primeraNF[e.codigo]&&new Date(primeraNF[e.codigo]).toISOString()>cierreISO)?Object.assign({},e,{estado:'pendiente_cierre',estado_actual:e.estado}):e);
+                      }
                       const entregados=enviosCli.filter(e=>e.estado==='entregado');// KPI real de efectividad (entrega física, no facturación)
                       const facturables=enviosCli.filter(e=>ESTADOS_FACTURABLE.includes(e.estado));
                       const noFacturables=enviosCli.filter(e=>ESTADOS_NO_FACTURABLE.includes(e.estado));
@@ -2575,7 +2589,8 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       let ajusteAutoMonto=0,ajusteAutoDetalle=[],cancelacionesDetalle=[];
                       try{
                         const codigosNoFacturablesPeriodo=noFacturables.map(e=>e.codigo);
-                        const{data:recibosPrevios}=await db.from('recibos_cobro').select('dias,ajuste_auto_detalle').eq('cliente',cli);
+                        let{data:recibosPrevios}=await db.from('recibos_cobro').select('dias,ajuste_auto_detalle,periodo_label').eq('cliente',cli);
+                        if(rango)recibosPrevios=(recibosPrevios||[]).filter(r=>/\(pagado\)$/.test(r.periodo_label||''));// 14-12-2026: solo períodos marcados Pagado en Cobros a Clientes (los recibos viejos ya los cuadró Luis a mano)
                         const diasActuales=new Set((diasSeleccionados&&diasSeleccionados.length?diasSeleccionados:enviosCli.map(e=>e.fecha)).filter(Boolean));
                         const diasYaFacturados=new Set();
                         const codigosYaAjustados=new Set();
@@ -2648,7 +2663,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                         const secc=t==='colina'?'COLINA':t==='ph'?'PADRE HURTADO':(t==='d10kg'||t==='d18kg')?'XL':(e.estado||'').toUpperCase();
                         const estColor=e.estado==='entregado'?'#2E7D32':(e.estado==='cancelado'||e.estado==='en_bodega_cancelado'||e.estado==='siniestro')?'#C62828':e.estado==='retorno'?'#7a5c1a':e.estado==='reprogramado'?'#E65100':'#7A7D6A';
                         const estBg=e.estado==='entregado'?'#E8F5E9':(e.estado==='cancelado'||e.estado==='en_bodega_cancelado'||e.estado==='siniestro')?'#FFEBEE':e.estado==='retorno'?'rgba(122,92,26,0.12)':e.estado==='reprogramado'?'#FFF3E0':'#F0F0EC';
-                        const estLabel={'entregado':'Entregado','cancelado':'Cancelado','en_bodega_cancelado':'En Bodega Cancelado','siniestro':'Siniestro','retorno':'Retorno','reprogramado':'Reprogramado','en_ruta':'En Ruta','en_bodega':'En Bodega'}[e.estado]||e.estado;
+                        const estLabel={'entregado':'Entregado','cancelado':'Cancelado','en_bodega_cancelado':'En Bodega Cancelado','siniestro':'Siniestro','retorno':'Retorno','reprogramado':'Reprogramado','en_ruta':'En Ruta','en_bodega':'En Bodega','pendiente_cierre':'Pendiente al cierre'}[e.estado]||e.estado;
                         const comunaHtml=(t==='colina'||t==='ph')?'<span style="background:#FFF3E0;color:#E65100;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600">'+(e.comuna||'—')+'</span>':'<span style="font-size:12px;color:#444">'+(e.comuna||'—')+'</span>';
                         const marcaSiniestro=e.tuvo_siniestro?' <span style="background:#C62828;color:#fff;padding:1px 6px;border-radius:999px;font-size:9px;font-weight:700;margin-left:4px" title="Este código tuvo un siniestro registrado">⚠ SINIESTRO</span>':'';
                         return '<tr data-est="'+(e.estado||'')+'" data-secc="'+secc+'" style="border-bottom:1px solid #EDE3C8'+(e.tuvo_siniestro?';background:#FFF5F5':'')+'">'
@@ -2664,7 +2679,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       enviosCli.forEach(e=>{const f=e.fecha||'Sin fecha';porFecha[f]=(porFecha[f]||0)+1;});
                       const fechasOrdenadas=Object.keys(porFecha).sort();
                       const estadosPresentes={};
-                      enviosCli.forEach(e=>{const lbl={'entregado':'Entregado','cancelado':'Cancelado','en_bodega_cancelado':'En Bodega Cancelado','siniestro':'Siniestro','retorno':'Retorno','reprogramado':'Reprogramado','en_ruta':'En Ruta','en_bodega':'En Bodega'}[e.estado]||e.estado;estadosPresentes[lbl]=(estadosPresentes[lbl]||0)+1;});
+                      enviosCli.forEach(e=>{const lbl={'entregado':'Entregado','cancelado':'Cancelado','en_bodega_cancelado':'En Bodega Cancelado','siniestro':'Siniestro','retorno':'Retorno','reprogramado':'Reprogramado','en_ruta':'En Ruta','en_bodega':'En Bodega','pendiente_cierre':'Pendiente al cierre'}[e.estado]||e.estado;estadosPresentes[lbl]=(estadosPresentes[lbl]||0)+1;});
                       const tiposPresentes={};
                       enviosCli.forEach(e=>{const t=getTipo(e);const lbl=tipoLabel[t]||'Flex';tiposPresentes[lbl]=(tiposPresentes[lbl]||0)+1;});
                       const resumenItems=servicios.filter(s=>s.cant>0).map(s=>'<div style="display:flex;justify-content:space-between;padding:9px 14px;background:#FDF8EC;border-radius:8px;margin-bottom:6px;font-size:13px;border:1px solid #EDE3C8"><span>'+s.label+' ('+s.cant+' x '+fmtCLP(s.tarifa)+')</span><span style="font-weight:600;color:#A0842A">'+fmtCLP(s.cant*s.tarifa)+'</span></div>').join('');
