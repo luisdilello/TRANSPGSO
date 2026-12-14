@@ -194,11 +194,11 @@ function SeguimientoPedido(props){
   else{
     var hist=d.historial||[],enRuta=null,entregado=null;hist.forEach(function(x){if(x.estado==='en_ruta'&&!enRuta)enRuta=x.at;if(x.estado==='entregado')entregado=x.at;});
     if(d.envio_estado==='entregado'&&!entregado)entregado=d.envio_at;if(d.envio_estado==='en_ruta'&&!enRuta)enRuta=d.envio_at;
+    var esRet=d.tipo_entrega==='retiro';if(esRet&&d.retirado_at)entregado=d.retirado_at;
     var rech=d.estado_pago==='rechazado',esMP=d.medio==='mercadopago',pagado=d.estado_pago==='confirmado';
     var mpProceso=esMP&&/pending|in_process/.test(d.mp_status||'');
-    var paso=entregado?3:enRuta?2:pagado?1:0;
-    var titulo=entregado?'Tu compra llegó':rech?(d.cancelado_cliente?'Cancelaste esta compra':'Pago no confirmado'):enRuta?'Tu compra va en camino':pagado?(esRet?'Tu compra estará lista para retirar':d.envio_estado==='reprogramado'?'Reprogramamos tu entrega':'Estamos preparando tu compra'):(mpProceso?'Tu pago está en proceso':'Esperando tu pago');
-    var esRet=d.tipo_entrega==='retiro';
+    var paso=esRet?(entregado?2:pagado?1:0):(entregado?3:enRuta?2:pagado?1:0);
+    var titulo=entregado?(esRet?'Retiraste tu compra':'Tu compra llegó'):rech?(d.cancelado_cliente?'Cancelaste esta compra':'Pago no confirmado'):enRuta?'Tu compra va en camino':pagado?(esRet?'Tu compra estará lista para retirar':d.envio_estado==='reprogramado'?'Reprogramamos tu entrega':'Estamos preparando tu compra'):(mpProceso?'Tu pago está en proceso':'Esperando tu pago');
     var llega=fechaLlegada(d);
     if(d.fecha_entrega){var fe=new Date(d.fecha_entrega+'T12:00:00'),hy=new Date();hy.setHours(12,0,0,0);var df=Math.round((fe-hy)/864e5);llega=df===0?'hoy':df===1?'mañana':'el '+fechaTexto(fe);}
     var linea=entregado?'Entregado el '+fh(entregado):rech?'':enRuta?'Llega hoy':esRet?(pagado?'Retira '+llega+' en bodega':'Retiro programado para '+llega):pagado?'Llega '+llega:'Si pagas hoy, llega '+(d.fecha_entrega?llega:fechaLlegada({}));

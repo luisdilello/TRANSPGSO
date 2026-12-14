@@ -55,24 +55,6 @@ function fmtFechaHora(iso){
   try{var d=new Date(iso);return d.toLocaleDateString('es-CL')+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});}catch(e){return iso;}
 }
 
-function PedidosMarketAdmin(props){
-  var toast=props.toast,usuario=props.usuario;
-  var _subTab=useState('pedidos'),subTab=_subTab[0],setSubTab=_subTab[1];
-
-  return React.createElement('div',null,
-    React.createElement('div',{style:{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}},
-      [['pedidos','Pedidos'],['productos','Catálogo'],['rubros','Rubros'],['cupones','Cupones'],['config','Configuración']].map(function(t){
-        return React.createElement('button',{key:t[0],onClick:function(){setSubTab(t[0]);},style:{padding:'10px 18px',fontSize:12,fontWeight:700,letterSpacing:0.5,textTransform:'uppercase',background:'none',border:'none',borderBottom:'3px solid '+(subTab===t[0]?'var(--gold)':'transparent'),color:subTab===t[0]?'var(--gold)':'var(--text-mid)',cursor:'pointer'}},t[1]);
-      })
-    ),
-    subTab==='pedidos'&&React.createElement(TabPedidos,{toast:toast,usuario:usuario}),
-    subTab==='productos'&&React.createElement(TabProductos,{toast:toast}),
-    subTab==='rubros'&&React.createElement(TabRubros,{toast:toast}),
-    subTab==='cupones'&&React.createElement(TabCupones,{toast:toast}),
-    subTab==='config'&&React.createElement(TabConfig,{toast:toast})
-  );
-}
-
 // 13-12-2026: cupones de descuento para la tienda (porcentaje, monto fijo o envío gratis).
 function TabCupones(props){
   var E=React.createElement,toast=props.toast;
@@ -122,213 +104,472 @@ function TabCupones(props){
         E('button',{className:'action-btn',onClick:function(){toggle(c);}},c.activo?'Pausar':'Activar'));})));
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-// TAB: PEDIDOS — confirmar/rechazar pagos
-// ═══════════════════════════════════════════════════════════════════════
-function TabPedidos(props){
-  var toast=props.toast,usuario=props.usuario;
-  var _pedidos=useState([]),pedidos=_pedidos[0],setPedidos=_pedidos[1];
-  var _items=useState({}),itemsPorPedido=_items[0],setItemsPorPedido=_items[1];
-  var _cargando=useState(true),cargando=_cargando[0],setCargando=_cargando[1];
-  var _filtro=useState('pendiente'),filtro=_filtro[0],setFiltro=_filtro[1];
-  var _expandido=useState(null),expandido=_expandido[0],setExpandido=_expandido[1];
-  var _procesandoId=useState(null),procesandoId=_procesandoId[0],setProcesandoId=_procesandoId[1];
-  var _rechazoId=useState(null),rechazoId=_rechazoId[0],setRechazoId=_rechazoId[1];
-  var _rechazoNota=useState(''),rechazoNota=_rechazoNota[0],setRechazoNota=_rechazoNota[1];
-
-  useEffect(function(){cargarPedidos();},[]);
-
-  function cargarPedidos(){
-    setCargando(true);
-    db.from('pedidos_market').select('*').order('created_at',{ascending:false}).then(function(res){
-      if(res.error){toast&&toast('⚠ No se pudieron cargar los pedidos');setCargando(false);return;}
-      var lista=res.data||[];
-      setPedidos(lista);
-      setCargando(false);
-      var ids=lista.map(function(p){return p.id;});
-      if(ids.length===0)return;
-      db.from('items_pedido').select('*').in('pedido_id',ids).then(function(resItems){
-        if(resItems.error)return;
-        var mapa={};
-        (resItems.data||[]).forEach(function(it){
-          if(!mapa[it.pedido_id])mapa[it.pedido_id]=[];
-          mapa[it.pedido_id].push(it);
-        });
-        setItemsPorPedido(mapa);
+// Crea el envío en `envios` para un pedido ya pagado (ver confirmar en MxDetalle).
+function insertarEnvioMarket(pedido){
+  var base={
+    cliente:'PGSO MARKET',
+    destinatario:pedido.comprador_nombre,
+    telefono:pedido.comprador_telefono,
+    direccion:pedido.direccion,
+    comuna:pedido.comuna,
+    referencia:pedido.referencia||'',
+    monto:0,
+    fecha:fechaHoyCL(),
+    fecha_programada:pedido.fecha_entrega||null,
+    estado:'en_bodega',
+    mensajero:'',
+    nota:'Pedido Pgso Market N°'+pedido.id,
+    fuente:'market',
+    lat:pedido.lat!=null?+pedido.lat:null,lng:pedido.lng!=null?+pedido.lng:null
+  };
+  function intentar(intentos){
+    // confirmarCodigo() es SÍNCRONA (lee/escribe localStorage, no devuelve Promise) --
+    // a diferencia de getSiguienteCodigo() en PortalCliente que la envuelve en async solo
+    // para poder usar await ahí. Acá se usa directo, sin .then().
+    var codigo=confirmarCodigo();
+    return db.from('envios').insert(Object.assign({codigo:codigo},base)).select().single().then(function(res){
+        if(!res.error)return res.data;
+        if(res.error.code==='23505'&&intentos<2){
+          return resincronizarContadorPGSO().then(function(){return intentar(intentos+1);});
+        }
+        throw res.error;
       });
-    });
   }
-
-  // Crea el envío en `envios` para un pedido ya pagado. Reintenta hasta 3 veces si el código
-  // PGSO generado localmente choca con uno ya existente (mismo patrón que usa Portal Cliente
-  // al crear envíos manuales -- ver insertarEnvioConReintento en index.html).
-  function insertarEnvioMarket(pedido){
-    var base={
-      cliente:'PGSO MARKET',
-      destinatario:pedido.comprador_nombre,
-      telefono:pedido.comprador_telefono,
-      direccion:pedido.direccion,
-      comuna:pedido.comuna,
-      referencia:pedido.referencia||'',
-      monto:0,
-      fecha:fechaHoyCL(),
-      fecha_programada:pedido.fecha_entrega||null,
-      estado:'en_bodega',
-      mensajero:'',
-      nota:'Pedido Pgso Market N°'+pedido.id,
-      fuente:'market',
-      lat:pedido.lat!=null?+pedido.lat:null,lng:pedido.lng!=null?+pedido.lng:null
-    };
-    function intentar(intentos){
-      // confirmarCodigo() es SÍNCRONA (lee/escribe localStorage, no devuelve Promise) --
-      // a diferencia de getSiguienteCodigo() en PortalCliente que la envuelve en async solo
-      // para poder usar await ahí. Acá se usa directo, sin .then().
-      var codigo=confirmarCodigo();
-      return db.from('envios').insert(Object.assign({codigo:codigo},base)).select().single().then(function(res){
-          if(!res.error)return res.data;
-          if(res.error.code==='23505'&&intentos<2){
-            return resincronizarContadorPGSO().then(function(){return intentar(intentos+1);});
-          }
-          throw res.error;
-        });
-    }
-    return intentar(0);
-  }
-
-  function confirmarPago(pedido){
-    if(procesandoId)return;
-    setProcesandoId(pedido.id);
-    // Reconfirma contra el servidor que el pedido siga 'pendiente' justo antes de crear el
-    // envío -- evita duplicar el envío si dos administradores intentan confirmar el mismo
-    // pedido casi al mismo tiempo.
-    db.from('pedidos_market').select('estado_pago').eq('id',pedido.id).single().then(function(chk){
-      if(chk.error||!chk.data||chk.data.estado_pago==='confirmado'){
-        toast&&toast('Este pedido ya fue confirmado. Recarga la lista.');
-        setProcesandoId(null);
-        cargarPedidos();
-        return;
-      }
-      // 13-12-2026: retiro en bodega no genera envío; solo queda confirmado para entregar en mesón.
-      if(pedido.tipo_entrega==='retiro'){
-        db.from('pedidos_market').update({estado_pago:'confirmado',confirmado_por:(usuario&&(usuario.nombre||usuario.email))||'Admin',confirmado_at:new Date().toISOString()}).eq('id',pedido.id).select().then(function(upd){
-          setProcesandoId(null);
-          if(upd.error){toast&&toast('No se pudo confirmar el pago');return;}
-          toast&&toast('Pago confirmado. El cliente retira en bodega.');cargarPedidos();
-        });
-        return;
-      }
-      insertarEnvioMarket(pedido).then(function(envio){
-        return db.from('pedidos_market').update({
-          estado_pago:'confirmado',envio_id:envio.id,envio_codigo:envio.codigo,
-          confirmado_por:(usuario&&(usuario.nombre||usuario.email))||'Admin',confirmado_at:new Date().toISOString()
-        }).eq('id',pedido.id).select().then(function(upd){
-          if(upd.error)throw upd.error;
-          sbRegistrarHistorial(envio.codigo,'en_bodega','Pedido Pgso Market N°'+pedido.id,(usuario&&(usuario.nombre||usuario.email))||'Admin','panel_admin');
-          toast&&toast('Pago confirmado. Envío '+envio.codigo+' creado y listo para despachar.');
-          setProcesandoId(null);
-          cargarPedidos();
-        });
-      }).catch(function(e){
-        toast&&toast('⚠ '+((e&&e.message)||'No se pudo confirmar el pago'));
-        setProcesandoId(null);
-      });
-    });
-  }
-
-  function rechazarPago(pedido){
-    setProcesandoId(pedido.id);
-    db.from('pedidos_market').update({
-      estado_pago:'rechazado',nota:rechazoNota||pedido.nota,
-      confirmado_por:(usuario&&(usuario.nombre||usuario.email))||'Admin',confirmado_at:new Date().toISOString()
-    }).eq('id',pedido.id).select().then(function(res){
-      setProcesandoId(null);
-      if(res.error){toast&&toast('⚠ No se pudo rechazar el pedido');return;}
-      toast&&toast('Pedido marcado como rechazado');
-      setRechazoId(null);setRechazoNota('');
-      cargarPedidos();
-    });
-  }
-
-  var pedidosFiltrados=filtro==='todos'?pedidos:pedidos.filter(function(p){return p.estado_pago===filtro;});
-
-  if(cargando)return React.createElement('div',{style:{textAlign:'center',padding:'60px 20px',color:'var(--text-soft)'}},'Cargando pedidos...');
-
-  return React.createElement('div',null,
-    React.createElement('div',{style:{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}},
-      [['todos','Todos'],['pendiente','Pendientes'],['confirmado','Confirmados'],['rechazado','Rechazados']].map(function(f){
-        var n=f[0]==='todos'?pedidos.length:pedidos.filter(function(p){return p.estado_pago===f[0];}).length;
-        return React.createElement('button',{key:f[0],onClick:function(){setFiltro(f[0]);},style:{padding:'6px 14px',borderRadius:20,fontSize:11,fontWeight:700,cursor:'pointer',border:'1px solid '+(filtro===f[0]?'var(--gold)':'var(--border)'),background:filtro===f[0]?'rgba(200,168,75,0.15)':'var(--cream)',color:filtro===f[0]?'var(--dark)':'var(--text-mid)'}},f[1]+' ('+n+')');
-      })
-    ),
-    pedidosFiltrados.length===0&&React.createElement('div',{className:'info-banner'},'No hay pedidos en esta categoría.'),
-    React.createElement('div',{style:{display:'flex',flexDirection:'column',gap:10}},
-      pedidosFiltrados.map(function(p){
-        var info=estadoInfo(p.estado_pago);
-        var items=itemsPorPedido[p.id]||[];
-        var abierto=expandido===p.id;
-        return React.createElement('div',{key:p.id,style:{background:'#fff',border:'1px solid var(--border)',borderLeft:'4px solid '+info.color,borderRadius:10,padding:14,boxShadow:'0 2px 8px rgba(43,46,32,0.06)'}},
-          React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,flexWrap:'wrap',cursor:'pointer'},onClick:function(){setExpandido(abierto?null:p.id);}},
-            React.createElement('div',null,
-              React.createElement('div',{style:{fontWeight:700,fontSize:14}},'Pedido N° '+p.id+' — '+p.comprador_nombre),
-              React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)'}},p.comprador_telefono+' · '+(p.tipo_entrega==='retiro'?'Retira en bodega':p.direccion+', '+p.comuna)),
-              (p.fecha_entrega||p.tipo_entrega==='retiro'||(p.documento&&p.documento.tipo==='factura')||p.cupon)&&React.createElement('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:4}},
-                p.tipo_entrega==='retiro'&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#efe6ff',color:'#5b3fa8'}},'RETIRO EN BODEGA'),
-                p.fecha_entrega&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#e6f0ff',color:'#2f6fd6'}},(p.tipo_entrega==='retiro'?'RETIRA ':'ENTREGA ')+String(p.fecha_entrega).split('-').reverse().join('-')),
-                p.documento&&p.documento.tipo==='factura'&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#fff4d6',color:'#8a6d1f'}},'FACTURA'),
-                p.cupon&&React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10,background:'#e6f7ee',color:'#00753a'}},'CUPÓN '+p.cupon)),
-              React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:2}},fmtFechaHora(p.created_at))
-            ),
-            React.createElement('div',{style:{textAlign:'right'}},
-              React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:20,color:'var(--dark)'}},fmtCLP(p.monto_total)),
-              React.createElement('span',{style:{fontSize:10,fontWeight:700,padding:'2px 10px',borderRadius:12,background:info.bg,color:info.color}},info.label.toUpperCase())
-            )
-          ),
-          abierto&&React.createElement('div',{style:{marginTop:12,paddingTop:12,borderTop:'1px dashed var(--border)'}},
-            p.token&&(function(){var url=(window.__MARKET_BASE||'https://sistema.transpgso.cl/tienda/?')+'pedido='+p.id+'&t='+p.token;var tel=String(p.comprador_telefono||'').replace(/\D/g,'');if(tel.length===9)tel='56'+tel;
-              return React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:10,fontSize:12}},
-                React.createElement('span',{style:{color:'var(--text-soft)'}},'Seguimiento del comprador:'),
-                React.createElement('button',{className:'action-btn',onClick:function(e){e.stopPropagation();try{navigator.clipboard.writeText(url);toast&&toast('Enlace copiado');}catch(x){}}},'Copiar enlace'),
-                tel.length>=10&&React.createElement('a',{className:'action-btn',href:'https://wa.me/'+tel+'?text='+encodeURIComponent('Hola '+String(p.comprador_nombre||'').split(' ')[0]+', aquí puedes seguir tu pedido Pgso Market N° '+p.id+': '+url),target:'_blank',rel:'noopener',style:{textDecoration:'none'}},'Enviar por WhatsApp'));})(),
-            items.length>0&&React.createElement('div',{style:{marginBottom:10}},
-              items.map(function(it){
-                return React.createElement('div',{key:it.id,style:{display:'flex',justifyContent:'space-between',fontSize:12,padding:'3px 0'}},
-                  React.createElement('span',null,it.cantidad+' × '+it.producto_nombre),
-                  React.createElement('span',{style:{fontWeight:600}},fmtCLP(it.subtotal))
-                );
-              })
-            ),
-            p.costo_despacho!=null&&p.subtotal_productos!=null&&React.createElement('div',{style:{fontSize:12,marginBottom:8,paddingTop:6,borderTop:'1px dashed var(--border)'}},
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Productos'),React.createElement('b',null,fmtCLP(p.subtotal_productos))),
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between'}},React.createElement('span',null,p.tipo_entrega==='retiro'?'Retiro en bodega':'Envío'+(p.km_despacho!=null?' ('+String(p.km_despacho).replace('.',',')+' km desde la bodega)':'')),React.createElement('b',null,+p.costo_despacho>0?fmtCLP(p.costo_despacho):'Gratis'))),
-            +p.descuento_cupon>0&&React.createElement('div',{style:{fontSize:12,marginBottom:6,display:'flex',justifyContent:'space-between'}},React.createElement('span',null,'Cupón '+p.cupon),React.createElement('b',{style:{color:'var(--success)'}},'- '+fmtCLP(p.descuento_cupon))),
-            p.documento&&p.documento.tipo==='factura'&&React.createElement('div',{style:{fontSize:12,marginBottom:8,background:'#fffaf0',border:'1px solid #f0e2b8',borderRadius:8,padding:'8px 10px'}},
-              React.createElement('b',null,'Emitir factura a: '),p.documento.razon+' · RUT '+p.documento.rut+(p.documento.giro?' · Giro: '+p.documento.giro:'')+(p.documento.direccion?' · '+p.documento.direccion:'')+(p.documento.email?' · '+p.documento.email:'')),
-            p.email&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:6}},'Email: '+p.email),
-            p.referencia&&React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:6}},'Referencia: '+p.referencia),
-            p.nota_entrega&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Nota del cliente: '),p.nota_entrega),
-            p.entrega_alternativa&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Si no hay nadie: '),p.entrega_alternativa==='vecino'?'entregar a un vecino':'entregar en portería'),
-            p.calificacion&&React.createElement('div',{style:{fontSize:12,marginBottom:6}},React.createElement('b',null,'Opinión: '),'★★★★★'.slice(0,p.calificacion)+'☆☆☆☆☆'.slice(0,5-p.calificacion)+(p.comentario_cliente?' · '+p.comentario_cliente:'')),
-            p.medio_pago==='mercadopago'&&React.createElement('div',{style:{fontSize:12,marginBottom:6,color:'#009ee3',fontWeight:700}},'Pago con Mercado Pago'+(p.mp_status?' · '+({approved:'aprobado',pending:'pendiente',in_process:'en proceso',rejected:'rechazado'}[p.mp_status]||p.mp_status):'')),
-            p.comprobante_url&&React.createElement('a',{href:p.comprobante_url,target:'_blank',rel:'noreferrer',style:{fontSize:12,color:'var(--gold)',fontWeight:700,display:'inline-block',marginBottom:8}},'Ver comprobante adjunto'),
-            p.estado_pago==='confirmado'&&React.createElement('div',{style:{fontSize:12,color:'var(--success)',fontWeight:600}},(p.tipo_entrega==='retiro'?'Pagado · retira en bodega':'Envío creado: '+(p.envio_codigo||'—'))+' · confirmado por '+(p.confirmado_por||'—')+' el '+fmtFechaHora(p.confirmado_at)),
-            p.estado_pago==='rechazado'&&React.createElement('div',{style:{fontSize:12,color:'var(--danger)',fontWeight:600}},(String(p.nota||'').indexOf('Anulado automáticamente')===0?'Anulado sin pago':'Rechazado por '+(p.confirmado_por||'—')+(p.confirmado_at?' el '+fmtFechaHora(p.confirmado_at):''))+(p.nota?' — "'+p.nota+'"':'')),
-            p.estado_pago==='rechazado'&&React.createElement('div',{style:{marginTop:8}},React.createElement('button',{className:'btn-secondary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'7px 14px',fontSize:12}},procesandoId===p.id?'Procesando...':'El pago sí llegó: confirmar y crear envío')),
-            p.estado_pago==='pendiente'&&React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
-              React.createElement('button',{className:'btn-primary',disabled:procesandoId===p.id,onClick:function(e){e.stopPropagation();confirmarPago(p);},style:{padding:'8px 18px'}},procesandoId===p.id?'Procesando...':(p.tipo_entrega==='retiro'?'Confirmar pago (retiro en bodega)':'Confirmar pago y crear envío')),
-              rechazoId===p.id?React.createElement(React.Fragment,null,
-                React.createElement('input',{className:'form-input',placeholder:'Motivo (opcional)',value:rechazoNota,onChange:function(e){setRechazoNota(e.target.value);},style:{width:200,margin:0}}),
-                React.createElement('button',{className:'action-btn btn-delete',onClick:function(e){e.stopPropagation();rechazarPago(p);}},'Confirmar rechazo')
-              ):React.createElement('button',{className:'btn-secondary',onClick:function(e){e.stopPropagation();setRechazoId(p.id);},style:{padding:'8px 18px'}},'Rechazar')
-            )
-          )
-        );
-      })
-    )
-  );
+  return intentar(0);
 }
 
+
 // ═══════════════════════════════════════════════════════════════════════
-// TAB: PRODUCTOS
+// 13-12-2026: CENTRO DE CONTROL PGSO MARKET. Encabezado oscuro con estado de la tienda y accesos,
+// pestaña Resumen (indicadores, ventas por día, productos, categorías, comunas, comisiones por
+// proveedor, stock) y Pedidos (buscador, etapas, periodo, exportar, ficha lateral con acciones).
+// Los datos se recargan solos cada 30 segundos.
+// ═══════════════════════════════════════════════════════════════════════
+var MX_CSS=''+
+'.mx{--mx-bg:#0e110b;--mx-p:#161a10;--mx-p2:#1c2114;--mx-l:rgba(232,199,102,.16);--mx-oro:#e8c766;--mx-t:#f1ecda;--mx-s:rgba(241,236,218,.55);--mx-ok:#4fd18b;--mx-warn:#f0b43c;--mx-bad:#ff6b5e;--mx-az:#6ea8ff}'+
+'.mx-hd{position:relative;overflow:hidden;background:radial-gradient(1200px 300px at 85% -40%,rgba(232,199,102,.18),transparent 60%),linear-gradient(135deg,#0c0e09,#171b10);border:1px solid var(--mx-l);border-radius:20px;padding:20px 22px 0;color:var(--mx-t);margin-bottom:18px}'+
+'.mx-hd:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(232,199,102,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(232,199,102,.05) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to bottom,#000,transparent);pointer-events:none}'+
+'.mx-hd>*{position:relative}'+
+'.mx-r1{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}'+
+'.mx-tt{display:flex;align-items:center;gap:14px}.mx-tt .ic{width:46px;height:46px;border-radius:14px;background:linear-gradient(160deg,#2a2f1c,#12150d);border:1px solid var(--mx-l);display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(232,199,102,.15) inset}'+
+'.mx-tt h2{margin:0;font-family:"Bebas Neue",sans-serif;font-size:30px;letter-spacing:2px;color:#fff;line-height:1;font-weight:400}.mx-tt p{margin:3px 0 0;font-size:12px;color:var(--mx-s)}'+
+'.mx-st{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.6px;padding:6px 11px;border-radius:999px;border:1px solid}'+
+'.mx-st i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;animation:mxPulse 2s infinite}'+
+'@keyframes mxPulse{0%,100%{opacity:1}50%{opacity:.35}}'+
+'.mx-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
+'.mx-b{height:36px;display:inline-flex;align-items:center;gap:7px;padding:0 13px;border-radius:10px;border:1px solid var(--mx-l);background:rgba(255,255,255,.04);color:var(--mx-t);font:700 12.5px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap;transition:all .15s}'+
+'.mx-b:hover{border-color:var(--mx-oro);color:var(--mx-oro)}.mx-b.g{background:linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829);color:#1a1d13;border-color:#ae8829}.mx-b.g:hover{color:#1a1d13;filter:brightness(1.07)}'+
+'.mx-tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto;scrollbar-width:none}.mx-tabs::-webkit-scrollbar{display:none}'+
+'.mx-tab{display:flex;align-items:center;gap:8px;padding:12px 16px;border:0;background:none;color:var(--mx-s);font:800 12px "DM Sans",sans-serif;letter-spacing:1px;text-transform:uppercase;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}'+
+'.mx-tab:hover{color:#fff}.mx-tab.on{color:var(--mx-oro);border-bottom-color:var(--mx-oro)}'+
+'.mx-tab em{font-style:normal;background:var(--mx-bad);color:#fff;border-radius:999px;font-size:10px;padding:1px 7px;letter-spacing:0}.mx-tab em.n{background:rgba(232,199,102,.2);color:var(--mx-oro)}'+
+'.mx-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}'+
+'.mx-k{position:relative;overflow:hidden;background:linear-gradient(160deg,#1a1e13,#0f120b);border:1px solid var(--mx-l);border-radius:16px;padding:14px 16px;color:var(--mx-t);text-align:left;font-family:"DM Sans",sans-serif}'+
+'.mx-k.btn{cursor:pointer;transition:transform .15s,border-color .15s}.mx-k.btn:hover{transform:translateY(-2px);border-color:var(--mx-oro)}'+
+'.mx-k span{display:block;font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--mx-s)}'+
+'.mx-k b{display:block;font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:32px;line-height:1.05;margin-top:6px;color:#fff;letter-spacing:.5px}'+
+'.mx-k small{display:block;font-size:11.5px;color:var(--mx-s);margin-top:2px}.mx-k small.up{color:var(--mx-ok)}.mx-k small.dn{color:var(--mx-bad)}'+
+'.mx-k:after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,var(--glow,rgba(232,199,102,.18)),transparent 70%)}'+
+'.mx-g2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;margin-bottom:16px}.mx-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}'+
+'.mx-c{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px 18px;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.03)}'+
+'.mx-c.dk{background:linear-gradient(160deg,#171b11,#0e110b);border-color:var(--mx-l);color:var(--mx-t)}'+
+'.mx-ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.mx-ch h3{margin:0;font-size:14.5px;font-weight:800;color:var(--dark)}.mx-c.dk .mx-ch h3{color:#fff}.mx-ch small{font-size:11.5px;color:var(--text-soft)}.mx-c.dk .mx-ch small{color:var(--mx-s)}'+
+'.mx-seg{display:inline-flex;background:rgba(255,255,255,.06);border:1px solid var(--mx-l);border-radius:9px;padding:2px}.mx-seg button{border:0;background:none;color:var(--mx-s);font:700 11.5px "DM Sans";padding:5px 10px;border-radius:7px;cursor:pointer}.mx-seg button.on{background:var(--mx-oro);color:#1a1d13}'+
+'.mx-chart{position:relative;height:210px}.mx-chart svg{width:100%;height:100%;display:block;overflow:visible}'+
+'.mx-tip{position:absolute;pointer-events:none;background:#000;border:1px solid var(--mx-oro);color:#fff;font-size:11.5px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%)}'+
+'.mx-rk{display:flex;flex-direction:column;gap:9px}.mx-rk>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}'+
+'.mx-rk img,.mx-rk .ph{width:38px;height:38px;border-radius:9px;object-fit:cover;background:#f3f1ea;border:1px solid var(--border)}'+
+'.mx-rk .n{font-size:12.5px;font-weight:700;color:var(--dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mx-rk .s{font-size:11px;color:var(--text-soft)}.mx-rk .v{font-size:12.5px;font-weight:800;color:var(--dark);text-align:right}'+
+'.mx-bar{height:6px;border-radius:999px;background:#efece2;overflow:hidden;margin-top:4px}.mx-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#C8A84B,#e8c766)}'+
+'.mx-donut{display:flex;align-items:center;gap:16px}.mx-donut svg{width:110px;height:110px;flex-shrink:0}.mx-lg{display:flex;flex-direction:column;gap:7px;font-size:12.5px}.mx-lg div{display:flex;align-items:center;gap:8px}.mx-lg i{width:10px;height:10px;border-radius:3px;flex-shrink:0}'+
+'.mx-feed{display:flex;flex-direction:column}.mx-feed>button{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:none;text-align:left;cursor:pointer;color:var(--mx-t);font-family:"DM Sans"}.mx-feed>button:last-child{border-bottom:0}'+
+'.mx-feed .d{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;box-shadow:0 0 8px currentColor}.mx-feed b{font-size:12.5px}.mx-feed small{display:block;font-size:11px;color:var(--mx-s)}'+
+'.mx-alert{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,rgba(240,180,60,.16),rgba(240,180,60,.04));border:1px solid rgba(240,180,60,.45);border-radius:14px;padding:12px 16px;margin-bottom:12px;color:var(--dark);font-size:13px}.mx-alert b{color:#8a5d00}.mx-alert button{margin-left:auto}'+
+'.mx-tb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}'+
+'.mx-in{height:40px;border:1px solid var(--border);border-radius:11px;padding:0 13px 0 36px;font:inherit;font-size:13.5px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%237a7d6a%27 stroke-width=%272%27%3E%3Ccircle cx=%277%27 cy=%277%27 r=%275%27/%3E%3Cpath d=%27M11 11l4 4%27/%3E%3C/svg%3E") no-repeat 12px center;flex:1 1 260px;min-width:0;outline:none}.mx-in:focus{border-color:#C8A84B;box-shadow:0 0 0 3px rgba(200,168,75,.18)}'+
+'.mx-sel{height:40px;border:1px solid var(--border);border-radius:11px;padding:0 10px;font:inherit;font-size:13px;background:#fff;cursor:pointer}'+
+'.mx-bl{height:40px;padding:0 14px;border-radius:11px;border:1px solid var(--border);background:#fff;font:700 12.5px "DM Sans";cursor:pointer;color:var(--dark);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}.mx-bl:hover{border-color:#C8A84B}.mx-bl.p{background:var(--dark);color:#f7dd8c;border-color:var(--dark)}.mx-bl.ok{background:#1f7a4a;color:#fff;border-color:#1f7a4a}.mx-bl.bad{color:#b3261e;border-color:rgba(179,38,30,.35)}.mx-bl:disabled{opacity:.55;cursor:default}'+
+'.mx-pipe{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none;padding-bottom:2px}.mx-pipe::-webkit-scrollbar{display:none}'+
+'.mx-pp{flex:1 0 128px;text-align:left;border:1px solid var(--border);background:#fff;border-radius:14px;padding:10px 13px;cursor:pointer;font-family:"DM Sans";transition:all .15s;position:relative}'+
+'.mx-pp b{display:block;font-family:"Bebas Neue";font-size:26px;font-weight:400;line-height:1;color:var(--dark)}.mx-pp span{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft)}'+
+'.mx-pp:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c)}'+
+'.mx-pp.on{background:var(--dark);border-color:var(--dark)}.mx-pp.on b{color:#f7dd8c}.mx-pp.on span{color:rgba(247,221,140,.7)}'+
+'.mx-tbl{background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden}'+
+'.mx-row{display:grid;grid-template-columns:86px minmax(0,1.5fr) minmax(0,1.2fr) 120px 110px 150px 22px;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--border);cursor:pointer;transition:background .12s;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;font-family:"DM Sans";color:var(--dark)}'+
+'.mx-row:hover{background:#fbf9f2}.mx-row.hd{cursor:default;background:#f7f5ee;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text-soft);border-top:0;padding:10px 16px}.mx-row.nw{background:linear-gradient(90deg,rgba(232,199,102,.18),transparent 60%)}'+
+'.mx-row .id{font-family:"Bebas Neue";font-size:21px;letter-spacing:.5px;line-height:1}.mx-row .id small{display:block;font-family:"DM Sans";font-size:10.5px;color:var(--text-soft);letter-spacing:0;margin-top:3px}'+
+'.mx-row .cl b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mx-row .cl span{font-size:11.5px;color:var(--text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}'+
+'.mx-ths{display:flex;align-items:center}.mx-ths img,.mx-ths .ph{width:30px;height:30px;border-radius:8px;object-fit:cover;border:2px solid #fff;margin-left:-8px;background:#f3f1ea;box-shadow:0 1px 3px rgba(0,0,0,.12)}.mx-ths img:first-child,.mx-ths .ph:first-child{margin-left:0}.mx-ths em{font-style:normal;font-size:11.5px;color:var(--text-soft);margin-left:6px;white-space:nowrap}'+
+'.mx-tot{font-family:"Bebas Neue";font-size:21px;line-height:1;text-align:right}.mx-tot small{display:block;font-family:"DM Sans";font-size:10.5px;color:var(--text-soft)}'+
+'.mx-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;background:var(--bg);color:var(--c)}.mx-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}'+
+'.mx-tm{display:block;font-size:10.5px;font-weight:700;margin-top:4px}'+
+'.mx-dw-bg{position:fixed;inset:0;z-index:9990;background:rgba(10,12,8,.45);backdrop-filter:blur(2px);animation:mxFade .2s}'+
+'@keyframes mxFade{from{opacity:0}}@keyframes mxSlide{from{transform:translateX(40px);opacity:0}}'+
+'.mx-dw{position:fixed;top:0;right:0;bottom:0;z-index:9991;width:min(560px,100%);background:#f8f6f0;box-shadow:-20px 0 60px rgba(0,0,0,.3);display:flex;flex-direction:column;animation:mxSlide .25s ease-out}'+
+'.mx-dwh{background:linear-gradient(135deg,#0c0e09,#1a1e12);color:#fff;padding:18px 20px;padding-top:max(18px,env(safe-area-inset-top));border-bottom:2px solid #C8A84B}'+
+'.mx-dwh .t{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.mx-dwh h3{margin:0;font-family:"Bebas Neue";font-size:30px;font-weight:400;letter-spacing:1px;line-height:1}.mx-dwh p{margin:4px 0 0;font-size:12px;color:var(--mx-s)}'+
+'.mx-dwh .x{background:rgba(255,255,255,.08);border:1px solid var(--mx-l);color:var(--mx-oro);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:17px;flex-shrink:0}'+
+'.mx-steps{display:flex;align-items:center;margin-top:16px}.mx-steps>div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--mx-s);text-transform:uppercase;width:64px;text-align:center}.mx-steps>div i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:#0e110b}.mx-steps>div.ok{color:var(--mx-oro)}.mx-steps>div.ok i{background:var(--mx-oro);border-color:var(--mx-oro);box-shadow:0 0 10px rgba(232,199,102,.6)}.mx-steps>span{flex:1;height:2px;background:rgba(255,255,255,.15);margin-bottom:17px}.mx-steps>span.ok{background:var(--mx-oro)}'+
+'.mx-dwb{flex:1;overflow-y:auto;padding:16px 18px 24px;display:flex;flex-direction:column;gap:12px}'+
+'.mx-bx{background:#fff;border:1px solid var(--border);border-radius:14px;padding:13px 15px}.mx-bx h4{margin:0 0 9px;font-size:10.5px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase;color:var(--text-soft)}'+
+'.mx-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 10px;font-size:13px}.mx-kv span{color:var(--text-soft)}.mx-kv b{font-weight:700;overflow-wrap:anywhere}'+
+'.mx-it{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--border)}.mx-it:first-of-type{border-top:0}.mx-it img,.mx-it .ph{width:42px;height:42px;border-radius:9px;object-fit:cover;background:#f3f1ea;border:1px solid var(--border);flex-shrink:0}.mx-it div{flex:1;min-width:0;font-size:13px}.mx-it small{display:block;color:var(--text-soft);font-size:11.5px}'+
+'.mx-sum div{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}.mx-sum .t{font-size:16px;font-weight:800;border-top:1px solid var(--border);margin-top:6px;padding-top:8px}'+
+'.mx-dwf{padding:12px 18px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:#fff;display:flex;gap:8px;flex-wrap:wrap}'+
+'.mx-empty{text-align:center;padding:50px 20px;color:var(--text-soft);font-size:13.5px}'+
+'.mx-low{display:flex;flex-direction:column;gap:6px}.mx-low>div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--border)}.mx-low>div:last-child{border-bottom:0}'+
+'@media (max-width:1200px){.mx-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.mx-row{grid-template-columns:76px minmax(0,1.4fr) minmax(0,1fr) 110px 130px 22px}.mx-row .c-it{display:none}}'+
+'@media (max-width:900px){.mx-g2,.mx-g3{grid-template-columns:minmax(0,1fr)}}'+
+'@media (max-width:720px){.mx-hd{padding:16px 16px 0;border-radius:16px}.mx-tt h2{font-size:24px}.mx-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mx-k b{font-size:26px}'+
+'.mx-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:12px 14px}.mx-row.hd{display:none}.mx-row .c-dir,.mx-row .c-it,.mx-row .c-ar{display:none}.mx-row .c-tot{grid-column:2;grid-row:1}.mx-row .c-cl{grid-column:1/-1}.mx-row .c-st{grid-column:1/-1}.mx-row .id{display:flex;gap:8px;align-items:baseline}.mx-row .id small{margin:0}}';
+
+var MX_ETAPAS=[
+  {k:'todos',l:'Todos',c:'#8a8d7a'},
+  {k:'pago',l:'Por pagar',c:'#e0a12b'},
+  {k:'despachar',l:'Por despachar',c:'#2f6fd6'},
+  {k:'retiro',l:'Por retirar',c:'#7a4fd6'},
+  {k:'ruta',l:'En ruta',c:'#0aa0b4'},
+  {k:'entregado',l:'Entregados',c:'#1f9d55'},
+  {k:'rechazado',l:'Anulados',c:'#c0392b'}
+];
+var MX_ENV_LBL={en_bodega:'En bodega',en_ruta:'En ruta',entregado:'Entregado',reprogramado:'Reprogramado',en_bodega_fecha:'Programado',retorno:'Retorno',en_bodega_cancelado:'Cancelado',cancelado:'Cancelado'};
+function mxEtapa(p,env){
+  if(p.estado_pago==='rechazado')return 'rechazado';
+  if(p.estado_pago!=='confirmado')return 'pago';
+  if(p.tipo_entrega==='retiro')return p.retirado_at?'entregado':'retiro';
+  var e=env&&env.estado;
+  if(e==='entregado')return 'entregado';
+  if(e==='en_ruta')return 'ruta';
+  return 'despachar';
+}
+function mxEt(k){return MX_ETAPAS.find(function(e){return e.k===k;})||MX_ETAPAS[0];}
+function mxDia(iso){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date(iso));}catch(e){return '';}}
+function mxHace(iso){var m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return 'recién';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días';}
+function mxCorto(n){n=Math.round(+n||0);if(n>=1e6)return '$'+(n/1e6).toFixed(1).replace('.',',')+'M';if(n>=1e4)return '$'+Math.round(n/1000)+'k';return fmtCLP(n);}
+function mxMini(u,w){u=String(u||'');return u.indexOf('/storage/v1/object/public/')>0?u.replace('/storage/v1/object/public/','/storage/v1/render/image/public/')+'?width='+w+'&height='+w+'&resize=cover&quality=70':u;}
+function mxIco(d,c,s){return React.createElement('svg',{width:s||16,height:s||16,viewBox:'0 0 24 24',fill:'none',stroke:c||'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},React.createElement('path',{d:d}));}
+var MX_IC={tienda:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',link:'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',ext:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',dl:'M12 4v11M7 10l5 5 5-5M4 20h16',ref:'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',wa:'M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.6z',map:'M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',cp:'M8 8h12v12H8zM4 16V4h12'};
+
+function PedidosMarketAdmin(props){
+  var toast=props.toast,usuario=props.usuario,E=React.createElement;
+  var _t=useState('resumen'),tab=_t[0],setTab=_t[1];
+  var _d=useState(null),data=_d[0],setData=_d[1];
+  var _cfg=useState(null),cfg=_cfg[0],setCfg=_cfg[1];
+  var _upd=useState(null),upd=_upd[0],setUpd=_upd[1];
+  var _nuevos=useState({}),nuevos=_nuevos[0],setNuevos=_nuevos[1];
+  var _sel=useState(null),sel=_sel[0],setSel=_sel[1];
+  var _filtroIni=useState(null),filtroIni=_filtroIni[0],setFiltroIni=_filtroIni[1];
+  var idsPrev=React.useRef(null);
+  function cargar(silencioso){
+    return Promise.all([
+      db.from('pedidos_market').select('*').order('created_at',{ascending:false}).limit(2000),
+      db.from('productos').select('id,nombre,foto_url,precio,stock_disponible,rubro_id,proveedor,comision_pct,activo,codigo'),
+      db.from('rubros').select('id,nombre'),
+      db.from('configuracion').select('valor').eq('clave','market_config').maybeSingle()
+    ]).then(function(r){
+      if(r[0].error){if(!silencioso)toast&&toast('No se pudieron cargar los pedidos');return;}
+      var peds=r[0].data||[],ids=peds.map(function(p){return p.id;}),envIds=peds.map(function(p){return p.envio_id;}).filter(Boolean);
+      return Promise.all([
+        ids.length?db.from('items_pedido').select('*').in('pedido_id',ids):Promise.resolve({data:[]}),
+        envIds.length?db.from('envios').select('id,codigo,estado,mensajero,updated_at').in('id',envIds):Promise.resolve({data:[]})
+      ]).then(function(r2){
+        var items={};(r2[0].data||[]).forEach(function(it){(items[it.pedido_id]=items[it.pedido_id]||[]).push(it);});
+        var envs={};(r2[1].data||[]).forEach(function(e){envs[e.id]=e;});
+        var prods={};(r[1].data||[]).forEach(function(p){prods[p.id]=p;});
+        if(idsPrev.current){var nv={};peds.forEach(function(p){if(idsPrev.current.indexOf(p.id)<0)nv[p.id]=1;});if(Object.keys(nv).length){setNuevos(function(o){return Object.assign({},o,nv);});toast&&toast('Nuevo pedido en Pgso Market');}}
+        idsPrev.current=ids;
+        setData({pedidos:peds,items:items,envs:envs,prods:prods,prodList:r[1].data||[],rubros:r[2].data||[]});
+        setCfg((r[3].data&&r[3].data.valor)||{});
+        setUpd(new Date());
+      });
+    });
+  }
+  useEffect(function(){cargar();var t=setInterval(function(){if(!document.hidden)cargar(true);},30000);return function(){clearInterval(t);};},[]);
+  var abierta=!cfg||cfg.tiendaAbierta!==false,mp=!!(cfg&&cfg.mercadopago&&cfg.mercadopago.activo);
+  var urlTienda='https://sistema.transpgso.cl/tienda/';
+  function alternarTienda(){
+    if(!cfg)return;var v=Object.assign({},cfg,{tiendaAbierta:!abierta});
+    db.from('configuracion').update({valor:v,updated_at:new Date().toISOString()}).eq('clave','market_config').select().then(function(r){
+      if(r.error||!r.data||!r.data.length){toast&&toast('No se pudo cambiar el estado de la tienda');return;}
+      setCfg(v);toast&&toast(v.tiendaAbierta?'Tienda abierta: ya se pueden hacer pedidos':'Tienda cerrada: se ve el catálogo pero no se reciben pedidos');});
+  }
+  var porPagar=0,porDesp=0,porRet=0;
+  if(data)data.pedidos.forEach(function(p){var e=mxEtapa(p,data.envs[p.envio_id]);if(e==='pago')porPagar++;else if(e==='despachar')porDesp++;else if(e==='retiro')porRet++;});
+  var tabs=[['resumen','Resumen'],['pedidos','Pedidos',porPagar],['productos','Catálogo'],['rubros','Rubros'],['cupones','Cupones'],['config','Configuración']];
+  function irPedidos(f){setFiltroIni(f);setTab('pedidos');}
+  return E('div',{className:'mx'},
+    E('style',null,MX_CSS),
+    E('div',{className:'mx-hd'},
+      E('div',{className:'mx-r1'},
+        E('div',{className:'mx-tt'},
+          E('div',{className:'ic'},mxIco(MX_IC.tienda,'#e8c766',24)),
+          E('div',null,E('h2',null,'PGSO MARKET'),E('p',null,'Centro de control de la tienda online'+(upd?' · actualizado '+upd.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}):'')))),
+        E('div',{className:'mx-acts'},
+          E('span',{className:'mx-st',style:{color:abierta?'#4fd18b':'#ff6b5e',borderColor:abierta?'rgba(79,209,139,.4)':'rgba(255,107,94,.4)',background:abierta?'rgba(79,209,139,.08)':'rgba(255,107,94,.08)'}},E('i'),abierta?'TIENDA ABIERTA':'TIENDA CERRADA'),
+          E('span',{className:'mx-st',style:{color:mp?'#6ea8ff':'rgba(241,236,218,.5)',borderColor:mp?'rgba(110,168,255,.4)':'rgba(255,255,255,.12)'}},mp?'MERCADO PAGO ACTIVO':'MERCADO PAGO INACTIVO'),
+          E('button',{className:'mx-b',onClick:alternarTienda,disabled:!cfg},abierta?'Cerrar tienda':'Abrir tienda'),
+          E('button',{className:'mx-b',onClick:function(){try{navigator.clipboard.writeText(urlTienda);toast&&toast('Enlace de la tienda copiado');}catch(e){}}},mxIco(MX_IC.link),'Copiar enlace'),
+          E('a',{className:'mx-b g',href:urlTienda,target:'_blank',rel:'noopener'},mxIco(MX_IC.ext),'Ver tienda'))),
+      E('div',{className:'mx-tabs'},tabs.map(function(t){return E('button',{key:t[0],className:'mx-tab'+(tab===t[0]?' on':''),onClick:function(){setTab(t[0]);}},t[1],t[2]>0&&E('em',null,t[2]));}))),
+    tab==='resumen'&&(data?E(MxResumen,{data:data,irPedidos:irPedidos,abrir:function(p){setSel(p.id);},porPagar:porPagar,porDesp:porDesp,porRet:porRet,setTab:setTab}):E('div',{className:'mx-empty'},'Cargando indicadores…')),
+    tab==='pedidos'&&(data?E(MxPedidos,{data:data,nuevos:nuevos,filtroIni:filtroIni,abrir:function(p){setSel(p.id);setNuevos(function(o){var c=Object.assign({},o);delete c[p.id];return c;});},recargar:cargar,toast:toast}):E('div',{className:'mx-empty'},'Cargando pedidos…')),
+    tab==='productos'&&React.createElement(TabProductos,{toast:toast}),
+    tab==='rubros'&&React.createElement(TabRubros,{toast:toast}),
+    tab==='cupones'&&React.createElement(TabCupones,{toast:toast}),
+    tab==='config'&&React.createElement(TabConfig,{toast:toast}),
+    sel&&data&&E(MxDetalle,{pedido:data.pedidos.find(function(p){return p.id===sel;}),data:data,usuario:usuario,toast:toast,cerrar:function(){setSel(null);},recargar:cargar}));
+}
+
+// ── Resumen ──
+function MxResumen(props){
+  var E=React.createElement,d=props.data;
+  var _r=useState(30),rango=_r[0],setRango=_r[1];
+  var _tip=useState(null),tip=_tip[0],setTip=_tip[1];
+  var hoy=mxDia(new Date());
+  var conf=d.pedidos.filter(function(p){return p.estado_pago==='confirmado';});
+  function diaMenos(n){var x=new Date();x.setDate(x.getDate()-n);return mxDia(x);}
+  function sumEntre(desde,hasta){var s=0,n=0;conf.forEach(function(p){var k=mxDia(p.confirmado_at||p.created_at);if(k>=desde&&k<=hasta){s+=+p.monto_total||0;n++;}});return {s:s,n:n};}
+  var vHoy=sumEntre(hoy,hoy),vAyer=sumEntre(diaMenos(1),diaMenos(1));
+  var v7=sumEntre(diaMenos(6),hoy),v7p=sumEntre(diaMenos(13),diaMenos(7));
+  var mesIni=hoy.slice(0,8)+'01',vMes=sumEntre(mesIni,hoy);
+  var tick=v7.n?Math.round(v7.s/v7.n):0;
+  var pend=d.pedidos.filter(function(p){return p.estado_pago==='pendiente';}),montoPend=pend.reduce(function(a,p){return a+(+p.monto_total||0);},0);
+  function delta(a,b){if(!b)return a?{t:'nuevo',c:'up'}:{t:'sin cambios',c:''};var x=Math.round((a-b)/b*100);return {t:(x>=0?'+':'')+x+'% vs semana anterior',c:x>=0?'up':'dn'};}
+  var dl=delta(v7.s,v7p.s);
+  // Serie diaria
+  var serie=[];for(var i=rango-1;i>=0;i--){var k=diaMenos(i);serie.push({k:k,v:0,n:0});}
+  var idx={};serie.forEach(function(x,j){idx[x.k]=j;});
+  conf.forEach(function(p){var k=mxDia(p.confirmado_at||p.created_at);if(idx[k]!=null){serie[idx[k]].v+=+p.monto_total||0;serie[idx[k]].n++;}});
+  var max=Math.max.apply(null,serie.map(function(x){return x.v;}).concat([1]));
+  var W=100/serie.length;
+  // Productos y categorías (30 días, pagados)
+  var lim=diaMenos(29),porProd={},porRub={},porCom={},porProv={};
+  conf.forEach(function(p){if(mxDia(p.confirmado_at||p.created_at)<lim)return;
+    if(p.tipo_entrega!=='retiro'){var c=p.comuna||'—';porCom[c]=(porCom[c]||0)+1;}
+    (d.items[p.id]||[]).forEach(function(it){var pr=d.prods[it.producto_id]||{};
+      var o=porProd[it.producto_id]=porProd[it.producto_id]||{n:it.producto_nombre,f:pr.foto_url,u:0,v:0};o.u+=+it.cantidad||0;o.v+=+it.subtotal||0;
+      var rn=((d.rubros.find(function(r){return r.id===pr.rubro_id;})||{}).nombre)||'Otros';porRub[rn]=(porRub[rn]||0)+(+it.subtotal||0);
+      if(pr.proveedor){var pv=porProv[pr.proveedor]=porProv[pr.proveedor]||{v:0,c:0};pv.v+=+it.subtotal||0;pv.c+=(+it.subtotal||0)*(+pr.comision_pct||0)/100;}});});
+  var top=Object.keys(porProd).map(function(k){return porProd[k];}).sort(function(a,b){return b.v-a.v;}).slice(0,6);
+  var rubs=Object.keys(porRub).map(function(k){return [k,porRub[k]];}).sort(function(a,b){return b[1]-a[1];}).slice(0,6);
+  var rubMax=rubs.length?rubs[0][1]:1;
+  var coms=Object.keys(porCom).map(function(k){return [k,porCom[k]];}).sort(function(a,b){return b[1]-a[1];}).slice(0,6);
+  var provs=Object.keys(porProv).map(function(k){return [k,porProv[k]];});
+  // Medios y entrega
+  var mT=0,mM=0,eE=0,eR=0;conf.forEach(function(p){if(p.medio_pago==='mercadopago')mM++;else mT++;if(p.tipo_entrega==='retiro')eR++;else eE++;});
+  function donut(parts){var tot=parts.reduce(function(a,x){return a+x[1];},0)||1,ac=0,R=15.9;
+    return E('svg',{viewBox:'0 0 42 42'},E('circle',{cx:21,cy:21,r:R,fill:'none',stroke:'rgba(0,0,0,.06)',strokeWidth:5}),
+      parts.map(function(x,i){var len=x[1]/tot*100,el=E('circle',{key:i,cx:21,cy:21,r:R,fill:'none',stroke:x[2],strokeWidth:5,strokeDasharray:len+' '+(100-len),strokeDashoffset:25-ac,strokeLinecap:len>3?'round':'butt'});ac+=len;return el;}),
+      E('text',{x:21,y:23.5,textAnchor:'middle',fontSize:7,fontWeight:800,fill:'var(--dark)'},tot===1&&!parts.some(function(x){return x[1];})?0:tot));}
+  // Stock
+  var activos=d.prodList.filter(function(p){return p.activo;});
+  var agot=activos.filter(function(p){return (+p.stock_disponible||0)<=0;}),bajo=activos.filter(function(p){var s=+p.stock_disponible||0;return s>0&&s<=5;});
+  // Actividad
+  var feed=d.pedidos.slice(0,8);
+  var kpis=[
+    {l:'Ventas de hoy',v:fmtCLP(vHoy.s),s:vHoy.n+' pedido'+(vHoy.n!==1?'s':'')+' · ayer '+mxCorto(vAyer.s),g:'rgba(79,209,139,.22)'},
+    {l:'Últimos 7 días',v:mxCorto(v7.s),s:dl.t,c:dl.c},
+    {l:'Este mes',v:mxCorto(vMes.s),s:vMes.n+' pedidos pagados'},
+    {l:'Ticket promedio',v:fmtCLP(tick),s:'últimos 7 días'},
+    {l:'Por cobrar',v:String(props.porPagar),s:fmtCLP(montoPend)+' esperando pago',g:'rgba(240,180,60,.3)',go:'pago'},
+    {l:'Por despachar',v:String(props.porDesp+props.porRet),s:props.porDesp+' envíos · '+props.porRet+' retiros',g:'rgba(110,168,255,.3)',go:props.porDesp?'despachar':'retiro'}];
+  return E('div',null,
+    E('div',{className:'mx-kpis'},kpis.map(function(k){return E(k.go?'button':'div',{key:k.l,className:'mx-k'+(k.go?' btn':''),style:{'--glow':k.g},onClick:k.go?function(){props.irPedidos(k.go);}:undefined},E('span',null,k.l),E('b',null,k.v),E('small',{className:k.c||''},k.s));})),
+    E('div',{className:'mx-g2'},
+      E('div',{className:'mx-c dk'},
+        E('div',{className:'mx-ch'},E('div',null,E('h3',null,'Ventas pagadas por día'),E('small',null,fmtCLP(serie.reduce(function(a,x){return a+x.v;},0))+' en '+rango+' días · '+serie.reduce(function(a,x){return a+x.n;},0)+' pedidos')),
+          E('div',{className:'mx-seg'},[7,14,30].map(function(n){return E('button',{key:n,className:rango===n?'on':'',onClick:function(){setRango(n);}},n+' días');}))),
+        E('div',{className:'mx-chart',onMouseLeave:function(){setTip(null);}},
+          E('svg',{viewBox:'0 0 100 60',preserveAspectRatio:'none'},
+            E('defs',null,E('linearGradient',{id:'mxg',x1:0,y1:0,x2:0,y2:1},E('stop',{offset:0,stopColor:'#f7dd8c'}),E('stop',{offset:1,stopColor:'#8a6d1f'}))),
+            [15,30,45].map(function(y){return E('line',{key:y,x1:0,x2:100,y1:y,y2:y,stroke:'rgba(255,255,255,.06)',strokeWidth:.2});}),
+            serie.map(function(x,j){var h=x.v/max*54;return E('rect',{key:x.k,x:j*W+W*0.18,y:58-h,width:W*0.64,height:Math.max(h,x.v?0.8:0.3),rx:Math.min(.8,W*.2),fill:x.v?'url(#mxg)':'rgba(255,255,255,.08)',onMouseEnter:function(){setTip({j:j,x:x});}});})),
+          tip&&E('div',{className:'mx-tip',style:{left:((tip.j+.5)*W)+'%',top:Math.max(8,(1-(tip.x.v/max)*0.9)*100)+'%'}},E('b',null,fmtCLP(tip.x.v)),' · '+tip.x.n+' pedido'+(tip.x.n!==1?'s':''),E('div',{style:{color:'rgba(255,255,255,.6)'}},tip.x.k.split('-').reverse().join('-')))),
+        E('div',{style:{display:'flex',justifyContent:'space-between',fontSize:10.5,color:'rgba(241,236,218,.45)',marginTop:6}},E('span',null,serie[0].k.split('-').reverse().slice(0,2).join('-')),E('span',null,'hoy'))),
+      E('div',{className:'mx-c dk'},
+        E('div',{className:'mx-ch'},E('h3',null,'Actividad reciente'),E('small',null,'en vivo')),
+        feed.length===0?E('div',{style:{color:'rgba(241,236,218,.5)',fontSize:13}},'Todavía no hay pedidos.'):
+        E('div',{className:'mx-feed'},feed.map(function(p){var et=mxEt(mxEtapa(p,d.envs[p.envio_id]));
+          return E('button',{key:p.id,onClick:function(){props.abrir(p);}},E('span',{className:'d',style:{background:et.c,color:et.c}}),E('div',{style:{flex:1,minWidth:0}},E('b',null,'N° '+p.id+' · '+String(p.comprador_nombre||'').split(' ').slice(0,2).join(' ')),E('small',null,et.l+' · '+fmtCLP(p.monto_total)+' · '+mxHace(p.created_at))));})))),
+    E('div',{className:'mx-g3'},
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Productos más vendidos'),E('small',null,'30 días')),
+        top.length===0?E('div',{className:'mx-empty',style:{padding:20}},'Sin ventas pagadas en el periodo.'):
+        E('div',{className:'mx-rk'},top.map(function(t,i){return E('div',{key:i},t.f?E('img',{src:mxMini(t.f,80),alt:''}):E('span',{className:'ph'}),E('div',{style:{minWidth:0}},E('div',{className:'n'},t.n),E('div',{className:'s'},Math.round(t.u*10)/10+' unidades')),E('div',{className:'v'},fmtCLP(t.v)));}))),
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Ventas por categoría'),E('small',null,'30 días')),
+        rubs.length===0?E('div',{className:'mx-empty',style:{padding:20}},'Sin datos todavía.'):
+        E('div',{className:'mx-rk'},rubs.map(function(r){return E('div',{key:r[0],style:{gridTemplateColumns:'minmax(0,1fr) auto'}},E('div',{style:{minWidth:0}},E('div',{className:'n'},r[0]),E('div',{className:'mx-bar'},E('i',{style:{width:Math.max(4,r[1]/rubMax*100)+'%'}}))),E('div',{className:'v'},fmtCLP(r[1])));}))),
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Cómo compran'),E('small',null,conf.length+' pagados')),
+        E('div',{className:'mx-donut'},donut([['Transferencia',mT,'#C8A84B'],['Mercado Pago',mM,'#009ee3']]),E('div',{className:'mx-lg'},E('div',null,E('i',{style:{background:'#C8A84B'}}),'Transferencia · '+mT),E('div',null,E('i',{style:{background:'#009ee3'}}),'Mercado Pago · '+mM))),
+        E('div',{className:'mx-donut',style:{marginTop:12}},donut([['Envío',eE,'#2b2e20'],['Retiro',eR,'#7a4fd6']]),E('div',{className:'mx-lg'},E('div',null,E('i',{style:{background:'#2b2e20'}}),'Envío a domicilio · '+eE),E('div',null,E('i',{style:{background:'#7a4fd6'}}),'Retiro en bodega · '+eR))))),
+    E('div',{className:'mx-g3'},
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Comunas con más pedidos'),E('small',null,'30 días')),
+        coms.length===0?E('div',{className:'mx-empty',style:{padding:20}},'Sin envíos todavía.'):
+        E('div',{className:'mx-rk'},coms.map(function(c){return E('div',{key:c[0],style:{gridTemplateColumns:'minmax(0,1fr) auto'}},E('div',{style:{minWidth:0}},E('div',{className:'n'},c[0]),E('div',{className:'mx-bar'},E('i',{style:{width:Math.max(4,c[1]/coms[0][1]*100)+'%'}}))),E('div',{className:'v'},c[1]));}))),
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Comisiones por proveedor'),E('small',null,'30 días')),
+        provs.length===0?E('div',{className:'mx-empty',style:{padding:20}},'Sin ventas de productos de proveedores en el periodo.'):
+        E('div',{className:'mx-low'},provs.map(function(p){return E('div',{key:p[0]},E('span',null,E('b',null,p[0]),E('br'),E('small',{style:{color:'var(--text-soft)'}},'Vendido '+fmtCLP(p[1].v))),E('b',{style:{color:'#1f7a4a'}},fmtCLP(p[1].c)));}))),
+      E('div',{className:'mx-c'},
+        E('div',{className:'mx-ch'},E('h3',null,'Inventario'),E('button',{className:'mx-bl',style:{height:30,fontSize:11.5},onClick:function(){props.setTab('productos');}},'Ir al catálogo')),
+        E('div',{style:{display:'flex',gap:10,marginBottom:10}},
+          E('div',{style:{flex:1,background:'#fdecea',borderRadius:12,padding:'8px 12px'}},E('b',{style:{fontFamily:'Bebas Neue',fontSize:26,color:'#b3261e',display:'block',lineHeight:1}},agot.length),E('small',{style:{fontSize:11,fontWeight:700,color:'#b3261e'}},'AGOTADOS')),
+          E('div',{style:{flex:1,background:'#fff6e0',borderRadius:12,padding:'8px 12px'}},E('b',{style:{fontFamily:'Bebas Neue',fontSize:26,color:'#8a5d00',display:'block',lineHeight:1}},bajo.length),E('small',{style:{fontSize:11,fontWeight:700,color:'#8a5d00'}},'STOCK BAJO (≤5)')),
+          E('div',{style:{flex:1,background:'#e9f6ee',borderRadius:12,padding:'8px 12px'}},E('b',{style:{fontFamily:'Bebas Neue',fontSize:26,color:'#1f7a4a',display:'block',lineHeight:1}},activos.length),E('small',{style:{fontSize:11,fontWeight:700,color:'#1f7a4a'}},'PUBLICADOS'))),
+        E('div',{className:'mx-low'},agot.concat(bajo).slice(0,5).map(function(p){return E('div',{key:p.id},E('span',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},p.nombre),E('b',{style:{color:(+p.stock_disponible||0)<=0?'#b3261e':'#8a5d00',whiteSpace:'nowrap'}},(+p.stock_disponible||0)<=0?'Agotado':'Quedan '+p.stock_disponible));})))));
+}
+
+// ── Pedidos ──
+function MxPedidos(props){
+  var E=React.createElement,d=props.data;
+  var _f=useState(props.filtroIni||'todos'),f=_f[0],setF=_f[1];
+  var _q=useState(''),q=_q[0],setQ=_q[1];
+  var _per=useState('todo'),per=_per[0],setPer=_per[1];
+  useEffect(function(){if(props.filtroIni)setF(props.filtroIni);},[props.filtroIni]);
+  function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+  var hoy=mxDia(new Date());function diaMenos(n){var x=new Date();x.setDate(x.getDate()-n);return mxDia(x);}
+  var desde=per==='hoy'?hoy:per==='7'?diaMenos(6):per==='30'?diaMenos(29):'';
+  var base=d.pedidos.filter(function(p){
+    if(desde&&mxDia(p.created_at)<desde)return false;
+    if(q){var t=norm([p.id,p.comprador_nombre,p.comprador_telefono,p.comuna,p.email,p.envio_codigo,p.direccion].join(' '));if(t.indexOf(norm(q).trim())<0)return false;}
+    return true;});
+  var cuenta={};base.forEach(function(p){var e=mxEtapa(p,d.envs[p.envio_id]);cuenta[e]=(cuenta[e]||0)+1;});cuenta.todos=base.length;
+  var lista=f==='todos'?base:base.filter(function(p){return mxEtapa(p,d.envs[p.envio_id])===f;});
+  var monto=lista.filter(function(p){return p.estado_pago!=='rechazado';}).reduce(function(a,p){return a+(+p.monto_total||0);},0);
+  function exportar(){
+    var cols=['N°','Fecha','Etapa','Cliente','Teléfono','Email','Entrega','Dirección','Comuna','Fecha entrega','Productos','Subtotal','Envío','Cupón','Descuento','Total','Medio de pago','Estado de pago','Código envío','Estado envío','Documento','RUT','Razón social','Giro'];
+    var filas=lista.map(function(p){var env=d.envs[p.envio_id]||{},doc=p.documento||{};
+      return [p.id,fmtFechaHora(p.created_at),mxEt(mxEtapa(p,env)).l,p.comprador_nombre,p.comprador_telefono,p.email||'',p.tipo_entrega==='retiro'?'Retiro':'Envío',p.direccion,p.comuna,p.fecha_entrega||'',(d.items[p.id]||[]).map(function(i){return i.cantidad+' x '+i.producto_nombre;}).join(' | '),p.subtotal_productos||'',p.costo_despacho||0,p.cupon||'',p.descuento_cupon||0,p.monto_total,p.medio_pago==='mercadopago'?'Mercado Pago':'Transferencia',p.estado_pago,p.envio_codigo||'',MX_ENV_LBL[env.estado]||env.estado||'',doc.tipo==='factura'?'Factura':'Boleta',doc.rut||'',doc.razon||'',doc.giro||''];});
+    var csv='﻿'+[cols].concat(filas).map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(';');}).join('\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='pedidos_pgso_market_'+hoy+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  }
+  var vencen=d.pedidos.filter(function(p){return p.estado_pago==='pendiente'&&(Date.now()-new Date(p.created_at))>18*3600000;});
+  return E('div',null,
+    vencen.length>0&&E('div',{className:'mx-alert'},mxIco('M12 8v5M12 16.5v.5M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','#b07d10',20),E('span',null,E('b',null,vencen.length+' pedido'+(vencen.length!==1?'s':'')+' por vencer: '),'se anulan solos a las 24 horas sin pago. Revisa si llegó la transferencia.'),E('button',{className:'mx-bl',onClick:function(){setF('pago');}},'Ver')),
+    E('div',{className:'mx-pipe'},MX_ETAPAS.map(function(e){return E('button',{key:e.k,className:'mx-pp'+(f===e.k?' on':''),style:{'--c':e.c},onClick:function(){setF(e.k);}},E('b',null,cuenta[e.k]||0),E('span',null,e.l));})),
+    E('div',{className:'mx-tb'},
+      E('input',{className:'mx-in',value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar por N°, cliente, teléfono, comuna o código de envío'}),
+      E('select',{className:'mx-sel',value:per,onChange:function(e){setPer(e.target.value);}},E('option',{value:'todo'},'Todo el historial'),E('option',{value:'hoy'},'Hoy'),E('option',{value:'7'},'Últimos 7 días'),E('option',{value:'30'},'Últimos 30 días')),
+      E('button',{className:'mx-bl',onClick:function(){props.recargar();}},mxIco(MX_IC.ref),'Actualizar'),
+      E('button',{className:'mx-bl p',onClick:exportar,disabled:!lista.length},mxIco(MX_IC.dl),'Exportar Excel')),
+    E('div',{style:{fontSize:12,color:'var(--text-soft)',margin:'0 2px 8px'}},lista.length+' pedido'+(lista.length!==1?'s':'')+' · '+fmtCLP(monto)+' en total'),
+    lista.length===0?E('div',{className:'mx-tbl'},E('div',{className:'mx-empty'},'No hay pedidos con estos filtros.')):
+    E('div',{className:'mx-tbl'},
+      E('div',{className:'mx-row hd'},E('span',null,'Pedido'),E('span',null,'Cliente'),E('span',{className:'c-dir'},'Entrega'),E('span',{className:'c-it'},'Productos'),E('span',{style:{textAlign:'right'}},'Total'),E('span',null,'Estado'),E('span')),
+      lista.map(function(p){var env=d.envs[p.envio_id],etk=mxEtapa(p,env),et=mxEt(etk),its=d.items[p.id]||[];
+        var restan=p.estado_pago==='pendiente'?24*3600000-(Date.now()-new Date(p.created_at)):null;
+        return E('button',{key:p.id,className:'mx-row'+(props.nuevos[p.id]?' nw':''),onClick:function(){props.abrir(p);}},
+          E('div',{className:'id'},'N° '+p.id,E('small',null,mxHace(p.created_at))),
+          E('div',{className:'cl c-cl'},E('b',null,p.comprador_nombre),E('span',null,p.comprador_telefono+(p.documento&&p.documento.tipo==='factura'?' · Factura':'')+(p.cupon?' · Cupón '+p.cupon:''))),
+          E('div',{className:'cl c-dir'},E('b',{style:{fontSize:12.5}},p.tipo_entrega==='retiro'?'Retiro en bodega':p.comuna),E('span',null,(p.fecha_entrega?(p.tipo_entrega==='retiro'?'Retira ':'Entrega ')+String(p.fecha_entrega).split('-').reverse().slice(0,2).join('-'):'')+(env&&env.mensajero?' · '+env.mensajero:''))),
+          E('div',{className:'mx-ths c-it'},its.slice(0,3).map(function(it,i){var pr=d.prods[it.producto_id];return pr&&pr.foto_url?E('img',{key:i,src:mxMini(pr.foto_url,64),alt:''}):E('span',{key:i,className:'ph'});}),E('em',null,its.length+' prod.')),
+          E('div',{className:'mx-tot c-tot'},fmtCLP(p.monto_total),E('small',null,p.medio_pago==='mercadopago'?'Mercado Pago':'Transferencia')),
+          E('div',{className:'c-st'},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':et.c+'1f'}},E('i'),et.l),
+            restan!=null&&E('span',{className:'mx-tm',style:{color:restan<6*3600000?'#c0392b':'#8a8d7a'}},restan>0?'Vence en '+Math.max(1,Math.round(restan/3600000))+' h':'Por anularse')),
+          E('span',{className:'c-ar',style:{color:'var(--text-soft)',fontSize:18}},'›'));})));
+}
+
+// ── Ficha lateral del pedido ──
+function MxDetalle(props){
+  var E=React.createElement,p=props.pedido,d=props.data,toast=props.toast,usuario=props.usuario;
+  var _b=useState(false),busy=_b[0],setBusy=_b[1];
+  var _rz=useState(null),motivo=_rz[0],setMotivo=_rz[1];
+  if(!p)return null;
+  var env=d.envs[p.envio_id],etk=mxEtapa(p,env),et=mxEt(etk),its=d.items[p.id]||[],doc=p.documento||{};
+  var quien=(usuario&&(usuario.nombre||usuario.email))||'Admin';
+  var url='https://sistema.transpgso.cl/tienda/?pedido='+p.id+'&t='+p.token;
+  var tel=String(p.comprador_telefono||'').replace(/\D/g,'');if(tel.length===9)tel='56'+tel;
+  var nom=String(p.comprador_nombre||'').split(' ')[0];
+  var msgWa={pago:'Hola '+nom+', te escribimos de Pgso Market por tu pedido N° '+p.id+' ('+fmtCLP(p.monto_total)+'). Aún no vemos el pago, ¿necesitas ayuda? Puedes ver los datos aquí: '+url,
+    despachar:'Hola '+nom+', confirmamos el pago de tu pedido N° '+p.id+'. Ya lo estamos preparando para el despacho. Síguelo aquí: '+url,
+    retiro:'Hola '+nom+', tu pedido N° '+p.id+' está pagado. Puedes retirarlo en nuestra bodega de Exposición 1170, Santiago Centro'+(p.fecha_entrega?' desde el '+String(p.fecha_entrega).split('-').reverse().join('-'):'')+', de 10:00 a 18:00.',
+    ruta:'Hola '+nom+', tu pedido N° '+p.id+' va en camino y llega hoy. Síguelo aquí: '+url,
+    entregado:'Hola '+nom+', gracias por comprar en Pgso Market. Nos encantaría saber tu opinión del pedido N° '+p.id+': '+url,
+    rechazado:'Hola '+nom+', te escribimos de Pgso Market por tu pedido N° '+p.id+'.'}[etk];
+  function fin(ok,msg){setBusy(false);if(msg)toast&&toast(msg);if(ok)props.recargar(true);}
+  function confirmar(){
+    if(busy)return;setBusy(true);
+    db.from('pedidos_market').select('estado_pago').eq('id',p.id).single().then(function(chk){
+      if(chk.error||!chk.data||chk.data.estado_pago==='confirmado'){fin(true,'Este pedido ya estaba confirmado');return;}
+      if(p.tipo_entrega==='retiro'){
+        db.from('pedidos_market').update({estado_pago:'confirmado',confirmado_por:quien,confirmado_at:new Date().toISOString()}).eq('id',p.id).select().then(function(r){fin(!r.error,r.error?'No se pudo confirmar el pago':'Pago confirmado. El cliente retira en bodega.');});
+        return;}
+      insertarEnvioMarket(p).then(function(envio){
+        return db.from('pedidos_market').update({estado_pago:'confirmado',envio_id:envio.id,envio_codigo:envio.codigo,confirmado_por:quien,confirmado_at:new Date().toISOString()}).eq('id',p.id).select().then(function(u){
+          if(u.error)throw u.error;
+          sbRegistrarHistorial(envio.codigo,'en_bodega','Pedido Pgso Market N°'+p.id,quien,'panel_admin');
+          fin(true,'Pago confirmado. Envío '+envio.codigo+' creado y listo para despachar.');});
+      }).catch(function(e){fin(false,(e&&e.message)||'No se pudo confirmar el pago');});
+    });
+  }
+  function rechazar(){
+    setBusy(true);
+    db.from('pedidos_market').update({estado_pago:'rechazado',nota:motivo||p.nota,confirmado_por:quien,confirmado_at:new Date().toISOString()}).eq('id',p.id).select().then(function(r){setMotivo(null);fin(!r.error,r.error?'No se pudo anular el pedido':'Pedido anulado');});
+  }
+  function retirado(){
+    setBusy(true);
+    db.from('pedidos_market').update({retirado_at:new Date().toISOString(),retirado_por:quien}).eq('id',p.id).select().then(function(r){fin(!r.error,r.error?'No se pudo registrar el retiro':'Retiro registrado');});
+  }
+  var pasos=p.tipo_entrega==='retiro'?['Recibido','Pagado','Retirado']:['Recibido','Pagado','En ruta','Entregado'];
+  var nivel=etk==='rechazado'?0:etk==='pago'?1:etk==='despachar'||etk==='retiro'?2:etk==='ruta'?3:p.tipo_entrega==='retiro'?3:4;
+  var subtotal=+p.subtotal_productos||its.reduce(function(a,i){return a+(+i.subtotal||0);},0);
+  return E(React.Fragment,null,
+    E('div',{className:'mx-dw-bg',onClick:props.cerrar}),
+    E('div',{className:'mx-dw',role:'dialog'},
+      E('div',{className:'mx-dwh'},
+        E('div',{className:'t'},
+          E('div',null,E('h3',null,'Pedido N° '+p.id),E('p',null,fmtFechaHora(p.created_at)+' · '+mxHace(p.created_at))),
+          E('div',{style:{display:'flex',gap:8,alignItems:'center'}},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':'rgba(255,255,255,.92)'}},E('i'),et.l),E('button',{className:'x',onClick:props.cerrar,'aria-label':'Cerrar'},'✕'))),
+        etk!=='rechazado'&&E('div',{className:'mx-steps'},pasos.map(function(s,i){return E(React.Fragment,{key:s},i>0&&E('span',{className:i<nivel?'ok':''}),E('div',{className:i<nivel?'ok':''},E('i'),s));}))),
+      E('div',{className:'mx-dwb'},
+        E('div',{className:'mx-bx'},E('h4',null,'Cliente'),
+          E('div',{className:'mx-kv'},
+            E('span',null,'Nombre'),E('b',null,p.comprador_nombre),
+            E('span',null,'Teléfono'),E('b',null,p.comprador_telefono),
+            p.email&&E('span',null,'Email'),p.email&&E('b',null,p.email),
+            E('span',null,'Documento'),E('b',null,doc.tipo==='factura'?'Factura':'Boleta'))),
+        doc.tipo==='factura'&&E('div',{className:'mx-bx',style:{background:'#fffaf0',borderColor:'#f0e2b8'}},E('h4',null,'Datos para la factura'),
+          E('div',{className:'mx-kv'},E('span',null,'RUT'),E('b',null,doc.rut),E('span',null,'Razón social'),E('b',null,doc.razon),doc.giro&&E('span',null,'Giro'),doc.giro&&E('b',null,doc.giro),doc.direccion&&E('span',null,'Dirección'),doc.direccion&&E('b',null,doc.direccion),doc.email&&E('span',null,'Email'),doc.email&&E('b',null,doc.email))),
+        E('div',{className:'mx-bx'},E('h4',null,p.tipo_entrega==='retiro'?'Retiro en bodega':'Entrega a domicilio'),
+          E('div',{className:'mx-kv'},
+            E('span',null,p.tipo_entrega==='retiro'?'Lugar':'Dirección'),E('b',null,p.tipo_entrega==='retiro'?String(p.direccion||'').replace(/^Retiro en bodega: /,''):p.direccion+', '+p.comuna),
+            p.referencia&&E('span',null,'Referencia'),p.referencia&&E('b',null,p.referencia),
+            p.fecha_entrega&&E('span',null,'Día elegido'),p.fecha_entrega&&E('b',null,new Date(p.fecha_entrega+'T12:00:00').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'})),
+            p.km_despacho!=null&&E('span',null,'Distancia'),p.km_despacho!=null&&E('b',null,String(p.km_despacho).replace('.',',')+' km desde la bodega'),
+            env&&E('span',null,'Envío'),env&&E('b',null,env.codigo+' · '+(MX_ENV_LBL[env.estado]||env.estado)+(env.mensajero?' · '+env.mensajero:'')),
+            p.retirado_at&&E('span',null,'Retirado'),p.retirado_at&&E('b',null,fmtFechaHora(p.retirado_at)+(p.retirado_por?' · '+p.retirado_por:'')),
+            p.nota_entrega&&E('span',null,'Nota del cliente'),p.nota_entrega&&E('b',null,p.nota_entrega),
+            p.entrega_alternativa&&E('span',null,'Si no está'),p.entrega_alternativa&&E('b',null,p.entrega_alternativa==='vecino'?'Entregar a un vecino':'Entregar en portería')),
+          p.lat&&p.tipo_entrega!=='retiro'&&E('a',{className:'mx-bl',style:{marginTop:10,textDecoration:'none'},href:'https://www.google.com/maps?q='+p.lat+','+p.lng,target:'_blank',rel:'noopener'},mxIco(MX_IC.map),'Ver en el mapa')),
+        E('div',{className:'mx-bx'},E('h4',null,'Productos ('+its.length+')'),
+          its.map(function(it){var pr=d.prods[it.producto_id]||{};return E('div',{key:it.id,className:'mx-it'},pr.foto_url?E('img',{src:mxMini(pr.foto_url,90),alt:''}):E('span',{className:'ph'}),E('div',null,E('b',null,it.producto_nombre),E('small',null,(+it.cantidad)+' × '+fmtCLP(it.precio_unitario)+(pr.codigo?' · '+pr.codigo:'')+(pr.proveedor?' · '+pr.proveedor:''))),E('b',null,fmtCLP(it.subtotal)));}),
+          E('div',{className:'mx-sum',style:{marginTop:8}},
+            E('div',null,E('span',null,'Productos'),E('span',null,fmtCLP(subtotal))),
+            E('div',null,E('span',null,p.tipo_entrega==='retiro'?'Retiro en bodega':'Envío'),E('span',null,+p.costo_despacho>0?fmtCLP(p.costo_despacho):'Gratis')),
+            +p.descuento_cupon>0&&E('div',{style:{color:'#1f7a4a'}},E('span',null,'Cupón '+p.cupon),E('span',null,'- '+fmtCLP(p.descuento_cupon))),
+            E('div',{className:'t'},E('span',null,'Total'),E('span',null,fmtCLP(p.monto_total))))),
+        E('div',{className:'mx-bx'},E('h4',null,'Pago'),
+          E('div',{className:'mx-kv'},
+            E('span',null,'Medio'),E('b',null,p.medio_pago==='mercadopago'?'Mercado Pago'+(p.mp_status?' · '+({approved:'aprobado',pending:'pendiente',in_process:'en proceso',rejected:'rechazado'}[p.mp_status]||p.mp_status):''):'Transferencia bancaria'),
+            p.confirmado_at&&E('span',null,p.estado_pago==='rechazado'?'Anulado':'Confirmado'),p.confirmado_at&&E('b',null,fmtFechaHora(p.confirmado_at)+(p.confirmado_por?' · '+p.confirmado_por:'')),
+            p.nota&&E('span',null,'Nota'),p.nota&&E('b',null,p.nota)),
+          p.comprobante_url&&E('a',{className:'mx-bl',style:{marginTop:10,textDecoration:'none'},href:p.comprobante_url,target:'_blank',rel:'noreferrer'},mxIco(MX_IC.ext),'Ver comprobante')),
+        p.calificacion&&E('div',{className:'mx-bx'},E('h4',null,'Opinión del cliente'),E('div',{style:{color:'#C8A84B',fontSize:18,letterSpacing:2}},'★★★★★'.slice(0,p.calificacion)+'☆☆☆☆☆'.slice(0,5-p.calificacion)),p.comentario_cliente&&E('div',{style:{fontSize:13,marginTop:4}},'“'+p.comentario_cliente+'”')),
+        motivo!=null&&E('div',{className:'mx-bx',style:{borderColor:'rgba(179,38,30,.35)'}},E('h4',null,'Anular pedido'),
+          E('input',{className:'mx-in',style:{paddingLeft:12,width:'100%',boxSizing:'border-box',background:'#fff'},placeholder:'Motivo (opcional, lo ve el cliente)',value:motivo,onChange:function(e){setMotivo(e.target.value);}}),
+          E('div',{style:{display:'flex',gap:8,marginTop:10}},E('button',{className:'mx-bl bad',disabled:busy,onClick:rechazar},'Confirmar anulación'),E('button',{className:'mx-bl',onClick:function(){setMotivo(null);}},'Volver')))),
+      E('div',{className:'mx-dwf'},
+        etk==='pago'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:confirmar},busy?'Procesando…':(p.tipo_entrega==='retiro'?'Confirmar pago':'Confirmar pago y crear envío')),
+        etk==='rechazado'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:confirmar},busy?'Procesando…':'El pago sí llegó: confirmar'),
+        etk==='retiro'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:retirado},'Marcar como retirado'),
+        tel.length>=10&&E('a',{className:'mx-bl',style:{textDecoration:'none'},href:'https://wa.me/'+tel+'?text='+encodeURIComponent(msgWa||''),target:'_blank',rel:'noopener'},mxIco(MX_IC.wa),'WhatsApp'),
+        p.token&&E('button',{className:'mx-bl',onClick:function(){try{navigator.clipboard.writeText(url);toast&&toast('Enlace de seguimiento copiado');}catch(e){}}},mxIco(MX_IC.cp),'Seguimiento'),
+        etk==='pago'&&motivo==null&&E('button',{className:'mx-bl bad',onClick:function(){setMotivo('');}},'Anular'))));
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // 12-12-2026: catálogo de productos rediseñado. Grilla tipo catálogo profesional con buscador,
 // filtros por rubro/estado y orden; al hacer clic en un producto se abre su ficha con la foto en
