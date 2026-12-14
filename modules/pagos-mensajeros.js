@@ -1182,6 +1182,7 @@ function CobrosClientesTab(_ref4){
   var _dia=React.useState(function(){return fechaHoyCL();}); var diaSel=_dia[0]; var setDiaSel=_dia[1];
   var _sem=React.useState(function(){return fechaHoyCL();}); var semSel=_sem[0]; var setSemSel=_sem[1];
   var _mes=React.useState(function(){return fechaHoyCL().slice(0,7);}); var mesSel=_mes[0]; var setMesSel=_mes[1];
+  var _qui=React.useState(function(){return fechaHoyCL();}); var quiSel=_qui[0]; var setQuiSel=_qui[1];
   var _rDesde=React.useState(function(){return fechaHoyCL();}); var rangoDesde=_rDesde[0]; var setRangoDesde=_rDesde[1];
   var _rHasta=React.useState(function(){return fechaHoyCL();}); var rangoHasta=_rHasta[0]; var setRangoHasta=_rHasta[1];
   var _env=React.useState([]); var envios=_env[0]; var setEnvios=_env[1];
@@ -1209,6 +1210,13 @@ function CobrosClientesTab(_ref4){
       var sabado=new Date(lunes);sabado.setDate(lunes.getDate()+6); // 08-11-2026: semana de lunes a domingo, igual que el pago
       var desde=fechaHoyCL(lunes),hasta=fechaHoyCL(sabado);
       return{desde:desde,hasta:hasta,label:'Semana '+fmtCorta(desde)+' al '+fmtCorta(hasta)};
+    }
+    if(tipoPeriodo==='quincena'){
+      var pq=quiSel.split('-');var yq=+pq[0],mq=+pq[1],dq=+pq[2];var mmq=pq[0]+'-'+pq[1];
+      var udq=new Date(yq,mq,0).getDate();
+      var dQ=dq<=15?mmq+'-01':mmq+'-16',hQ=dq<=15?mmq+'-15':mmq+'-'+String(udq).padStart(2,'0');
+      var nmq=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+      return{desde:dQ,hasta:hQ,label:(dq<=15?'1ª':'2ª')+' quincena '+nmq[mq-1]+' '+yq};
     }
     if(tipoPeriodo==='mes'){
       var partes=mesSel.split('-');var y=+partes[0],m=+partes[1];
@@ -1310,7 +1318,7 @@ function CobrosClientesTab(_ref4){
   // Huella de lo que entra al cálculo de un cliente: sus envíos (código, estado, comuna, peso, sección), su tarifa y el período.
   // Si la huella no cambió, se usa el resultado ya calculado: no se vuelve a calcular al minimizar o volver a la pantalla.
   function huellaCliente(nombre){var cd=cliDataDe(nombre);var sec=tarifasSeccionPorCliente[nombre]||{};var sinH=(sinPorCliente[String(nombre||'').trim().toUpperCase()]||[]).filter(function(x){return x.descontado_cliente;}).map(function(x){return x.codigo+':'+(+x.descontado_cliente_valor||0);}).sort().join(',');
-    return periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+sinH+'|'+huellaEnvios(enviosDeNombre(nombre));}
+    return 'r2|'+periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+sinH+'|'+huellaEnvios(enviosDeNombre(nombre));}
   React.useEffect(function(){
     if(cargando||!sinOk)return;var vivo=true;
     var nombres=resumen.filter(function(r){return r.total>0;}).map(function(r){return r.nombre;});
@@ -1533,7 +1541,7 @@ function CobrosClientesTab(_ref4){
       if(r.error){setModPes(Object.assign({},m,{busy:false}));toast&&toast('Error: '+r.error.message);return;}(r.data||[]).forEach(function(x){ok.push(x);});}
     cods.forEach(function(c){if(!ok.some(function(x){return x.codigo===c;}))no.push(c);});
     setModPes(Object.assign({},m,{busy:false,res:{ok:ok,no:no}}));setRecEnv(function(x){return x+1;});}
-  var tiposPeriodo=[{val:'dia',label:'Día'},{val:'semana',label:'Semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
+  var tiposPeriodo=[{val:'dia',label:'Día'},{val:'semana',label:'Semana'},{val:'quincena',label:'Quincena'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
   // ── UI (08-11-2026: rediseño completo) ──
   var h=React.createElement;
   var _q=React.useState(''); var q=_q[0]; var setQ=_q[1];
@@ -1567,7 +1575,7 @@ function CobrosClientesTab(_ref4){
     h('div',{style:{fontFamily:'Bebas Neue',fontSize:32,lineHeight:1.05,color:c,textShadow:'0 0 16px '+c+'44'}},v),s?h('div',{style:{fontSize:11.5,color:'rgba(233,228,210,.7)'}},s):null);};
   var pill=function(a,txt,on){return h('button',{type:'button',onClick:on,style:{padding:'8px 16px',borderRadius:10,border:'none',cursor:'pointer',fontWeight:800,fontSize:12.5,background:a?'linear-gradient(135deg,#e8c766,#b08a2e)':'transparent',color:a?'#1a1d13':'#e9e4d2',boxShadow:a?'0 6px 14px rgba(200,168,75,.35)':'none'}},txt);};
   var chipO=function(v,l,st,set){var a=st===v;return h('button',{key:v,type:'button',onClick:function(){set(v);},style:{padding:'7px 13px',borderRadius:999,border:'1px solid '+(a?'#c8a84b':'var(--border)'),background:a?'rgba(200,168,75,.18)':'#fff',fontWeight:700,fontSize:12,cursor:'pointer'}},l);};
-  var desplazar=function(n){if(tipoPeriodo==='dia'){var d=new Date(diaSel+'T12:00:00');d.setDate(d.getDate()+n);setDiaSel(fechaHoyCL(d));}else if(tipoPeriodo==='semana'){var s=new Date(semSel+'T12:00:00');s.setDate(s.getDate()+7*n);setSemSel(fechaHoyCL(s));}else if(tipoPeriodo==='mes'){var p=mesSel.split('-');var m=new Date(+p[0],+p[1]-1+n,1);setMesSel(m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'));}};
+  var desplazar=function(n){if(tipoPeriodo==='dia'){var d=new Date(diaSel+'T12:00:00');d.setDate(d.getDate()+n);setDiaSel(fechaHoyCL(d));}else if(tipoPeriodo==='semana'){var s=new Date(semSel+'T12:00:00');s.setDate(s.getDate()+7*n);setSemSel(fechaHoyCL(s));}else if(tipoPeriodo==='quincena'){var q=quiSel.split('-');var dd=+q[2];var y=+q[0],mo=+q[1]-1;var nueva=dd<=15?(n>0?new Date(y,mo,16):new Date(y,mo-1,16)):(n>0?new Date(y,mo+1,1):new Date(y,mo,1));setQuiSel(fechaHoyCL(nueva));}else if(tipoPeriodo==='mes'){var p=mesSel.split('-');var m=new Date(+p[0],+p[1]-1+n,1);setMesSel(m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0'));}};
   var totalPiezasCobrar=verificacionTotales.aCobrar;
   var sinTarifa=resumen.filter(function(r){return r.total>0&&!r.montoNeto;});
 
@@ -1611,6 +1619,7 @@ function CobrosClientesTab(_ref4){
           tipoPeriodo!=='rango'?h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){desplazar(-1);},style:{padding:'8px 12px'}},'Anterior'):null,
           tipoPeriodo==='dia'?h('input',{className:'form-input',type:'date',value:diaSel,onChange:function(e){setDiaSel(e.target.value);},style:{margin:0,width:155}}):null,
           tipoPeriodo==='semana'?h('input',{className:'form-input',type:'date',value:semSel,onChange:function(e){setSemSel(e.target.value);},style:{margin:0,width:155},title:'Cualquier día de la semana'}):null,
+          tipoPeriodo==='quincena'?h('input',{className:'form-input',type:'date',value:quiSel,onChange:function(e){if(e.target.value)setQuiSel(e.target.value);},style:{margin:0,width:155},title:'Cualquier día de la quincena'}):null,
           tipoPeriodo==='mes'?h('input',{className:'form-input',type:'month',value:mesSel,onChange:function(e){setMesSel(e.target.value);},style:{margin:0,width:160}}):null,
           tipoPeriodo==='rango'?h(React.Fragment,null,h('input',{className:'form-input',type:'date',value:rangoDesde,onChange:function(e){setRangoDesde(e.target.value);},style:{margin:0,width:150}}),h('span',{style:{color:'#e9e4d2'}},'a'),h('input',{className:'form-input',type:'date',value:rangoHasta,onChange:function(e){setRangoHasta(e.target.value);},style:{margin:0,width:150}})):null,
           tipoPeriodo!=='rango'?h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){desplazar(1);},style:{padding:'8px 12px'}},'Siguiente'):null)),
