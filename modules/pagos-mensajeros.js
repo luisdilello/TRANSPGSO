@@ -1163,6 +1163,9 @@ function construirHTMLResumenCobros(periodoLabel,resumen,totales){
 // según sus entregas y su tarifa, sin tener que entrar cliente por cliente al Calendario de
 // Cobros (que sigue siendo, sin cambios, donde se emite el Recibo de Cobro oficial).
 // 08-11-2026: Calendario Cobros (antes entrada aparte del menú) vive ahora como vista dentro de Cobros a Clientes (solo Super Admin).
+function cacheDB(){if(cacheDB.p)return cacheDB.p;cacheDB.p=new Promise(function(ok){try{var rq=indexedDB.open('transpgso_cobros',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('kv');};rq.onsuccess=function(){ok(rq.result);};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});return cacheDB.p;}
+function cacheLeer(k){return cacheDB().then(function(d){if(!d)return null;return new Promise(function(ok){try{var r=d.transaction('kv','readonly').objectStore('kv').get(k);r.onsuccess=function(){ok(r.result||null);};r.onerror=function(){ok(null);};}catch(e){ok(null);}});});}
+function cacheGuardar(k,v){return cacheDB().then(function(d){if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k);}catch(e){}});}
 function huellaEnvios(lista){var hsh=5381,str;(lista||[]).slice().sort(function(a,b){return a.codigo<b.codigo?-1:a.codigo>b.codigo?1:0;}).forEach(function(e){str=e.codigo+':'+e.estado+':'+(e.comuna||'')+':'+(e.peso||0)+':'+(e.seccion||'')+':'+(e.tuvo_siniestro?1:0)+';';for(var i=0;i<str.length;i++)hsh=((hsh<<5)+hsh+str.charCodeAt(i))|0;});return (lista||[]).length+'#'+hsh;}
 function CobrosConCalendario(p){
   var _v=React.useState('cobros'),v=_v[0],setV=_v[1];
@@ -1224,19 +1227,39 @@ function CobrosClientesTab(_ref4){
 
   // 14-12-2026: caché de la sesión (sobrevive si la pantalla se vuelve a montar al minimizar o cambiar de pestaña).
   // Con datos guardados se muestran al instante y se refrescan en segundo plano solo si tienen más de 3 minutos.
+  // 14-12-2026: CACHÉ PERSISTENTE (IndexedDB del navegador): los envíos del período y el cálculo de cada cliente quedan
+  // guardados; al recargar la página se muestran al instante y solo se piden a la base los envíos que CAMBIARON desde la
+  // última vez (updated_at). Solo se recalculan los clientes cuyos datos cambiaron. "Actualizar" fuerza todo de nuevo.
   var CC=window.__cobrosCache=window.__cobrosCache||{env:{},of:{}};
+  var CAMPOS_ENV='id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion,updated_at';
   React.useEffect(function(){
-    var cancelado=false;var kE=periodo.desde+'|'+periodo.hasta;var ce=CC.env[kE];
-    if(ce&&!ce.forzar){setEnvios(ce.data);setCargando(false);if(Date.now()-ce.ts<180000)return function(){cancelado=true;};}
-    else setCargando(true);
-    fetchPorDiasParalelo(periodo.desde,periodo.hasta,function(fecha,cursor,limite){
-      return db.from('envios').select('id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion').neq('estado','eliminado').eq('fecha',fecha).gt('id',cursor).order('id',{ascending:true}).limit(limite);
-    }).then(function(data){
-      CC.env[kE]={data:data||[],ts:Date.now()};
-      if(!cancelado){var prev=ce&&ce.data;var igual=prev&&prev.length===(data||[]).length&&huellaEnvios(prev)===huellaEnvios(data||[]);if(!igual)setEnvios(data||[]);setCargando(false);}
-    }).catch(function(e){console.warn('Error cargando envíos para Cobros a Clientes:',e.message);if(!cancelado)setCargando(false);});
+    var cancelado=false;var kE=periodo.desde+'|'+periodo.hasta;var mem=CC.env[kE];var forzar=!!(mem&&mem.forzar);
+    function maxUpd(L){var m='';(L||[]).forEach(function(x){if(x.updated_at&&x.updated_at>m)m=x.updated_at;});return m;}
+    function completo(){if(!cancelado&&!(mem&&mem.data))setCargando(true);
+      return fetchPorDiasParalelo(periodo.desde,periodo.hasta,function(fecha,cursor,limite){
+        return db.from('envios').select(CAMPOS_ENV).neq('estado','eliminado').eq('fecha',fecha).gt('id',cursor).order('id',{ascending:true}).limit(limite);
+      }).then(function(data){data=data||[];var prev=mem&&mem.data;
+        CC.env[kE]={data:data,sync:maxUpd(data)||new Date().toISOString(),ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);
+        if(!cancelado){if(!(prev&&huellaEnvios(prev)===huellaEnvios(data)))setEnvios(data);setCargando(false);}});}
+    function delta(base){var desde=new Date(new Date(base.sync).getTime()-5*60000).toISOString();var out=[];
+      function pag(i){return db.from('envios').select(CAMPOS_ENV).gt('updated_at',desde).order('updated_at',{ascending:true}).range(i,i+999).then(function(r){
+        if(r.error)throw r.error;out=out.concat(r.data||[]);if((r.data||[]).length===1000){if(out.length>=20000)return null;return pag(i+1000);}return out;});}
+      return pag(0).then(function(L){if(L===null)return completo();
+        var mapa={};base.data.forEach(function(e){mapa[e.codigo]=e;});var cambio=false;
+        L.forEach(function(e){var dentro=e.fecha>=periodo.desde&&e.fecha<=periodo.hasta&&e.estado!=='eliminado';var ant=mapa[e.codigo];
+          if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
+          else if(ant){delete mapa[e.codigo];cambio=true;}});
+        var data=cambio?Object.keys(mapa).map(function(k){return mapa[k];}):base.data;
+        CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);
+        if(!cancelado){if(cambio)setEnvios(data);setCargando(false);}});}
+    (forzar?Promise.resolve(null):(mem&&mem.data?Promise.resolve(mem):Promise.all([cacheLeer('env:'+kE),cacheLeer('of:'+kE)]).then(function(x){if(x[1])Object.assign(CC.of,x[1]);return x[0];})))
+      .then(function(base){if(cancelado)return;
+        if(base&&base.data&&base.sync){CC.env[kE]=base;setEnvios(base.data);setCargando(false);return delta(base);}
+        return completo();})
+      .catch(function(e){console.warn('Error cargando envíos para Cobros a Clientes:',e&&e.message);if(!cancelado)setCargando(false);});
     return function(){cancelado=true;};
   },[periodo.desde,periodo.hasta,recEnv]);
+  function guardarOficialCache(){var kE=periodo.desde+'|'+periodo.hasta;clearTimeout(guardarOficialCache.t);guardarOficialCache.t=setTimeout(function(){var o={};Object.keys(CC.of).forEach(function(k){if(k.indexOf(kE+'|')===0)o[k]=CC.of[k];});cacheGuardar('of:'+kE,o);},800);}
 
   // FIX 2026-10-03 (Secciones): tarifas de sección configuradas por cliente (ver
   // secciones_tarifa_cliente) -- se cargan una sola vez, no por período, porque son pocas filas y
@@ -1271,6 +1294,7 @@ function CobrosClientesTab(_ref4){
   // en modo 'calculo' (el MISMO cálculo del Detalle de cobro: tarifas por tipo, secciones, IVA, siniestros
   // descontados del período, retiros del período y ajuste por cancelados de períodos ya pagados). Se
   // recalcula cada vez que se abre o cambia el período, así el cobro refleja el estado actual de cada envío.
+  var _uSinCli=React.useState({}),sinPorCliente=_uSinCli[0],setSinPorCliente=_uSinCli[1];var _sOk=React.useState(false),sinOk=_sOk[0],setSinOk=_sOk[1];
   var _of=React.useState({}),oficial=_of[0],setOficial=_of[1];
   var _ofT=React.useState(0),ofTick=_ofT[0],setOfTick=_ofT[1];
   var _ofP=React.useState(''),ofProg=_ofP[0],setOfProg=_ofP[1];
@@ -1285,23 +1309,23 @@ function CobrosClientesTab(_ref4){
   }
   // Huella de lo que entra al cálculo de un cliente: sus envíos (código, estado, comuna, peso, sección), su tarifa y el período.
   // Si la huella no cambió, se usa el resultado ya calculado: no se vuelve a calcular al minimizar o volver a la pantalla.
-  function huellaCliente(nombre){var cd=cliDataDe(nombre);var sec=tarifasSeccionPorCliente[nombre]||{};
-    return periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+huellaEnvios(enviosDeNombre(nombre));}
+  function huellaCliente(nombre){var cd=cliDataDe(nombre);var sec=tarifasSeccionPorCliente[nombre]||{};var sinH=(sinPorCliente[String(nombre||'').trim().toUpperCase()]||[]).filter(function(x){return x.descontado_cliente;}).map(function(x){return x.codigo+':'+(+x.descontado_cliente_valor||0);}).sort().join(',');
+    return periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+sinH+'|'+huellaEnvios(enviosDeNombre(nombre));}
   React.useEffect(function(){
-    if(cargando)return;var vivo=true;
+    if(cargando||!sinOk)return;var vivo=true;
     var nombres=resumen.filter(function(r){return r.total>0;}).map(function(r){return r.nombre;});
     var listos={},pend=[];nombres.forEach(function(n){var k=periodo.desde+'|'+periodo.hasta+'|'+n;var c=CC.of[k];var fp=huellaCliente(n);if(c&&c.fp===fp&&c.res&&!c.res.error)listos[n]=c.res;else pend.push({n:n,k:k,fp:fp});});
     setOficial(function(o){var x={};nombres.forEach(function(n){if(listos[n])x[n]=listos[n];else if(o[n]&&!o[n].error)x[n]=o[n];});return x;});
     if(!pend.length){setOfProg('');return function(){vivo=false;};}
     var i=0,hechos=0;
     function sig(){if(!vivo||i>=pend.length)return Promise.resolve();var p=pend[i++];
-      return calcularOficial(p.n).then(function(c){hechos++;if(c)CC.of[p.k]={fp:p.fp,res:c};if(!vivo)return;setOfProg(hechos<pend.length?hechos+' de '+pend.length:'');setOficial(function(o){var x=Object.assign({},o);x[p.n]=c||{error:true};return x;});},
+      return calcularOficial(p.n).then(function(c){hechos++;if(c){CC.of[p.k]={fp:p.fp,res:c};guardarOficialCache();}if(!vivo)return;setOfProg(hechos<pend.length?hechos+' de '+pend.length:'');setOficial(function(o){var x=Object.assign({},o);x[p.n]=c||{error:true};return x;});},
         function(){if(!vivo)return;hechos++;setOficial(function(o){var x=Object.assign({},o);x[p.n]={error:true};return x;});}).then(sig);}
     setOfProg('0 de '+pend.length);
     Promise.all([sig(),sig(),sig()]);
     return function(){vivo=false;};
-  },[cargando,envios,clientes,tarifasSeccionPorCliente,ofTick]);
-  function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c){CC.of[periodo.desde+'|'+periodo.hasta+'|'+nombre]={fp:huellaCliente(nombre),res:c};setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});}});}
+  },[cargando,envios,clientes,tarifasSeccionPorCliente,ofTick,sinOk,sinPorCliente]);
+  function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c){CC.of[periodo.desde+'|'+periodo.hasta+'|'+nombre]={fp:huellaCliente(nombre),res:c};guardarOficialCache();setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});}});}
   React.useEffect(function(){var vivo=true;
     db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});
     return function(){vivo=false;};
@@ -1353,18 +1377,17 @@ function CobrosClientesTab(_ref4){
   // Siniestros registrados del período por cliente (08-11-2026): hoja de Siniestros (confirmados, no
   // descartados, fecha del siniestro en el período) + cliente y valor desde el envío. Informativo: el
   // monto que se resta al cliente es el que se marcó "descontar a cliente" (se aplica en el Recibo de Cobro).
-  var _uSinCli=React.useState({}),sinPorCliente=_uSinCli[0],setSinPorCliente=_uSinCli[1];
   React.useEffect(function(){
     var cancelado=false;
     db.from('siniestros').select('id,codigo,mensajero,fecha_siniestro,pago_cliente,descontado_cliente,descontado_cliente_valor,descontado_mensajero,descontado_mensajero_valor,confirmado,descartado,valor,valor_actualizado,cliente,nota').gte('fecha_siniestro',periodo.desde).lte('fecha_siniestro',periodo.hasta).order('fecha_siniestro',{ascending:true}).then(function(r){
       if(cancelado)return;var sins=(r.data||[]).filter(function(x){return !x.descartado;});
-      if(!sins.length){setSinPorCliente({});return;}
+      if(!sins.length){setSinPorCliente({});setSinOk(true);return;}
       var cods=sins.map(function(x){return x.codigo;}),lotes=[];for(var i=0;i<cods.length;i+=150)lotes.push(cods.slice(i,i+150));
       return Promise.all(lotes.map(function(l){return db.from('envios').select('codigo,cliente,valor_siniestro').in('codigo',l);})).then(function(rs){
         if(cancelado)return;var env={};rs.forEach(function(x){(x.data||[]).forEach(function(e){env[e.codigo]=e;});});
         var m={};sins.forEach(function(x){var e=env[x.codigo]||{};var k=String(e.cliente||x.cliente||'Sin cliente').trim().toUpperCase();var vv=x.valor_actualizado!=null&&+x.valor_actualizado?+x.valor_actualizado:(x.valor!=null&&+x.valor?+x.valor:(e.valor_siniestro!=null&&+e.valor_siniestro?+e.valor_siniestro:null));(m[k]=m[k]||[]).push(Object.assign({},x,{valor:vv}));});
-        setSinPorCliente(m);});
-    }).catch(function(e){console.warn('Error cargando siniestros para Cobros a Clientes:',e.message);});
+        setSinPorCliente(m);setSinOk(true);});
+    }).catch(function(e){console.warn('Error cargando siniestros para Cobros a Clientes:',e.message);setSinOk(true);});
     return function(){cancelado=true;};
   },[periodo.desde,periodo.hasta]);
   // 11-12-2026: gestionar desde la tarjeta del cliente qué siniestros se le descuentan (mismo criterio
