@@ -242,6 +242,7 @@ function mxEtapa(p,env){
   if(e==='en_ruta')return 'ruta';
   return 'despachar';
 }
+var MX_UNO={todos:'',pago:'Por pagar',despachar:'Por despachar',retiro:'Por retirar',ruta:'En ruta',entregado:'Entregado',rechazado:'Anulado'};
 function mxEt(k){return MX_ETAPAS.find(function(e){return e.k===k;})||MX_ETAPAS[0];}
 function mxDia(iso){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date(iso));}catch(e){return '';}}
 function mxHace(iso){var m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return 'recién';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return d===1?'ayer':'hace '+d+' días';}
@@ -390,7 +391,7 @@ function MxResumen(props){
         E('div',{className:'mx-ch'},E('h3',null,'Actividad reciente'),E('small',null,'en vivo')),
         feed.length===0?E('div',{style:{color:'rgba(241,236,218,.5)',fontSize:13}},'Todavía no hay pedidos.'):
         E('div',{className:'mx-feed'},feed.map(function(p){var et=mxEt(mxEtapa(p,d.envs[p.envio_id]));
-          return E('button',{key:p.id,onClick:function(){props.abrir(p);}},E('span',{className:'d',style:{background:et.c,color:et.c}}),E('div',{style:{flex:1,minWidth:0}},E('b',null,'N° '+p.id+' · '+String(p.comprador_nombre||'').split(' ').slice(0,2).join(' ')),E('small',null,et.l+' · '+fmtCLP(p.monto_total)+' · '+mxHace(p.created_at))));})))),
+          return E('button',{key:p.id,onClick:function(){props.abrir(p);}},E('span',{className:'d',style:{background:et.c,color:et.c}}),E('div',{style:{flex:1,minWidth:0}},E('b',null,'N° '+p.id+' · '+String(p.comprador_nombre||'').split(' ').slice(0,2).join(' ')),E('small',null,MX_UNO[mxEtapa(p,d.envs[p.envio_id])]+' · '+fmtCLP(p.monto_total)+' · '+mxHace(p.created_at))));})))),
     E('div',{className:'mx-g3'},
       E('div',{className:'mx-c'},
         E('div',{className:'mx-ch'},E('h3',null,'Productos más vendidos'),E('small',null,'30 días')),
@@ -467,7 +468,7 @@ function MxPedidos(props){
           E('div',{className:'cl c-dir'},E('b',{style:{fontSize:12.5}},p.tipo_entrega==='retiro'?'Retiro en bodega':p.comuna),E('span',null,(p.fecha_entrega?(p.tipo_entrega==='retiro'?'Retira ':'Entrega ')+String(p.fecha_entrega).split('-').reverse().slice(0,2).join('-'):'')+(env&&env.mensajero?' · '+env.mensajero:''))),
           E('div',{className:'mx-ths c-it'},its.slice(0,3).map(function(it,i){var pr=d.prods[it.producto_id];return pr&&pr.foto_url?E('img',{key:i,src:mxMini(pr.foto_url,64),alt:''}):E('span',{key:i,className:'ph'});}),E('em',null,its.length+' prod.')),
           E('div',{className:'mx-tot c-tot'},fmtCLP(p.monto_total),E('small',null,p.medio_pago==='mercadopago'?'Mercado Pago':'Transferencia')),
-          E('div',{className:'c-st'},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':et.c+'1f'}},E('i'),et.l),
+          E('div',{className:'c-st'},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':et.c+'1f'}},E('i'),MX_UNO[etk]||et.l),
             restan!=null&&E('span',{className:'mx-tm',style:{color:restan<6*3600000?'#c0392b':'#8a8d7a'}},restan>0?'Vence en '+Math.max(1,Math.round(restan/3600000))+' h':'Por anularse')),
           E('span',{className:'c-ar',style:{color:'var(--text-soft)',fontSize:18}},'›'));})));
 }
@@ -522,7 +523,7 @@ function MxDetalle(props){
       E('div',{className:'mx-dwh'},
         E('div',{className:'t'},
           E('div',null,E('h3',null,'Pedido N° '+p.id),E('p',null,fmtFechaHora(p.created_at)+' · '+mxHace(p.created_at))),
-          E('div',{style:{display:'flex',gap:8,alignItems:'center'}},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':'rgba(255,255,255,.92)'}},E('i'),et.l),E('button',{className:'x',onClick:props.cerrar,'aria-label':'Cerrar'},'✕'))),
+          E('div',{style:{display:'flex',gap:8,alignItems:'center'}},E('span',{className:'mx-pill',style:{'--c':et.c,'--bg':'rgba(255,255,255,.92)'}},E('i'),MX_UNO[etk]||et.l),E('button',{className:'x',onClick:props.cerrar,'aria-label':'Cerrar'},'✕'))),
         etk!=='rechazado'&&E('div',{className:'mx-steps'},pasos.map(function(s,i){return E(React.Fragment,{key:s},i>0&&E('span',{className:i<nivel?'ok':''}),E('div',{className:i<nivel?'ok':''},E('i'),s));}))),
       E('div',{className:'mx-dwb'},
         E('div',{className:'mx-bx'},E('h4',null,'Cliente'),
