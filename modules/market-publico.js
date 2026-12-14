@@ -784,7 +784,7 @@ function MarketPublico(){
             React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:2,color:'#e8c766',lineHeight:1}},'PGSO MARKET'),
             React.createElement('div',{className:'pm-subm',style:{fontSize:9.5,color:'rgba(241,236,218,.6)',letterSpacing:1.4,marginTop:2,whiteSpace:'nowrap'}},'TIENDA ONLINE · ENVÍO A DOMICILIO'))),
         React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
-          misPedidos.length>0&&React.createElement('button',{onClick:function(){setPanel('mispedidos');},className:'pm-btn s',style:{padding:'10px 12px',fontSize:12,borderRadius:12}},'Mis pedidos'),
+          misPedidos.length>0&&React.createElement('button',{onClick:function(){setPanel('mispedidos');},className:'pm-btn s',style:{padding:'10px 12px',fontSize:12,borderRadius:12,whiteSpace:'nowrap'}},'Mis pedidos'),
           React.createElement('button',{id:'pm-cart',className:'pm-cart',onClick:function(){setPanel('carrito');}},
             React.createElement('svg',{width:19,height:19,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},React.createElement('circle',{cx:9,cy:20,r:1.4}),React.createElement('circle',{cx:18,cy:20,r:1.4}),React.createElement('path',{d:'M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 7H6.2'})),
             cantidadItems>0?formatoCLP(totalCarrito):'Carrito',
@@ -1072,7 +1072,7 @@ function MarketPublico(){
     var listaMarcas=Object.keys(marcas).sort(function(a,b){return marcas[b]-marcas[a];}).slice(0,8);
     var nOf=enRubro.filter(function(p){return +p.precio_antes>+p.precio;}).length;
     var ORD=[['relevantes','Más relevantes'],['vendidos','Más vendidos'],['menor','Menor precio'],['mayor','Mayor precio'],['descuento','Mayor descuento']];
-    var titulo=rubroActivo==='todos'?(qb?'“'+busca.trim()+'”':'Todos los productos'):nomRubro((rubros.find(function(r){return String(r.id)===String(rubroActivo);})||{}).nombre);
+    var titulo=rubroActivo==='todos'?(fOferta&&!qb?'Ofertas':qb?'“'+busca.trim()+'”':'Todos los productos'):nomRubro((rubros.find(function(r){return String(r.id)===String(rubroActivo);})||{}).nombre);
     function sw(on,fn,t,sub){return E('button',{type:'button',className:'pm-sw'+(on?' on':''),onClick:fn},E('span',{className:'tx'},E('b',null,t),sub&&E('small',null,sub)),E('span',{className:'tg'},E('i')));}
     function aplicarPrecio(){var mn=+String(pMin).replace(/\D/g,'')||null,mx=+String(pMax).replace(/\D/g,'')||null;if(!mn&&!mx){setFPrecio(null);return;}setFPrecio({min:mn,max:mx,txt:mn&&mx?formatoCLP(mn)+' a '+formatoCLP(mx):mn?'Desde '+formatoCLP(mn):'Hasta '+formatoCLP(mx)});}
     var lateral=E('div',{className:'pm-side'},
@@ -1104,7 +1104,7 @@ function MarketPublico(){
           lateral),
         E('div',{style:{minWidth:0}},
           E('div',{className:'pm-lst-top'},
-            E('div',{className:'pm-lst-mob'},E('h2',{className:'pm-lst-t'},titulo),E('div',{className:'pm-lst-n'},lista.length+' resultado'+(lista.length!==1?'s':''))),
+            E('div',{className:'pm-lst-mob'},E('input',{className:'pm-search',style:{width:'100%',marginBottom:14,boxSizing:'border-box'},value:busca,placeholder:'Buscar productos, marcas y más…',onChange:function(e){setBusca(e.target.value);}}),E('h2',{className:'pm-lst-t'},titulo),E('div',{className:'pm-lst-n'},lista.length+' resultado'+(lista.length!==1?'s':''))),
             E('div',{className:'pm-chips'},
               fOferta&&E('button',{type:'button',onClick:function(){setFOferta(false);}},'En oferta ✕'),
               fStock&&E('button',{type:'button',onClick:function(){setFStock(false);}},'Con stock ✕'),
