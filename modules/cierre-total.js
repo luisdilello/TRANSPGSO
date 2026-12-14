@@ -334,32 +334,45 @@ function CierreTotal(p){
     abre.chk?h('div',null,chk.map(function(k){return h('div',{key:k.k,style:{display:'flex',gap:10,alignItems:'flex-start',padding:'7px 0',borderBottom:'1px dashed rgba(200,168,75,.2)'}},
       h('span',{className:'ct-tag',style:{color:colN[k.niv],borderColor:colN[k.niv],minWidth:64,textAlign:'center',marginTop:1}},txtN[k.niv]),
       h('div',{style:{minWidth:0}},h('div',{style:{fontWeight:800,fontSize:12.5}},k.tit),k.det?h('div',{style:{fontSize:11.5,color:SUAVE,overflowWrap:'anywhere'}},k.det):null));})):null);
-  var lin=function(t,v,o){o=o||{};return h('div',{key:t,style:{display:'flex',justifyContent:'space-between',gap:12,alignItems:'baseline',padding:o.tot?'8px 0 4px':'4px 0',borderTop:o.tot?'1px solid '+BD:'none',fontWeight:o.tot?800:500}},
-    h('div',{style:{minWidth:0}},h('span',{style:{fontSize:o.big?15:13}},t),o.sub?h('div',{style:{fontSize:11.5,color:SUAVE,fontWeight:500}},o.sub):null),
-    h('span',{style:{fontFamily:'JetBrains Mono,monospace',whiteSpace:'nowrap',fontSize:o.big?18:13,color:o.col||(v<0?ROJO:TXT)}},(v>0&&o.signo?'+':'')+$$(v)));};
-  var simpleEl=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'¿CUÁNTO GANASTE EN '+nomMes(mes).toUpperCase()+'?'),h('span',null,'todo explicado en simple, sin IVA')),
+  // 14-12-2026: bloque "¿Cuánto ganaste?" con estilo moderno (DM Sans, cifras tabulares, barras de proporción).
+  var FS='"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif';
+  var money=function(v){return $$(v);};
+  var maxIn=Math.max(1,c.ingresos+c.sinCli+Math.abs(Math.min(0,c.ajCli||0)));var maxOut=Math.max(1,c.egresos);
+  var item=function(t,v,o){o=o||{};var base=o.out?maxOut:maxIn;var w=Math.min(100,Math.abs(v)/base*100);var neg=v<0;
+    return h('div',{key:t,style:{padding:'11px 0',borderBottom:'1px solid rgba(43,46,32,.06)'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,alignItems:'baseline'}},
+        h('div',{style:{minWidth:0}},h('div',{style:{fontSize:14,fontWeight:600,color:'#23261b'}},t),o.sub?h('div',{style:{fontSize:12,color:'#8a8c7d',marginTop:2}},o.sub):null),
+        h('div',{style:{fontSize:15,fontWeight:700,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap',color:neg?'#c2473a':'#23261b'}},(neg?'− ':'')+money(Math.abs(v)))),
+      h('div',{style:{height:5,borderRadius:99,background:'rgba(43,46,32,.06)',marginTop:8,overflow:'hidden'}},h('div',{style:{height:'100%',width:w+'%',borderRadius:99,background:o.col||(neg?'#f0a59a':'#7cc9a0')}})));};
+  var panel=function(tit,acc,bg,hijos,totT,totV){return h('div',{style:{background:bg,borderRadius:18,padding:'16px 18px 14px',minWidth:0,border:'1px solid rgba(43,46,32,.06)'}},
+      h('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:4}},h('span',{style:{width:8,height:8,borderRadius:99,background:acc}}),h('span',{style:{fontSize:12,fontWeight:700,color:'#6b6e5f',letterSpacing:.3}},tit)),
+      hijos,
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',paddingTop:12}},h('span',{style:{fontSize:14,fontWeight:700,color:'#23261b'}},totT),h('span',{style:{fontSize:20,fontWeight:800,fontVariantNumeric:'tabular-nums',color:acc}},money(totV))));};
+  var gana=c.resultado>=0,pesos=Math.round((c.margen||0)*100);
+  var simpleEl=h('div',{className:'ct-card',style:{fontFamily:FS,padding:'20px 20px 16px',borderRadius:22}},
+    h('div',{style:{display:'flex',flexWrap:'wrap',gap:16,alignItems:'center',justifyContent:'space-between',padding:'18px 22px',borderRadius:18,marginBottom:16,
+        background:gana?'linear-gradient(135deg,#e9f7ef,#d6f0e1)':'linear-gradient(135deg,#fdeeee,#f9dcd8)',border:'1px solid '+(gana?'#bfe5cf':'#f0c4bd')}},
+      h('div',{style:{minWidth:0}},
+        h('div',{style:{fontSize:13,fontWeight:600,color:gana?'#2f7a52':'#a23b30'}},(gana?'Ganaste':'Perdiste')+' en '+nomMes(mes)),
+        h('div',{style:{fontSize:'clamp(30px,5vw,44px)',fontWeight:800,letterSpacing:-1,lineHeight:1.1,fontVariantNumeric:'tabular-nums',color:gana?'#1f6b45':'#a23b30'}},money(Math.abs(c.resultado))),
+        h('div',{style:{fontSize:13,color:'#5d6152',marginTop:4}},gana?'De cada $100 que cobraste, te quedaron $'+pesos+'.':'Gastaste más de lo que ganaste por trabajar.')),
+      h('div',{style:{display:'flex',gap:10,flexWrap:'wrap'}},
+        h('div',{style:{background:'rgba(255,255,255,.7)',borderRadius:14,padding:'10px 14px',minWidth:150}},h('div',{style:{fontSize:11.5,color:'#7a7d6a',fontWeight:600}},'PPM del mes'),h('div',{style:{fontSize:17,fontWeight:700,fontVariantNumeric:'tabular-nums',color:'#c2473a'}},'− '+money(c.ppm)),h('div',{style:{fontSize:11,color:'#8a8c7d'}},'adelanto de renta, vuelve en abril')),
+        h('div',{style:{background:'#fff',borderRadius:14,padding:'10px 14px',minWidth:150,boxShadow:'0 6px 16px -10px rgba(0,0,0,.25)'}},h('div',{style:{fontSize:11.5,color:'#7a7d6a',fontWeight:600}},'Te queda después del PPM'),h('div',{style:{fontSize:20,fontWeight:800,fontVariantNumeric:'tabular-nums',color:c.resultado-c.ppm>=0?'#1f6b45':'#a23b30'}},money(c.resultado-c.ppm))))),
     h('div',{className:'ct-grid2'},
-      h('div',null,
-        h('div',{style:{fontSize:10.5,letterSpacing:1.3,fontWeight:800,color:SUAVE,textTransform:'uppercase',margin:'2px 0 4px'}},'Lo que entró por tu trabajo'),
-        lin('Envíos cobrados a clientes',c.netoCli,{sub:c.cli.reduce(function(a,x){return a+x.fact;},0).toLocaleString('es-CL')+' envíos de '+c.cli.length+' clientes'}),
-        c.ajCli?lin('Devoluciones de meses ya cobrados',c.ajCli,{sub:'envíos cobrados antes que después se devolvieron'}):null,
-        c.retCobro?lin('Retiros cobrados',c.retCobro):null,
-        c.sinCli?lin('Siniestros que les descontaste a clientes',-c.sinCli,{sub:'paquetes perdidos que les reconociste'}):null,
-        (c.consumo+c.sinMen+c.multas)?lin('Descuentos a mensajeros que vuelven a ti',c.consumo+c.sinMen+c.multas,{sub:'consumo del local '+$$(c.consumo)+' · siniestros '+$$(c.sinMen)+' · multas '+$$(c.multas)}):null,
-        lin('Total que ganaste por trabajar',c.ingresos,{tot:1})),
-      h('div',null,
-        h('div',{style:{fontSize:10.5,letterSpacing:1.3,fontWeight:800,color:SUAVE,textTransform:'uppercase',margin:'2px 0 4px'}},'Lo que te costó'),
-        lin('Pago a mensajeros por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas hechas en los días del mes'}),
-        c.extras?lin('Extras a mensajeros',-c.extras,{sub:'periferia, retiros, premios, comisiones'}):null,
-        c.oper?lin('Operadores de teletrabajo',-c.oper):null,
-        lin('Gastos fijos',-c.fijNeto,{sub:'arriendo, sueldos, servicios, créditos'}),
-        (c.varNeto+c.gNeto)?lin('Otros gastos del mes',-(c.varNeto+c.gNeto)):null,
-        lin('Total que gastaste',-c.egresos,{tot:1}))),
-    h('div',{style:{marginTop:14,padding:'14px 16px',borderRadius:14,background:c.resultado>=0?'#eef8f1':'#fdf0ee',border:'1px solid '+(c.resultado>=0?'#9fd3b2':'#e8b4ac')}},
-      lin(c.resultado>=0?'Ganancia del mes':'Pérdida del mes',c.resultado,{big:1,col:c.resultado>=0?VERDE:ROJO,sub:'lo que ganaste por trabajar menos lo que gastaste · de cada $100 que cobras te quedan $'+Math.round((c.margen||0)*100)}),
-      lin('PPM (adelanto del impuesto a la renta)',-c.ppm,{sub:'se paga cada mes en el F29 y se descuenta del impuesto anual en abril'}),
-      lin('Te queda después del PPM',c.resultado-c.ppm,{tot:1,col:c.resultado-c.ppm>=0?VERDE:ROJO})),
-    h('div',{style:{fontSize:11.5,color:SUAVE,marginTop:10}},'El IVA no aparece aquí porque no es tuyo: lo cobras para el SII y se lo entregas en el F29 (abajo, en Impuestos). El pago a mensajeros se cuenta por los días del mes: una semana partida entre dos meses se reparte según las entregas de cada día.'));
+      panel('Lo que entró por tu trabajo','#2f9e6a','#f6fbf8',[
+        item('Envíos cobrados a clientes',c.netoCli,{sub:c.cli.reduce(function(a,x){return a+x.fact;},0).toLocaleString('es-CL')+' envíos · '+c.cli.length+' clientes'}),
+        c.ajCli?item('Devoluciones de meses ya cobrados',c.ajCli,{sub:'envíos cobrados antes y devueltos después'}):null,
+        c.retCobro?item('Retiros cobrados',c.retCobro):null,
+        c.sinCli?item('Siniestros descontados a clientes',-c.sinCli,{sub:'paquetes perdidos que les reconociste'}):null,
+        (c.consumo+c.sinMen+c.multas)?item('Descuentos a mensajeros',c.consumo+c.sinMen+c.multas,{sub:'consumo del local, siniestros y multas'}):null],'Total que entró',c.ingresos),
+      panel('Lo que te costó','#d0604f','#fdf8f6',[
+        item('Pago a mensajeros por entregas',-c.pagoEntregas,{out:1,sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas en los días del mes'}),
+        c.extras?item('Extras a mensajeros',-c.extras,{out:1,sub:'periferia, retiros, premios, comisiones'}):null,
+        c.oper?item('Operadores de teletrabajo',-c.oper,{out:1}):null,
+        item('Gastos fijos',-c.fijNeto,{out:1,sub:'arriendo, sueldos, servicios, créditos'}),
+        (c.varNeto+c.gNeto)?item('Otros gastos del mes',-(c.varNeto+c.gNeto),{out:1}):null],'Total que salió',c.egresos)),
+    h('div',{style:{fontSize:12,color:'#8a8c7d',marginTop:12,lineHeight:1.5}},'Montos sin IVA: el IVA lo cobras para el SII y se lo entregas en el F29 (más abajo). Las semanas de mensajeros que cruzan dos meses se reparten según las entregas de cada día.'));
   var avisos=[];if(c.faltan)avisos.push(c.faltan+' semana(s) sin resumen del Archivo de Pago: ábrelas en el Archivo de Pago para que el pago quede exacto, o escribe el monto a mano.');
 
   var avisoEl=avisos.length?h('div',{className:'ct-card',style:{background:'#fff8e6',borderColor:'#e7c97a',padding:'10px 14px'}},avisos.map(function(a,i){return h('div',{key:i,style:{fontSize:12.5,color:'#7a5a10',fontWeight:700,padding:'2px 0'}},a);})):null;
