@@ -639,6 +639,7 @@ function MarketPublico(){
     var dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+b.height/2-(a.top+a.height/2);
     c.animate([{transform:'translate(0,0) scale(1) rotate(0)',opacity:1},{transform:'translate('+dx*.5+'px,'+(dy*.5-120)+'px) scale(.55) rotate(-12deg)',opacity:1,offset:.55},{transform:'translate('+dx+'px,'+dy+'px) scale(.08) rotate(-30deg)',opacity:.3}],{duration:750,easing:'cubic-bezier(.5,0,.2,1)'}).onfinish=function(){c.remove();cart.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:320});};}catch(x){}}
   var CSS_PM=''+
+  'body{overflow-x:clip!important;overflow-y:visible!important}'+ // body con overflow-x:hidden anulaba las barras fijas (sticky)
   '.pm{--oro:#e8c766;--oro2:#C8A84B;--bg:#0c0e09;--panel:rgba(255,255,255,.045);--linea:rgba(232,199,102,.18);background:var(--bg);color:#f1ecda}'+
   '.pm-grid-bg{background-image:linear-gradient(rgba(232,199,102,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(232,199,102,.06) 1px,transparent 1px);background-size:44px 44px}'+
   '.pm-wrap{max-width:1140px;margin:0 auto;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}'+
