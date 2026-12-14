@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detalle de cobro · TransPgso</title>
+<meta property="og:title" content="Detalle de cobro · TransPgso">
+<meta property="og:description" content="Detalle de los envíos y el total a pagar del período.">
+<meta name="robots" content="noindex">
+<style>body{margin:0;font-family:Arial,sans-serif;background:#f9f6ee;color:#2b2e20;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}</style>
+</head><body><div id="m">Cargando el detalle de cobro…</div>
+<script>
+// 14-12-2026: enlace que se envía por WhatsApp al cliente. El documento (el mismo "Detalle de cobro"
+// del sistema) está guardado como archivo en el storage público "cobros-detalle" con un nombre aleatorio.
+(function(){
+  var d=new URLSearchParams(location.search).get('d')||'';
+  if(!/^[a-zA-Z0-9_-]{16,80}$/.test(d)){document.getElementById('m').textContent='Enlace no válido.';return;}
+  fetch('https://tiambblslqdloeqdbhrs.supabase.co/storage/v1/object/public/cobros-detalle/'+d+'.html?v='+Date.now())
+    .then(function(r){if(!r.ok)throw 0;return r.text();})
+    .then(function(h){document.open();document.write(h);document.close();})
+    .catch(function(){document.getElementById('m').textContent='No encontramos este detalle de cobro. Pide a TransPgso un enlace nuevo.';});
+})();
+</script></body></html>
