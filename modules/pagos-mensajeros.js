@@ -1163,6 +1163,7 @@ function construirHTMLResumenCobros(periodoLabel,resumen,totales){
 // según sus entregas y su tarifa, sin tener que entrar cliente por cliente al Calendario de
 // Cobros (que sigue siendo, sin cambios, donde se emite el Recibo de Cobro oficial).
 // 08-11-2026: Calendario Cobros (antes entrada aparte del menú) vive ahora como vista dentro de Cobros a Clientes (solo Super Admin).
+function huellaEnvios(lista){var hsh=5381,str;(lista||[]).slice().sort(function(a,b){return a.codigo<b.codigo?-1:a.codigo>b.codigo?1:0;}).forEach(function(e){str=e.codigo+':'+e.estado+':'+(e.comuna||'')+':'+(e.peso||0)+':'+(e.seccion||'')+':'+(e.tuvo_siniestro?1:0)+';';for(var i=0;i<str.length;i++)hsh=((hsh<<5)+hsh+str.charCodeAt(i))|0;});return (lista||[]).length+'#'+hsh;}
 function CobrosConCalendario(p){
   var _v=React.useState('cobros'),v=_v[0],setV=_v[1];
   var Cal=window.CalendarioCobros;
@@ -1221,13 +1222,18 @@ function CobrosClientesTab(_ref4){
   var _recE=React.useState(0),recEnv=_recE[0],setRecEnv=_recE[1];
   var _pes=React.useState(null),modPes=_pes[0],setModPes=_pes[1];
 
+  // 14-12-2026: caché de la sesión (sobrevive si la pantalla se vuelve a montar al minimizar o cambiar de pestaña).
+  // Con datos guardados se muestran al instante y se refrescan en segundo plano solo si tienen más de 3 minutos.
+  var CC=window.__cobrosCache=window.__cobrosCache||{env:{},of:{}};
   React.useEffect(function(){
-    var cancelado=false;
-    setCargando(true);
+    var cancelado=false;var kE=periodo.desde+'|'+periodo.hasta;var ce=CC.env[kE];
+    if(ce&&!ce.forzar){setEnvios(ce.data);setCargando(false);if(Date.now()-ce.ts<180000)return function(){cancelado=true;};}
+    else setCargando(true);
     fetchPorDiasParalelo(periodo.desde,periodo.hasta,function(fecha,cursor,limite){
       return db.from('envios').select('id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion').neq('estado','eliminado').eq('fecha',fecha).gt('id',cursor).order('id',{ascending:true}).limit(limite);
     }).then(function(data){
-      if(!cancelado){setEnvios(data||[]);setCargando(false);}
+      CC.env[kE]={data:data||[],ts:Date.now()};
+      if(!cancelado){var prev=ce&&ce.data;var igual=prev&&prev.length===(data||[]).length&&huellaEnvios(prev)===huellaEnvios(data||[]);if(!igual)setEnvios(data||[]);setCargando(false);}
     }).catch(function(e){console.warn('Error cargando envíos para Cobros a Clientes:',e.message);if(!cancelado)setCargando(false);});
     return function(){cancelado=true;};
   },[periodo.desde,periodo.hasta,recEnv]);
@@ -1277,17 +1283,25 @@ function CobrosClientesTab(_ref4){
     return generarReciboCobro(nombre,enviosDeNombre(nombre),periodo.label,cliDataDe(nombre),undefined,undefined,'calculo','Detalle de Cobro',undefined,rangoCobro)
       .then(function(res){return res&&res.calculo?Object.assign({},res.calculo,{ajusteAutoDetalle:res.ajusteAutoDetalle||[]}):null;});
   }
+  // Huella de lo que entra al cálculo de un cliente: sus envíos (código, estado, comuna, peso, sección), su tarifa y el período.
+  // Si la huella no cambió, se usa el resultado ya calculado: no se vuelve a calcular al minimizar o volver a la pantalla.
+  function huellaCliente(nombre){var cd=cliDataDe(nombre);var sec=tarifasSeccionPorCliente[nombre]||{};
+    return periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+huellaEnvios(enviosDeNombre(nombre));}
   React.useEffect(function(){
-    if(cargando)return;var vivo=true;setOficial({});
-    var nombres=resumen.filter(function(r){return r.total>0;}).map(function(r){return r.nombre;});var i=0,hechos=0;
-    function sig(){if(!vivo||i>=nombres.length)return Promise.resolve();var n=nombres[i++];
-      return calcularOficial(n).then(function(c){if(!vivo)return;hechos++;setOfProg(hechos<nombres.length?hechos+' de '+nombres.length:'');setOficial(function(o){var x=Object.assign({},o);x[n]=c||{error:true};return x;});},
-        function(){if(!vivo)return;hechos++;setOficial(function(o){var x=Object.assign({},o);x[n]={error:true};return x;});}).then(sig);}
-    setOfProg(nombres.length?'0 de '+nombres.length:'');
+    if(cargando)return;var vivo=true;
+    var nombres=resumen.filter(function(r){return r.total>0;}).map(function(r){return r.nombre;});
+    var listos={},pend=[];nombres.forEach(function(n){var k=periodo.desde+'|'+periodo.hasta+'|'+n;var c=CC.of[k];var fp=huellaCliente(n);if(c&&c.fp===fp&&c.res&&!c.res.error)listos[n]=c.res;else pend.push({n:n,k:k,fp:fp});});
+    setOficial(function(o){var x={};nombres.forEach(function(n){if(listos[n])x[n]=listos[n];else if(o[n]&&!o[n].error)x[n]=o[n];});return x;});
+    if(!pend.length){setOfProg('');return function(){vivo=false;};}
+    var i=0,hechos=0;
+    function sig(){if(!vivo||i>=pend.length)return Promise.resolve();var p=pend[i++];
+      return calcularOficial(p.n).then(function(c){hechos++;if(c)CC.of[p.k]={fp:p.fp,res:c};if(!vivo)return;setOfProg(hechos<pend.length?hechos+' de '+pend.length:'');setOficial(function(o){var x=Object.assign({},o);x[p.n]=c||{error:true};return x;});},
+        function(){if(!vivo)return;hechos++;setOficial(function(o){var x=Object.assign({},o);x[p.n]={error:true};return x;});}).then(sig);}
+    setOfProg('0 de '+pend.length);
     Promise.all([sig(),sig(),sig()]);
     return function(){vivo=false;};
   },[cargando,envios,clientes,tarifasSeccionPorCliente,ofTick]);
-  function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c)setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});});}
+  function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c){CC.of[periodo.desde+'|'+periodo.hasta+'|'+nombre]={fp:huellaCliente(nombre),res:c};setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});}});}
   React.useEffect(function(){var vivo=true;
     db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});
     return function(){vivo=false;};
@@ -1609,7 +1623,7 @@ function CobrosClientesTab(_ref4){
       h('div',{style:{display:'inline-flex',gap:2,padding:3,borderRadius:10,background:'rgba(43,46,32,.07)'}},[['tarjetas','Tarjetas'],['tabla','Tabla']].map(function(o){var a=vistaC===o[0];return h('button',{key:o[0],type:'button',onClick:function(){setVistaC(o[0]);},style:{padding:'6px 12px',borderRadius:8,border:'none',cursor:'pointer',fontWeight:800,fontSize:12,background:a?'#fff':'transparent',boxShadow:a?'0 2px 6px rgba(0,0,0,.1)':'none'}},o[1]);})),
       h('div',{style:{flex:1}}),
       descargandoZip?h('span',{style:{fontSize:11.5,color:'var(--text-soft)'}},'Generando '+zipProgreso+'…'):null,
-      h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){setRecEnv(function(x){return x+1;});setOfTick(function(x){return x+1;});db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r2){var m={};(r2.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});},style:{padding:'8px 14px'}},'Actualizar'),
+      h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){var kE=periodo.desde+'|'+periodo.hasta;if(CC.env[kE])CC.env[kE].forzar=true;Object.keys(CC.of).forEach(function(k){if(k.indexOf(kE+'|')===0)delete CC.of[k];});setRecEnv(function(x){return x+1;});setOfTick(function(x){return x+1;});db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r2){var m={};(r2.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});},style:{padding:'8px 14px'}},'Actualizar'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){setModPes({txt:'',tipo:'18',busy:false,res:null});},style:{padding:'8px 14px'}},'Marcar pesados'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarPDF,style:{padding:'8px 14px'}},'Exportar PDF'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarHTML,style:{padding:'8px 14px'}},'Exportar HTML'),
