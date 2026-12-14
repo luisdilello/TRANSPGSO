@@ -1954,185 +1954,119 @@ function PagoSemanalLazy(props){
   React.useEffect(function(){if(!listo)loadScriptOnce('pago-semanal','modules/pago-semanal.js').then(function(){setListo(true);}).catch(function(){props.toast&&props.toast('No se pudo cargar Pago Semanal');});},[]);
   return listo?React.createElement(window.__pagoSemanal.PagoSemanal,props):React.createElement('div',{className:'info-banner',style:{margin:'0 20px'}},'Cargando...');
 }
+// 14-12-2026: PAGO DE OPERADORES por incidencias. Los operadores ya no ganan por firma: ganan un monto fijo por cada
+// incidencia que reportaron y que terminó en MULTA (incidencias.estado='multa', comision_operador = quien la reportó).
+// El valor por incidencia vive en configuracion.comision_incidencia (lo usa clasificar_incidencia al aprobar la multa) y
+// se puede cambiar aquí. El sueldo base mensual de Hiram y Liz sigue en soporte_firmas.sueldo.
 function SoporteFirmasTab(props){
-  var mensajeros=props.mensajeros||[], toast=props.toast;
-  var hoy=fechaHoyCL();
-  var _ops=React.useState(null); var ops=_ops[0]; var setOps=_ops[1];
-  var _per=React.useState(function(){return mesPagoDe(hoy,0);}); var periodo=_per[0]; var setPeriodo=_per[1];
-  var _cnt=React.useState(null); var conteo=_cnt[0]; var setConteo=_cnt[1];
-  var _hist=React.useState([]); var hist=_hist[0]; var setHist=_hist[1];
-  var _dirty=React.useState({}); var dirty=_dirty[0]; var setDirty=_dirty[1];
-  var _agregar=React.useState({}); var agregar=_agregar[0]; var setAgregar=_agregar[1];
-  // 11-11-2026: comisión por incidencias reportadas que fueron a descuento (Banco de incidencias).
-  var _com=React.useState([]); var comisiones=_com[0]; var setComisiones=_com[1];
-
-  function cargarOps(){db.from('soporte_firmas').select('*').eq('activo',true).order('operador').then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);setOps([]);return;}setOps(r.data||[]);});}
+  var toast=props.toast,h=React.createElement,hoy=fechaHoyCL();
+  var _per=React.useState(function(){return mesPagoDe(hoy,0);}),periodo=_per[0],setPeriodo=_per[1];
+  var _ops=React.useState(null),ops=_ops[0],setOps=_ops[1];
+  var _inc=React.useState(null),inc=_inc[0],setInc=_inc[1];
+  var _val=React.useState(null),valor=_val[0],setValor=_val[1];var _valE=React.useState(''),valorEd=_valE[0],setValorEd=_valE[1];
+  var _hist=React.useState([]),hist=_hist[0],setHist=_hist[1];
+  var _ab=React.useState({}),abierto=_ab[0],setAbierto=_ab[1];
+  var _dirty=React.useState({}),dirty=_dirty[0],setDirty=_dirty[1];
+  var _conf=React.useState(null),confirmar=_conf[0],setConfirmar=_conf[1];
   function cargarHist(){db.from('soporte_firmas_pagos').select('*').order('created_at',{ascending:false}).limit(30).then(function(r){setHist((r&&r.data)||[]);});}
-  React.useEffect(function(){cargarOps();cargarHist();},[]);
   React.useEffect(function(){
-    if(!periodo.desde||!periodo.hasta)return;
-    db.from('reportes_operador').select('id,fecha,codigo,comision_operador,comision_monto').eq('a_descuento',true).not('comision_operador','is',null).gte('fecha',periodo.desde).lte('fecha',periodo.hasta).limit(5000)
-      .then(function(r){setComisiones((r&&r.data)||[]);});
+    db.from('soporte_firmas').select('*').eq('activo',true).order('operador').then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);setOps([]);return;}setOps(r.data||[]);});
+    db.from('configuracion').select('valor').eq('clave','comision_incidencia').maybeSingle().then(function(r){var v=r&&r.data?+r.data.valor:300;setValor(isFinite(v)?v:300);setValorEd(String(isFinite(v)?v:300));});
+    cargarHist();
+  },[]);
+  React.useEffect(function(){setInc(null);
+    db.from('incidencias').select('id,fecha,mensajero,motivo,monto,comision_operador,comision_monto,aprobado_at').eq('estado','multa').not('comision_operador','is',null).gte('fecha',periodo.desde).lte('fecha',periodo.hasta).order('fecha',{ascending:true}).limit(5000)
+      .then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);setInc([]);return;}setInc(r.data||[]);});
   },[periodo.desde,periodo.hasta]);
-  React.useEffect(function(){
-    if(!periodo.desde||!periodo.hasta)return;
-    setConteo(null);
-    // paginado: el RPC devuelve máx. 1000 filas por llamada (mensajero x día de un mes completo lo supera)
-    (function todo(){var out=[];function pag(d){return db.rpc('entregados_por_mensajero_dia',{p_desde:periodo.desde,p_hasta:periodo.hasta}).range(d,d+999).then(function(r){if(r.error)return r;out=out.concat(r.data||[]);return (r.data||[]).length===1000?pag(d+1000):{data:out};});}return pag(0);})().then(function(r){
-      if(r.error){toast&&toast('Error contando entregas: '+r.error.message);setConteo([]);return;}
-      setConteo(r.data||[]);
-    });
-  },[periodo.desde,periodo.hasta]);
+  var primer=function(n){return String(n||'').trim().toUpperCase().split(/\s+/)[0];};
+  function guardarValor(){var v=Math.max(0,Math.round(+String(valorEd).replace(/[^\d]/g,'')||0));
+    db.from('configuracion').upsert({clave:'comision_incidencia',valor:v,updated_at:new Date().toISOString()},{onConflict:'clave'}).then(function(r){
+      if(r.error){toast&&toast('No se guardó: '+r.error.message);return;}
+      setValor(v);setValorEd(String(v));
+      // las multas del período que aún no se pagan toman el valor nuevo
+      var ids=(inc||[]).map(function(x){return x.id;});
+      if(!ids.length){toast&&toast('Valor por incidencia: $'+v.toLocaleString('es-CL'));return;}
+      db.from('incidencias').update({comision_monto:v}).in('id',ids).then(function(u){
+        if(u.error){toast&&toast('Valor guardado, pero no se actualizaron las multas del período: '+u.error.message);return;}
+        setInc((inc||[]).map(function(x){return Object.assign({},x,{comision_monto:v});}));toast&&toast('Valor por incidencia: $'+v.toLocaleString('es-CL')+' (aplicado a las multas del período)');});
+    });}
+  function setSueldo(op,v){setOps(function(p){return p.map(function(o){return o.id===op.id?Object.assign({},o,{sueldo:v}):o;});});setDirty(Object.assign({},dirty,{[op.id]:true}));}
+  function guardarSueldo(op){db.from('soporte_firmas').update({sueldo:+op.sueldo||0,updated_at:new Date().toISOString()}).eq('id',op.id).then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);return;}var d=Object.assign({},dirty);delete d[op.id];setDirty(d);toast&&toast('Sueldo guardado');});}
 
-  function semanaDe(dia){var d=new Date(dia+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return fechaISO(d);}
-  function calcular(op){
-    var set={};(op.mensajeros||[]).forEach(function(n){set[normNombreTarifa(n)]=true;});
-    var porSemana={},porMens={},porSemMens={},total=0;
-    (conteo||[]).forEach(function(r){
-      var k=normNombreTarifa(r.mensajero);if(!set[k])return;
-      var n=+r.n||0;total+=n;
-      var w=semanaDe(r.dia);porSemana[w]=(porSemana[w]||0)+n;
-      porMens[k]=(porMens[k]||0)+n;
-      var sm=porSemMens[w]||(porSemMens[w]={});sm[k]=(sm[k]||0)+n;
-    });
-    var tarifa=+op.tarifa_firma||0,sueldo=+op.sueldo||0;
-    var pn=String(op.operador||'').trim().toUpperCase().split(/\s+/)[0];
-    var mis=comisiones.filter(function(x){return String(x.comision_operador||'').trim().toUpperCase().split(/\s+/)[0]===pn;});
-    var comM=mis.reduce(function(a,x){return a+(+x.comision_monto||0);},0);
-    return{firmas:total,porSemana:porSemana,porMens:porMens,porSemMens:porSemMens,monto:total*tarifa,sueldo:sueldo,comN:mis.length,comM:comM,total:total*tarifa+sueldo+comM,tarifa:tarifa};
-  }
-  function setCampo(op,campo,valor){
-    setOps(function(prev){return prev.map(function(o){return o.id===op.id?Object.assign({},o,{[campo]:valor}):o;});});
-    setDirty(function(prev){return Object.assign({},prev,{[op.id]:true});});
-  }
-  function guardarOp(op){
-    db.from('soporte_firmas').update({sueldo:+op.sueldo||0,tarifa_firma:+op.tarifa_firma||0,mensajeros:op.mensajeros||[],updated_at:new Date().toISOString()}).eq('id',op.id).then(function(r){
-      if(r.error){toast&&toast('Error: '+r.error.message);return;}
-      setDirty(function(prev){var n=Object.assign({},prev);delete n[op.id];return n;});
-      toast&&toast('Guardado '+op.operador);
-    });
-  }
-  function registrarPago(op){
-    var c=calcular(op);
-    if(!window.confirm('Registrar pago a '+op.operador+' del '+periodo.desde+' al '+periodo.hasta+'?\n\n'+c.firmas+' firmas x $'+c.tarifa+' = $'+Math.round(c.monto).toLocaleString('es-CL')+'\nSueldo: $'+Math.round(c.sueldo).toLocaleString('es-CL')+(c.comN?'\nComisión incidencias: '+c.comN+' = $'+Math.round(c.comM).toLocaleString('es-CL'):'')+'\nTotal: $'+Math.round(c.total).toLocaleString('es-CL')))return;
-    db.from('soporte_firmas_pagos').insert({operador:op.operador,desde:periodo.desde,hasta:periodo.hasta,firmas:c.firmas,tarifa_firma:c.tarifa,monto_firmas:c.monto,sueldo:c.sueldo,total:c.total,detalle:{porSemana:c.porSemana,porMensajero:c.porMens,comisionIncidencias:{cantidad:c.comN,monto:c.comM}}}).then(function(r){
-      if(r.error){toast&&toast('Error: '+r.error.message);return;}
-      toast&&toast('Pago registrado');cargarHist();
-    });
-  }
-  function reciboPago(op){
-    var c=calcular(op);var w=window.open('','_blank');
-    var e=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
-    var f=function(n){return '$'+Math.round(n||0).toLocaleString('es-CL');};
-    var d2=function(iso){return iso.split('-').reverse().join('-');};
-    var sec=function(n,t,html){return '<div class="sec"><h2>'+n+'. '+e(t)+'</h2>'+html+'</div>';};
-    var tabla=function(cols,filas,tot){return '<table class="tabla"><thead><tr>'+cols.map(function(x,i){return '<th'+(i>0?' style="text-align:right"':'')+'>'+e(x)+'</th>';}).join('')+'</tr></thead><tbody>'
-      +filas.map(function(r){return '<tr>'+r.map(function(x,i){return '<td'+(i>0?' style="text-align:right;font-family:JetBrains Mono,monospace"':'')+'>'+x+'</td>';}).join('')+'</tr>';}).join('')
-      +(tot?'<tr>'+tot.map(function(x,i){return '<td style="font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B'+(i>0?';text-align:right;font-family:JetBrains Mono,monospace':'')+'">'+x+'</td>';}).join('')+'</tr>':'')+'</tbody></table>';};
-    var mens=(op.mensajeros||[]).map(function(n){return normNombreTarifa(n);});
-    var sems=semanasEntre(periodo.desde,periodo.hasta);
-    var filasSem=sems.map(function(wk){var h=new Date(wk+'T12:00:00');h.setDate(h.getDate()+6);var n=c.porSemana[wk]||0;var st=estadoSem(wk);var sm=c.porSemMens[wk]||{};
-      return ['Del '+d2(wk)+' al '+d2(fechaISO(h))+' <span style="font-size:9px;font-weight:800;color:'+st[1]+';border:1px solid '+st[1]+';border-radius:9px;padding:0 6px;margin-left:6px">'+st[0]+'</span>']
-        .concat(mens.map(function(m){return sm[m]?String(sm[m]):'—';})).concat([n?String(n):'—',n?f(n*c.tarifa):'—']);});
-    var cuerpo='';var nn=1;
-    cuerpo+=sec(nn++,'Extra por firmas · detalle semanal',tabla(['Semana'].concat(mens).concat(['Firmas','Monto']),filasSem,['Total'].concat(mens.map(function(m){return String(c.porMens[m]||0);})).concat([String(c.firmas),f(c.monto)])));
-    cuerpo+=sec(nn++,'Resumen de pago',tabla(['Concepto','Detalle','Monto'],[
-      ['Sueldo base mensual','Mes de pago completo',f(c.sueldo)],
-      ['Extra por firmas',c.firmas.toLocaleString('es-CL')+' firmas × '+f(c.tarifa),f(c.monto)]].concat(c.comN?[['Comisión por incidencias reportadas',c.comN+' incidencia'+(c.comN!==1?'s':'')+' a descuento',f(c.comM)]]:[]),['Total a pagar','',f(c.total)]));
-    var abiertas=sems.filter(function(wk){return estadoSem(wk)[0]!=='Cerrada';}).length;
-    cuerpo+='<div class="resultado" style="border-color:#2E7D32;background:#F1F8F2"><div class="gr" style="color:#2E7D32">'+f(c.total)+'</div><div class="dt"><b>Total a pagar a '+e(op.operador)+'</b><br>Mes de pago '+e(periodo.mes||'')+' · semanas del '+d2(periodo.desde)+' al '+d2(periodo.hasta)+(abiertas?'<br>Incluye '+abiertas+' semana(s) aún no cerrada(s): el extra puede aumentar al cierre.':'')+'</div></div>';
-    loadScriptOnce('doc-pdf','modules/doc-pdf.js').then(function(){var D=window.__docPDF;
-      D.abrir(w,D.documentoHTML({tipo:'RECIBO DE PAGO',folio:'SF-'+periodo.hasta.slice(0,7).replace('-','')+'-'+String(op.operador||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:d2(fechaHoyCL()),
-        titulo:'Recibo de pago — Soporte por firmas',subtitulo:'Mes de pago '+(periodo.mes||(d2(periodo.desde)+' al '+d2(periodo.hasta))),
-        metaPares:[['Operador(a)',op.operador],['Cargo','Operador(a) de teletrabajo · Soporte Firmas'],['Período','Semanas del '+d2(periodo.desde)+' al '+d2(periodo.hasta),2],['Mensajeros asignados',(op.mensajeros||[]).join(', '),2],['Sueldo base mensual',f(c.sueldo)],['Tarifa por firma',f(c.tarifa)]],
-        cuerpo:cuerpo,firmas:['TransPgso SpA · Empleador',op.operador+' · Recibí conforme'],
-        cierre:'Cada firma corresponde a una pieza entregada (estado Entregado, fecha real de entrega) por los mensajeros asignados. Las semanas van de lunes a domingo y pertenecen al mes en que terminan.',
-        nombreArchivo:'Recibo_Soporte_Firmas_'+op.operador+'_'+periodo.desde+'_al_'+periodo.hasta}));
-    }).catch(function(){try{w&&w.close();}catch(x){}toast&&toast('No se pudo generar el recibo');});
-  }
-  function exportar(){
-    var hojas=(ops||[]).map(function(op){
-      var c=calcular(op);
-      var rows=semanasEntre(periodo.desde,periodo.hasta).map(function(w){var h=new Date(w+'T12:00:00');h.setDate(h.getDate()+6);var n=c.porSemana[w]||0;return['Del '+w.split('-').reverse().join('-')+' al '+fechaISO(h).split('-').reverse().join('-'),n,c.tarifa,n*c.tarifa];});
-      rows.push(['Sueldo base mensual','','',c.sueldo]);
-      if(c.comN)rows.push(['Comisión por incidencias ('+c.comN+')','','',c.comM]);
-      return{name:op.operador.slice(0,31),headers:['Concepto','Firmas','$ por firma','Monto'],rows:rows,totalsRow:['TOTAL',c.firmas,'',c.total]};
-    });
-    exportToExcel('Soporte_Firmas_'+periodo.desde+'_al_'+periodo.hasta,hojas);
-  }
-
-  var activosNombres=mensajeros.filter(function(m){return m.activo!==false;}).map(function(m){return normNombreTarifa(m.nombre);}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();
-  var inp={padding:'5px 8px',borderRadius:6,border:'1px solid var(--border)',fontFamily:'JetBrains Mono',fontSize:12,textAlign:'right',outline:'none',background:'var(--cream)',width:100};
+  // personas: operadores con sueldo + quien tenga comisiones en el período
+  var personas=[];var idx={};
+  (ops||[]).forEach(function(o){var k=primer(o.operador);idx[k]={k:k,nombre:o.operador,op:o,lista:[]};personas.push(idx[k]);});
+  (inc||[]).forEach(function(x){var k=primer(x.comision_operador);if(!idx[k]){idx[k]={k:k,nombre:x.comision_operador,op:null,lista:[]};personas.push(idx[k]);}
+    if(idx[k].nombre.split(/\s+/).length<String(x.comision_operador).split(/\s+/).length)idx[k].nombre=x.comision_operador;idx[k].lista.push(x);});
+  personas.forEach(function(p){p.n=p.lista.length;p.com=p.lista.reduce(function(a,x){return a+(x.comision_monto!=null?+x.comision_monto:(valor||0));},0);p.sueldo=p.op?(+p.op.sueldo||0):0;p.total=p.sueldo+p.com;});
+  personas.sort(function(a,b){return b.total-a.total;});
   var fmt=function(n){return '$'+Math.round(n||0).toLocaleString('es-CL');};
-  var dmyC=function(f){return f?f.slice(8,10)+'-'+f.slice(5,7):'';};
-  var semanas=periodo.desde&&periodo.hasta?semanasEntre(periodo.desde,periodo.hasta):[];
-  var estadoSem=function(w){var h=new Date(w+'T12:00:00');h.setDate(h.getDate()+6);var hs=fechaISO(h);return hs<hoy?['Cerrada','#2e7d4f']:(w<=hoy?['En curso','#c8a84b']:['Pendiente','#9a9a8a']);};
+  var dmy=function(f){return f?f.split('-').reverse().join('-'):'';};
+  var totalGen=personas.reduce(function(a,p){return a+p.total;},0),totalInc=personas.reduce(function(a,p){return a+p.n;},0);
+  var pagadoDe=function(p){return hist.find(function(x){return primer(x.operador)===p.k&&x.desde===periodo.desde&&x.hasta===periodo.hasta;});};
 
-  return React.createElement('div',{style:{padding:'0 20px 20px'}},
-    React.createElement('div',{style:{display:'flex',gap:10,alignItems:'flex-end',flexWrap:'wrap',marginBottom:16}},
-      React.createElement('div',null,React.createElement('label',{className:'form-label'},'Desde'),React.createElement('input',{type:'date',className:'form-input',value:periodo.desde,onChange:function(e){setPeriodo({desde:e.target.value,hasta:periodo.hasta});},style:{margin:0}})),
-      React.createElement('div',null,React.createElement('label',{className:'form-label'},'Hasta'),React.createElement('input',{type:'date',className:'form-input',value:periodo.hasta,onChange:function(e){setPeriodo({desde:periodo.desde,hasta:e.target.value});},style:{margin:0}})),
-      React.createElement('button',{className:'btn-futurista btn-f-ghost',onClick:function(){setPeriodo(mesPagoDe(hoy,0));}},'Mes actual'),
-      React.createElement('button',{className:'btn-futurista btn-f-ghost',onClick:function(){setPeriodo(mesPagoDe(hoy,-1));}},'Mes anterior'),
-      React.createElement('button',{className:'btn-futurista btn-f-ghost',onClick:exportar,disabled:!conteo},'Exportar Excel')
-    ),
-    React.createElement('div',{style:{fontSize:13,color:'var(--text-soft)',margin:'-6px 0 16px'}},periodo.mes?React.createElement('span',null,'Mes de pago ',React.createElement('b',{style:{color:'var(--dark)'}},periodo.mes.charAt(0).toUpperCase()+periodo.mes.slice(1)),' · semanas del '+dmyC(periodo.desde)+' al '+dmyC(periodo.hasta)+'. Sueldo mensual una vez; el extra por firmas se cierra semana a semana.'):'Período personalizado del '+dmyC(periodo.desde)+' al '+dmyC(periodo.hasta)+'.'),
-    ops===null?React.createElement('div',{className:'info-banner'},'Cargando...'):
-    ops.length===0?React.createElement('div',{className:'info-banner'},'Sin operadoras configuradas.'):
-    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,520px),1fr))',gap:24,marginBottom:24}},
-      ops.map(function(op){
-        var c=conteo?calcular(op):null;
-        var maxSem=c?Math.max.apply(null,semanas.map(function(w){return c.porSemana[w]||0;}).concat([1])):1;
-        var lbl={fontSize:11,fontWeight:800,letterSpacing:1.4,textTransform:'uppercase',color:'var(--text-soft)'};
-        var inpG=Object.assign({},inp,{fontSize:15,padding:'9px 12px',width:140,borderRadius:10,background:'#fff',boxShadow:'inset 0 2px 4px rgba(0,0,0,.06)'});
-        return React.createElement('div',{key:op.id,style:{position:'relative',padding:'22px 24px 20px',borderRadius:22,background:'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:'1px solid rgba(200,168,75,.35)',borderTop:'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -5px 0 #c8a84b inset,0 30px 50px -26px rgba(43,46,32,.45),0 8px 18px rgba(43,46,32,.08)'}},
-          // cabecera
-          React.createElement('div',{style:{display:'flex',alignItems:'center',gap:14,marginBottom:16}},
-            React.createElement('div',{style:{width:54,height:54,borderRadius:'50%',flex:'none',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:26,color:'#2b2e20',background:'radial-gradient(circle at 32% 28%,#fff6cf,#f0cd62 40%,#b8902e 85%)',boxShadow:'0 8px 16px rgba(168,132,46,.35),inset 0 -3px 6px rgba(0,0,0,.2),inset 0 3px 6px rgba(255,255,255,.7)'}},(op.operador||'?').charAt(0)),
-            React.createElement('div',{style:{flex:1,minWidth:0}},
-              React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:32,letterSpacing:2,lineHeight:1,color:'var(--dark)'}},op.operador),
-              React.createElement('div',{style:{fontSize:12.5,color:'var(--text-soft)',marginTop:3}},'Operador(a) de teletrabajo · Soporte Firmas')),
-            dirty[op.id]?React.createElement('button',{className:'btn-futurista btn-f-success',style:{padding:'8px 16px',fontSize:12},onClick:function(){guardarOp(op);}},'Guardar'):null,
-            React.createElement('button',{className:'btn-futurista btn-f-gold',disabled:!c,style:{padding:'9px 16px',fontSize:12.5},onClick:function(){reciboPago(op);}},'Recibo de pago')),
-          // mensajeros
-          React.createElement('div',{style:lbl},'Firma las entregas de'),
-          React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap',margin:'8px 0 16px',alignItems:'center'}},
-            (op.mensajeros||[]).map(function(n){return React.createElement('span',{key:n,style:{background:'linear-gradient(180deg,#fff,#f3e7c4)',border:'1px solid rgba(200,168,75,.45)',borderRadius:999,padding:'6px 12px',fontSize:13,fontWeight:800,boxShadow:'0 3px 8px rgba(168,132,46,.15)'}},n,React.createElement('span',{onClick:function(){setCampo(op,'mensajeros',(op.mensajeros||[]).filter(function(x){return x!==n;}));},style:{marginLeft:8,cursor:'pointer',color:'var(--danger)',fontWeight:900},title:'Quitar'},'×'));}),
-            React.createElement('select',{value:agregar[op.id]||'',onChange:function(e){var v=e.target.value;if(!v)return;if((op.mensajeros||[]).indexOf(v)===-1)setCampo(op,'mensajeros',(op.mensajeros||[]).concat([v]));setAgregar(Object.assign({},agregar,{[op.id]:''}));},style:{padding:'7px 10px',borderRadius:999,border:'1px dashed rgba(200,168,75,.7)',fontSize:12.5,background:'#fff'}},
-              React.createElement('option',{value:''},'+ Agregar mensajero'),
-              activosNombres.filter(function(n){return (op.mensajeros||[]).indexOf(n)===-1;}).map(function(n){return React.createElement('option',{key:n,value:n},n);})
-            )
-          ),
-          // parametros
-          React.createElement('div',{style:{display:'flex',gap:16,marginBottom:18,flexWrap:'wrap'}},
-            React.createElement('div',null,React.createElement('div',{style:lbl},'Sueldo mensual'),React.createElement('input',{type:'number',value:op.sueldo,onChange:function(e){setCampo(op,'sueldo',e.target.value);},style:Object.assign({},inpG,{marginTop:5})})),
-            React.createElement('div',null,React.createElement('div',{style:lbl},'$ por firma'),React.createElement('input',{type:'number',value:op.tarifa_firma,onChange:function(e){setCampo(op,'tarifa_firma',e.target.value);},style:Object.assign({},inpG,{width:90,marginTop:5})}))
-          ),
-          !c?React.createElement('div',{style:{fontSize:14,color:'var(--text-soft)'}},'Contando entregas...'):
-          React.createElement('div',null,
-            React.createElement('div',{style:Object.assign({},lbl,{marginBottom:6})},'Extra por firmas · semana a semana'),
-            semanas.map(function(w){
-              var h=new Date(w+'T12:00:00');h.setDate(h.getDate()+6);var n=c.porSemana[w]||0;var st=estadoSem(w);var pend=st[0]==='Pendiente';
-              return React.createElement('div',{key:w,style:{display:'grid',gridTemplateColumns:'150px 90px 1fr 150px',alignItems:'center',gap:12,padding:'10px 4px',borderBottom:'1px solid rgba(200,168,75,.18)',opacity:pend?0.5:1}},
-                React.createElement('span',{style:{fontSize:14.5,fontWeight:700}},'Del '+dmyC(w)+' al '+dmyC(fechaISO(h))),
-                React.createElement('span',{style:{justifySelf:'start',fontSize:11,fontWeight:800,color:st[1],background:st[1]+'18',border:'1px solid '+st[1],borderRadius:999,padding:'3px 10px'}},st[0]),
-                React.createElement('div',{className:'tubo',style:{height:12,borderRadius:8,background:'linear-gradient(180deg,#e2dccb,#f6f2e6 55%,#dcd4bf)',boxShadow:'inset 0 2px 4px rgba(0,0,0,.14)',overflow:'hidden'}},
-                  n?React.createElement('div',{style:{height:'100%',width:(n/maxSem*100)+'%',borderRadius:8,background:'linear-gradient(180deg,#f0d27a,#c8a84b 60%,#a8842e)',boxShadow:'inset 0 2px 0 rgba(255,255,255,.5)'}}):null),
-                React.createElement('span',{style:{textAlign:'right',fontSize:14}},n?React.createElement('span',null,React.createElement('b',{className:'mono'},n),' firmas · ',React.createElement('b',{className:'mono',style:{color:'var(--dark)'}},fmt(n*c.tarifa))):React.createElement('span',{style:{color:'var(--text-soft)'}},'—')));
-            }),
-            React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0 16px'}},Object.keys(c.porMens).sort().map(function(k){return React.createElement('span',{key:k,style:{fontSize:12,fontWeight:700,padding:'4px 10px',borderRadius:8,background:'rgba(43,46,32,.06)'}},k+': ',React.createElement('b',{className:'mono'},c.porMens[k]));})),
-            React.createElement('div',{style:{borderRadius:16,padding:'16px 18px',background:'linear-gradient(160deg,#2f3325,#1c1f15)',color:'#f3ecd6',boxShadow:'inset 0 1px 0 rgba(255,255,255,.08),0 14px 26px -14px rgba(20,22,15,.7)'}},
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between',fontSize:14.5,padding:'4px 0'}},React.createElement('span',null,'Extra por firmas ('+c.firmas.toLocaleString('es-CL')+' × $'+c.tarifa+')'),React.createElement('b',{className:'mono'},fmt(c.monto))),
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between',fontSize:14.5,padding:'4px 0'}},React.createElement('span',null,'Sueldo base mensual'),React.createElement('b',{className:'mono'},fmt(c.sueldo))),
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between',fontSize:14.5,padding:'4px 0'}},React.createElement('span',null,'Comisión por incidencias ('+c.comN+')'),React.createElement('b',{className:'mono',style:{color:c.comN?'#7ee0ad':'inherit'}},fmt(c.comM))),
-              React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:10,paddingTop:12,borderTop:'1px solid rgba(232,199,102,.35)'}},
-                React.createElement('span',{style:{fontSize:13,fontWeight:800,letterSpacing:1.6,textTransform:'uppercase',color:'#e8c766'}},'Total del mes'),
-                React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:44,lineHeight:1,color:'#7ee0ad',textShadow:'0 0 18px rgba(126,224,173,.35)'}},fmt(c.total))))
-          )
-        );
-      })
-    )
-  );
+  function registrar(p){
+    db.from('soporte_firmas_pagos').insert({operador:p.nombre,desde:periodo.desde,hasta:periodo.hasta,firmas:p.n,tarifa_firma:valor||0,monto_firmas:p.com,sueldo:p.sueldo,total:p.total,
+      detalle:{tipo:'incidencias',valor_incidencia:valor,incidencias:p.lista.map(function(x){return {id:x.id,fecha:x.fecha,mensajero:x.mensajero,motivo:x.motivo,comision:x.comision_monto};})}}).then(function(r){
+      if(r.error){toast&&toast('Error: '+r.error.message);return;}setConfirmar(null);toast&&toast('Pago registrado a '+p.nombre);cargarHist();});}
+  function recibo(p){var w=window.open('','_blank');
+    var e=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+    var R='text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B';
+    var filas=p.lista.map(function(x){return '<tr><td>'+dmy(x.fecha)+'</td><td>'+e(x.mensajero)+'</td><td>'+e(x.motivo||'')+'</td><td style="'+R+'">'+fmt(x.comision_monto!=null?x.comision_monto:valor)+'</td></tr>';}).join('');
+    var cuerpo='<div class="sec"><h2>1. Incidencias que terminaron en multa</h2><table class="tabla"><thead><tr><th>Fecha</th><th>Mensajero</th><th>Motivo</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+(filas||'<tr><td colspan="4">Sin incidencias en el período</td></tr>')
+      +'<tr><td style="'+TS+'" colspan="3">'+p.n+' incidencia'+(p.n!==1?'s':'')+'</td><td style="'+R+';'+TS+'">'+fmt(p.com)+'</td></tr></tbody></table></div>'
+      +'<div class="sec"><h2>2. Resumen de pago</h2><table class="tabla"><tbody>'+(p.sueldo?'<tr><td>Sueldo base mensual</td><td style="'+R+'">'+fmt(p.sueldo)+'</td></tr>':'')
+      +'<tr><td>Incidencias con multa ('+p.n+' × '+fmt(valor)+')</td><td style="'+R+'">'+fmt(p.com)+'</td></tr><tr><td style="'+TS+'">Total a pagar</td><td style="'+R+';'+TS+'">'+fmt(p.total)+'</td></tr></tbody></table></div>';
+    loadScriptOnce('doc-pdf','modules/doc-pdf.js').then(function(){var D=window.__docPDF;
+      D.abrir(w,D.documentoHTML({tipo:'RECIBO DE PAGO',folio:'OP-'+periodo.hasta.slice(0,7).replace('-','')+'-'+p.k.replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:dmy(hoy),
+        titulo:'Recibo de pago — Operador(a)',subtitulo:'Mes de pago '+(periodo.mes||(dmy(periodo.desde)+' al '+dmy(periodo.hasta))),
+        metaPares:[['Operador(a)',p.nombre],['Período','Del '+dmy(periodo.desde)+' al '+dmy(periodo.hasta),2],['Valor por incidencia con multa',fmt(valor)],['Sueldo base mensual',p.sueldo?fmt(p.sueldo):'—']],
+        cuerpo:cuerpo,firmas:['TransPgso SpA · Empleador',p.nombre+' · Recibí conforme'],
+        cierre:'Se paga cada incidencia reportada por el operador(a) que terminó en multa al mensajero, aprobada en el Banco de Incidencias dentro del período.',
+        nombreArchivo:'Recibo_Operador_'+p.k+'_'+periodo.desde+'_al_'+periodo.hasta}));
+    }).catch(function(){try{w&&w.close();}catch(x){}toast&&toast('No se pudo generar el recibo');});}
+
+  var FS='"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif',TXT='#23261b',SUA='#7a7d6a';
+  var btn=function(t,on,o){o=o||{};return h('button',{type:'button',onClick:on,disabled:o.dis,style:{border:'1px solid '+(o.dark?'#2b2e20':'rgba(43,46,32,.14)'),background:o.dark?'#2b2e20':'#fff',color:o.dark?'#fff':TXT,borderRadius:999,padding:'8px 14px',fontWeight:700,fontSize:12.5,cursor:o.dis?'default':'pointer',opacity:o.dis?.5:1,fontFamily:'inherit',whiteSpace:'nowrap'}},t);};
+  var inpS={border:'1px solid rgba(43,46,32,.14)',borderRadius:10,padding:'8px 10px',fontFamily:'inherit',fontSize:14,fontVariantNumeric:'tabular-nums',textAlign:'right',width:120,outline:'none',background:'#fff'};
+  var cargando=ops===null||inc===null||valor===null;
+  return h('div',{style:{padding:'0 20px 24px',fontFamily:FS,color:TXT}},
+    // barra superior
+    h('div',{style:{display:'flex',gap:10,alignItems:'flex-end',flexWrap:'wrap',marginBottom:16}},
+      h('div',null,h('div',{style:{fontSize:12,color:SUA,fontWeight:600,marginBottom:4}},'Desde'),h('input',{type:'date',value:periodo.desde,onChange:function(e){setPeriodo({desde:e.target.value,hasta:periodo.hasta});},style:Object.assign({},inpS,{width:150,textAlign:'left'})})),
+      h('div',null,h('div',{style:{fontSize:12,color:SUA,fontWeight:600,marginBottom:4}},'Hasta'),h('input',{type:'date',value:periodo.hasta,onChange:function(e){setPeriodo({desde:periodo.desde,hasta:e.target.value});},style:Object.assign({},inpS,{width:150,textAlign:'left'})})),
+      btn('Mes actual',function(){setPeriodo(mesPagoDe(hoy,0));}),btn('Mes anterior',function(){setPeriodo(mesPagoDe(hoy,-1));}),
+      h('div',{style:{marginLeft:'auto',display:'flex',alignItems:'center',gap:8,background:'#fffdf9',border:'1px solid rgba(43,46,32,.08)',borderRadius:14,padding:'8px 12px'}},
+        h('span',{style:{fontSize:13,fontWeight:600}},'Valor por incidencia con multa'),
+        h('input',{value:valorEd,inputMode:'numeric',onChange:function(e){setValorEd(e.target.value);},style:Object.assign({},inpS,{width:90})}),
+        btn('Guardar',guardarValor,{dark:1,dis:valor!=null&&String(valor)===String(valorEd).replace(/[^\d]/g,'')}))),
+    periodo.mes?h('div',{style:{fontSize:13,color:SUA,margin:'-6px 0 16px'}},'Mes de pago ',h('b',{style:{color:TXT}},periodo.mes.charAt(0).toUpperCase()+periodo.mes.slice(1)),' · del '+dmy(periodo.desde)+' al '+dmy(periodo.hasta)):null,
+    cargando?h('div',{style:{padding:30,textAlign:'center',color:SUA}},'Cargando…'):
+    h(React.Fragment,null,
+      // resumen
+      h('div',{style:{display:'flex',flexWrap:'wrap',gap:12,marginBottom:18}},
+        [['Total a pagar a operadores',fmt(totalGen),'#1f6b45'],['Incidencias con multa',String(totalInc),TXT],['Valor por incidencia',fmt(valor),TXT]].map(function(k){return h('div',{key:k[0],style:{flex:'1 1 200px',background:'#fffdf9',border:'1px solid rgba(43,46,32,.07)',borderRadius:18,padding:'14px 18px'}},
+          h('div',{style:{fontSize:12.5,color:SUA,fontWeight:600}},k[0]),h('div',{style:{fontSize:28,fontWeight:800,letterSpacing:-.5,fontVariantNumeric:'tabular-nums',color:k[2]}},k[1]));})),
+      personas.length===0?h('div',{style:{padding:30,textAlign:'center',color:SUA}},'Sin operadores ni incidencias con multa en el período.'):
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,440px),1fr))',gap:16}},
+        personas.map(function(p){var pg=pagadoDe(p);var ab=!!abierto[p.k];
+          return h('div',{key:p.k,style:{background:'#fffdf9',border:'1px solid '+(pg?'#bfe5cf':'rgba(43,46,32,.07)'),borderRadius:20,padding:'18px 20px',boxShadow:'0 14px 30px -24px rgba(43,46,32,.35)'}},
+            h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:14}},
+              h('div',{style:{width:44,height:44,borderRadius:14,background:'#f1ead4',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,fontSize:18,color:'#8a6d1f'}},p.k.charAt(0)),
+              h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontSize:17,fontWeight:800}},p.nombre),h('div',{style:{fontSize:12.5,color:SUA}},p.op?'Operador(a) de teletrabajo · sueldo + incidencias':'Solo incidencias con multa')),
+              pg?h('span',{style:{fontSize:12,fontWeight:700,color:'#2f7a52',background:'#e9f7ef',borderRadius:999,padding:'4px 10px'}},'Pagado '+new Date(pg.created_at).toLocaleDateString('es-CL')):null),
+            p.op?h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'10px 0',borderBottom:'1px solid rgba(43,46,32,.06)'}},
+              h('span',{style:{fontSize:14,fontWeight:600}},'Sueldo base mensual'),
+              h('span',{style:{display:'flex',gap:8,alignItems:'center'}},h('input',{value:p.op.sueldo,inputMode:'numeric',onChange:function(e){setSueldo(p.op,e.target.value.replace(/[^\d]/g,''));},style:inpS}),dirty[p.op.id]?btn('Guardar',function(){guardarSueldo(p.op);},{dark:1}):null)):null,
+            h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'10px 0',borderBottom:'1px solid rgba(43,46,32,.06)',cursor:p.n?'pointer':'default'},onClick:function(){if(p.n)setAbierto(Object.assign({},abierto,{[p.k]:!ab}));}},
+              h('div',null,h('div',{style:{fontSize:14,fontWeight:600}},'Incidencias que terminaron en multa'),h('div',{style:{fontSize:12,color:SUA}},p.n+' × '+fmt(valor)+(p.n?(ab?' · ocultar detalle':' · ver detalle'):''))),
+              h('span',{style:{fontSize:15,fontWeight:700,fontVariantNumeric:'tabular-nums'}},fmt(p.com))),
+            ab?h('div',{style:{maxHeight:260,overflowY:'auto',margin:'6px 0',borderRadius:12,background:'#f7f5ee'}},p.lista.map(function(x){return h('div',{key:x.id,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'8px 12px',borderBottom:'1px solid rgba(43,46,32,.05)',fontSize:12.5}},
+              h('span',{style:{minWidth:0}},h('b',null,dmy(x.fecha)),' · '+(x.mensajero||'')+(x.motivo?' · '+x.motivo:'')),h('span',{style:{fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}},fmt(x.comision_monto!=null?x.comision_monto:valor)));})):null,
+            h('div',{style:{display:'flex',alignItems:'baseline',justifyContent:'space-between',padding:'14px 0 4px'}},h('span',{style:{fontSize:14,fontWeight:700}},'Total del mes'),h('span',{style:{fontSize:28,fontWeight:800,letterSpacing:-.5,fontVariantNumeric:'tabular-nums',color:'#1f6b45'}},fmt(p.total))),
+            confirmar===p.k?h('div',{style:{marginTop:10,padding:'12px 14px',borderRadius:14,background:'#f4f1e8',fontSize:13}},'¿Registrar el pago de '+fmt(p.total)+' a '+p.nombre+' por este período?',
+              h('div',{style:{display:'flex',gap:8,marginTop:10}},btn('Cancelar',function(){setConfirmar(null);}),btn('Sí, registrar pago',function(){registrar(p);},{dark:1}))):
+            h('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},btn('Recibo de pago',function(){recibo(p);}),pg?null:btn('Registrar pago',function(){setConfirmar(p.k);},{dark:1,dis:!p.total})));}))));
 }
 
 function PagosMensajeros(_ref18){let mensajeros=_ref18.mensajeros,mensajerosDia=_ref18.mensajerosDia,esAdmin=_ref18.esAdmin,toast=_ref18.toast,clientes=_ref18.clientes||[];
@@ -4487,7 +4421,7 @@ React.createElement('div',{style:{fontFamily:'JetBrains Mono',fontSize:12,paddin
 
   ))),filtrados.length===0&&/*#__PURE__*/React.createElement("tr",null,/*#__PURE__*/React.createElement("td",{colSpan:13,className:"empty-state"},"Sin resultados"))))));})(),pagos.length===0&&/*#__PURE__*/React.createElement("div",{className:"info-banner"},"\uD83D\uDCE5 Importa el archivo del d\xEDa primero para generar los pagos autom\xE1ticamente."),pagos.length>0&&/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginBottom:10}},/*#__PURE__*/React.createElement("input",{type:'text',placeholder:'🔍 Buscar mensajero...',value:pagosBusqueda,onChange:e=>setPagosBusqueda(e.target.value),style:{flex:'1 1 220px',minWidth:180,padding:'8px 12px',borderRadius:8,border:'1px solid var(--border)',fontSize:12,outline:'none'}}),/*#__PURE__*/React.createElement("button",{className:'btn-futurista btn-f-ghost',onClick:()=>setPagosOrden(pagosOrden==='asc'?'desc':pagosOrden==='desc'?null:'asc'),title:'Ordenar alfab\xE9ticamente por mensajero'},pagosOrden==='asc'?'⬇ A-Z':pagosOrden==='desc'?'⬆ Z-A':'↕ Ordenar A-Z'),/*#__PURE__*/React.createElement("div",{style:{display:'flex',border:'1px solid var(--border)',borderRadius:8,overflow:'hidden'}},React.createElement("button",{onClick:()=>setPagosVista('tabla'),style:{padding:'7px 12px',border:'none',cursor:'pointer',fontSize:11,fontWeight:700,background:pagosVista==='tabla'?'rgba(200,168,75,0.15)':'transparent',color:pagosVista==='tabla'?'var(--gold)':'var(--text-soft)'}},'☰ Tabla'),React.createElement("button",{onClick:()=>setPagosVista('tarjetas'),style:{padding:'7px 12px',border:'none',cursor:'pointer',fontSize:11,fontWeight:700,background:pagosVista==='tarjetas'?'rgba(200,168,75,0.15)':'transparent',color:pagosVista==='tarjetas'?'var(--gold)':'var(--text-soft)'}},'🪪 Tarjetas')),pagosBusqueda&&/*#__PURE__*/React.createElement("button",{className:'btn-secondary',onClick:()=>setPagosBusqueda('')},'✕ Limpiar'),(pagosBusqueda||pagosOrden)&&/*#__PURE__*/React.createElement("span",{style:{fontSize:11,color:'var(--text-soft)'}},pagosMostrados.length," de ",pagos.filter(mensajeroActivo).length," mensajeros")),vistaPreviaSinCriterio&&/*#__PURE__*/React.createElement("div",{style:{background:'rgba(176,48,48,0.08)',border:'1px solid var(--danger)',borderRadius:8,padding:'8px 14px',marginBottom:10,fontSize:12,fontWeight:700,color:'var(--danger)',display:'flex',alignItems:'center',gap:8}},"👁️ VISTA PREVIA: se están mostrando los montos SIN el bono/descuento por efectividad -- esto es solo para comparar, no cambia ni guarda nada. Clic en \"Viendo: SIN Efectividad\" para volver a los montos reales."),/*#__PURE__*/pagosVista==='tabla'?React.createElement("div",{className:"table-wrap"},/*#__PURE__*/React.createElement("table",null,/*#__PURE__*/React.createElement("thead",null,/*#__PURE__*/React.createElement("tr",null,React.createElement("th",{style:{width:36,textAlign:"center"}},"#"),React.createElement("th",null,"Mensajero"),React.createElement("th",{style:{textAlign:"center"}},"Envíos"),React.createElement("th",{style:{textAlign:"center"}},"Tarifa"),React.createElement("th",null,"Pago Calc."),React.createElement("th",{style:{color:"#2980b9"},title:"Extra por piezas de periferia (ver Tarifas de Pago)"},"Periferia"),React.createElement("th",{style:{color:"var(--danger)"}},"Consumo"),React.createElement("th",{style:{color:"#C62828"}},"Siniestro"),React.createElement("th",{style:{color:"#2980b9"}},"Extra"),React.createElement("th",{style:{color:"#7a6ba8",textAlign:"center"}},"Efectividad"),React.createElement("th",{style:{color:"#7a6ba8"}},"Bono Efect."),React.createElement("th",{style:{color:"#b03030"}},"Desc. Efect."),React.createElement("th",{style:{color:"#e67e22"},title:"Cuánto se descuenta ESTA semana de la deuda del mensajero (adelantos, préstamos, siniestros). Se acuerda en cada pago."},"Desc. Deuda"),React.createElement("th",{style:{color:"#c0392b"},title:"Deuda total del mensajero y lo que queda después del descuento de esta semana"},"Saldo Deuda"),React.createElement("th",{style:{fontWeight:700}},"Total a Pagar"),React.createElement("th",null,"Estado"),React.createElement("th",null,"Nota"),React.createElement("th",{style:{width:60}},"Acc."))),/*#__PURE__*/React.createElement("tbody",null,pagosMostrados.map((p,i)=>((m)=>/*#__PURE__*/React.createElement("tr",{key:p.id,style:{background:p.estado==='PAGADO'?'rgba(46,125,79,0.04)':''}},/*#__PURE__*/React.createElement("td",{style:{textAlign:'center',fontFamily:'JetBrains Mono',fontSize:11,color:'var(--text-soft)',background:'var(--cream)',fontWeight:700}},i+1),/*#__PURE__*/React.createElement("td",{style:{fontWeight:700,whiteSpace:'nowrap'}},p.nombre.replace(/,\s*/g,' ')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{textAlign:'center'}},p.envios),React.createElement("td",{className:"mono",style:{textAlign:"center"},title:"La tarifa se cambia en Tarifas de Pago"},"$",Math.round(p.tarifa||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--success)',fontWeight:600}},"$",Math.round(p.bruto-(p.extraPeriferia||0)).toLocaleString('es-CL')),React.createElement("td",{className:"mono",style:{color:(p.extraPeriferia||0)>0?'#2980b9':'var(--text-soft)',fontWeight:600},title:textoPeriferia(p)},"$",Math.round(p.extraPeriferia||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--danger)',cursor:'pointer',fontWeight:600},onClick:()=>setConsumoModal(p),title:'Clic para registrar consumo'},"$",Math.round(p.consumo||0).toLocaleString('es-CL'),/*#__PURE__*/React.createElement('span',{style:{fontSize:9,marginLeft:3,color:'var(--gold)',opacity:0.7}},'✎')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'#C62828',fontWeight:600},title:(p.descSiniestro||0)>0?'Descontado desde la sección Siniestros para esta semana':'Sin descuentos por siniestro esta semana'},"$",Math.round(p.descSiniestro||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null,/*#__PURE__*/React.createElement("input",{style:{width:72,padding:'4px 6px',background:'var(--cream)',border:'1px solid var(--border)',borderRadius:6,color:'var(--success)',fontFamily:'JetBrains Mono',fontSize:11,textAlign:'right',outline:'none'},type:"number",value:p.extra,onChange:e=>updatePago(p.id,'extra',e.target.value),onFocus:e=>e.target.select()})),/*#__PURE__*/React.createElement("td",{className:"mono",style:{textAlign:'center',color:p.efectividad==null?'var(--text-soft)':(p.efectividad>=0.95?'var(--success)':'var(--danger)'),fontWeight:600},title:p.asignados?p.envios+' entregados de '+p.asignados+' asignados':'Sin datos de asignados (requiere "Calcular Envíos Semana" con el bono activo)'},p.efectividad!=null?(p.efectividad*100).toFixed(1)+'%':'—'),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:(m.bono||0)>0?'#7a6ba8':'var(--text-soft)',fontWeight:600},title:'Bono automático por efectividad (ver botón \uD83C\uDFAF Criterio Efectividad)'},"$",Math.round(m.bono||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:(m.desc||0)>0?'var(--danger)':'var(--text-soft)',fontWeight:600},title:'Descuento automático por incumplir efectividad (ver botón \uD83C\uDFAF Criterio Efectividad)'},"$",Math.round(m.desc||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null,/*#__PURE__*/React.createElement("input",{style:{width:72,padding:'4px 6px',background:'var(--cream)',border:'1px solid rgba(176,48,48,0.3)',borderRadius:6,color:'var(--danger)',fontFamily:'JetBrains Mono',fontSize:11,textAlign:'right',outline:'none'},type:"number",value:p.adelanto,onChange:e=>updatePago(p.id,'adelanto',e.target.value),onFocus:e=>e.target.select()})),React.createElement("td",{className:"mono",style:{color:"#c0392b",fontWeight:600,whiteSpace:"nowrap"}},celdaSaldoDeuda(p)),/*#__PURE__*/React.createElement("td",{style:{fontFamily:'JetBrains Mono',fontWeight:700,fontSize:12,color:m.total>=0?'var(--success)':'var(--danger)',whiteSpace:'nowrap'}},"$",Math.round(m.total).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null,/*#__PURE__*/React.createElement("select",{value:p.estado,onChange:e=>marcarEstado(p,e.target.value),style:{padding:'4px 8px',borderRadius:6,border:'1px solid var(--border)',background:p.estado==='PAGADO'?'rgba(46,125,79,0.1)':'rgba(176,48,48,0.06)',color:p.estado==='PAGADO'?'var(--success)':'var(--danger)',fontWeight:700,fontSize:11,cursor:'pointer',outline:'none'}},/*#__PURE__*/React.createElement("option",{value:"PENDIENTE"},"PENDIENTE"),/*#__PURE__*/React.createElement("option",{value:"PAGADO"},"PAGADO"))),/*#__PURE__*/React.createElement("td",null,/*#__PURE__*/React.createElement("input",{style:{width:100,padding:'4px 6px',background:'var(--cream)',border:'1px solid var(--border)',borderRadius:6,color:'var(--text)',fontSize:11,outline:'none'},placeholder:"Nota...",value:p.obs,onChange:e=>updatePago(p.id,'obs',e.target.value)})),/*#__PURE__*/React.createElement("td",null,/*#__PURE__*/React.createElement("button",{className:"action-btn btn-edit",onClick:()=>exportarComprobante(p),title:"Ver detalle de pago"},"\uD83D\uDCC4"))))(montoPago(p))),/*#__PURE__*/React.createElement("tr",{className:"totales-row"},/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",{style:{fontFamily:'Bebas Neue',fontSize:13,letterSpacing:1}},"TOTALES"),/*#__PURE__*/React.createElement("td",{className:"mono",style:{textAlign:'center',fontWeight:700}},totales.envios.toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--success)',fontWeight:700}},"$",Math.round(totales.bruto-totPeriferia).toLocaleString('es-CL')),React.createElement("td",{className:"mono",style:{color:'#2980b9',fontWeight:700}},"$",Math.round(totPeriferia).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--danger)'}},"$",Math.round(totales.consumo).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'#C62828'}},"$",Math.round(totales.descSiniestro||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--success)'}},"$",Math.round(totales.extra).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'#7a6ba8',fontWeight:700}},"$",Math.round(totales.bonoEfectividad||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--danger)',fontWeight:700}},"$",Math.round(totales.descuentoEfectividad||0).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--danger)'}},"$",Math.round(totales.adelanto).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",{className:"mono",style:{color:'var(--success)',fontWeight:700,fontSize:13}},"$",Math.round(totales.total).toLocaleString('es-CL')),/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",null),/*#__PURE__*/React.createElement("td",{style:{color:'var(--text-soft)',fontSize:12}},totales.pagados," pag. / ",totales.pendientes," pend."))))):React.createElement(PagosTarjetas,{pagos:pagosMostrados,montoPago:montoPago,updatePago:updatePago,marcarEstado:marcarEstado,setConsumoModal:setConsumoModal,setPrestamosModal:setPrestamosModal,exportarComprobante:exportarComprobante,prestamosDB:prestamosDB,setPenalizacionModal:setPenalizacionModal,excluirDescuentoEfectividad:excluirDescuentoEfectividad,esAdmin:esAdmin,eliminarPenalizacion:eliminarPenalizacion,saldoDeudaDe:saldoDeudaDe,textoPeriferia:textoPeriferia,setAdelantosModal:setAdelantosModal})),
 
-  (pagosTab==='semanal'&&(pp.pagos!==false||pp.retiros!==false||pp.consumo!==false||pp.siniestros!==false))&&React.createElement("div",{className:"pm-tab-semanal"},React.createElement(PagoSemanalLazy,{toast:toast,vista:vistaSem,puedeProductos:pp.productos!==false,verProductos:verProductos,onProductos:function(){setVerProductos(function(x){return !x;});},puedePagos:pp.pagos!==false,puedeRetiros:pp.retiros!==false,puedeConsumo:pp.consumo!==false,puedeSiniestros:pp.siniestros!==false,onVista:function(v){setVistaSem(v);},mensajeros:mensajeros,clientes:clientes,esAdmin:esAdmin,esSuperAdmin:_ref18.esSuperAdmin})),esSuperAdminPagos&&React.createElement("div",{className:"pm-tab-soporte"},React.createElement(SoporteFirmasTab,{mensajeros:mensajeros,toast:toast})),pp.tarifas&&React.createElement("div",{className:"pm-tab-tarifas"},React.createElement(TarifasPagoTab,{mensajeros:mensajeros,toast:toast,onGuardado:function(){if(fechaInicio&&fechaFin)setTimeout(calcularEnviosSemana,800);}})),pp.historial&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-historial",style:{display:pagosTab==='historial'?'block':'none',padding:'0 20px 20px'}},/*#__PURE__*/React.createElement(HistorialCierres,{db:db})),pp.cobros&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-cobros"},/*#__PURE__*/React.createElement(CobrosConCalendario,{clientes:clientes,toast:toast,usuario:_ref18.usuario,esSuperAdmin:esSuperAdminPagos})),pp.adelantos&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-adelantos"},/*#__PURE__*/React.createElement(AdelantosTab,{mensajeros:mensajeros,adelantosDB:adelantosDB,toast:toast,registrarAdelanto:registrarAdelanto,ajustarSaldoAdelanto:ajustarSaldoAdelanto,onVerHistorial:setAdelantosModal})),pp.retiros&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-retiros"},
+  (pagosTab==='semanal'&&(pp.pagos!==false||pp.retiros!==false||pp.consumo!==false||pp.siniestros!==false))&&React.createElement("div",{className:"pm-tab-semanal"},React.createElement(PagoSemanalLazy,{toast:toast,vista:vistaSem,puedeProductos:pp.productos!==false,verProductos:verProductos,onProductos:function(){setVerProductos(function(x){return !x;});},puedePagos:pp.pagos!==false,puedeRetiros:pp.retiros!==false,puedeConsumo:pp.consumo!==false,puedeSiniestros:pp.siniestros!==false,onVista:function(v){setVistaSem(v);},mensajeros:mensajeros,clientes:clientes,esAdmin:esAdmin,esSuperAdmin:_ref18.esSuperAdmin})),esSuperAdminPagos&&React.createElement("div",{className:"pm-tab-soporte"},pagosTab==='soporte'?React.createElement(SoporteFirmasTab,{mensajeros:mensajeros,toast:toast}):null),pp.tarifas&&React.createElement("div",{className:"pm-tab-tarifas"},React.createElement(TarifasPagoTab,{mensajeros:mensajeros,toast:toast,onGuardado:function(){if(fechaInicio&&fechaFin)setTimeout(calcularEnviosSemana,800);}})),pp.historial&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-historial",style:{display:pagosTab==='historial'?'block':'none',padding:'0 20px 20px'}},/*#__PURE__*/React.createElement(HistorialCierres,{db:db})),pp.cobros&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-cobros"},/*#__PURE__*/React.createElement(CobrosConCalendario,{clientes:clientes,toast:toast,usuario:_ref18.usuario,esSuperAdmin:esSuperAdminPagos})),pp.adelantos&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-adelantos"},/*#__PURE__*/React.createElement(AdelantosTab,{mensajeros:mensajeros,adelantosDB:adelantosDB,toast:toast,registrarAdelanto:registrarAdelanto,ajustarSaldoAdelanto:ajustarSaldoAdelanto,onVerHistorial:setAdelantosModal})),pp.retiros&&/*#__PURE__*/React.createElement("div",{className:"pm-tab-retiros"},
 
   /*#__PURE__*/React.createElement(PlanillaRetiros,{clientes:clientes,mensajeros:mensajeros,retirosDB:retirosDB,setRetirosDB:setRetirosDB,retiroFecha:retiroFecha,setRetiroFecha:setRetiroFecha,toast:toast})
 

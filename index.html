@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214183833;
+window.__MODULES_VERSION=20261214184504;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -1062,7 +1062,7 @@ var ACCESOS=[
   {k:'consumos',l:'Consumos',d:'Consumo del local por mensajero y su cobro en el pago.',def:{t:'fin'},fin:1},
   {k:'retiros-control',l:'Retiros',d:'Retiros en bodega de clientes: piezas, pago al mensajero y cobro al cliente.',def:{t:'fin'},fin:1},
   {k:'pago-semanal',l:'Pago Semanal (antiguo)',d:'Pantalla anterior de pagos por tarjetas, siniestros y adelantos.',def:{t:'leg',any:['pagos.pagos','pagos.retiros','pagos.consumo','siniestros']},leg:['pagos','pagos.pagos']},
-  {k:'pago-operadores',l:'Pago de Operadores',d:'Pago de las operadoras de teletrabajo por firmas.',def:{t:'sa'}},
+  {k:'pago-operadores',l:'Pago de Operadores',d:'Pago a operadores por incidencias que terminan en multa.',def:{t:'sa'}},
   {k:'tarifas-pago',l:'Tarifas de Pago',d:'Tarifa por comuna de cada mensajero (lo que se le paga).',def:{t:'leg'},leg:['pagos','pagos.tarifas']},
   {k:'cobros-clientes',l:'Cobros a Clientes',d:'Lo que se cobra a cada cliente, siniestros a descontar y detalle de cobro.',def:{t:'leg'},leg:['pagos','pagos.cobros']},
   {k:'calendario-cobros',l:'Calendario de Cobros',d:'Emitir el Recibo de Cobro oficial con ajustes, siniestros y retiros.',def:{t:'sa'}},

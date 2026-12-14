@@ -9,7 +9,7 @@
 //  - Cobro de retiros (retiros.cobro, fecha en el mes).
 //  - Pago a mensajeros: semanas lunes-domingo que TERMINAN en el mes. Fuente por semana: resumen guardado por
 //    el Archivo de Pago -> si no, lo publicado al marcar Pagado -> si no, cierres semanales antiguos. Editable.
-//  - Pago a operadores por firmas (soporte_firmas_pagos), gastos registrados (gastos_empresa), cartola (movimientos_banco).
+//  - Pago a operadores: incidencias con multa (incidencias.comision_monto), gastos registrados (gastos_empresa), cartola (movimientos_banco).
 //  - Gastos fijos y variables: lista del mes (se copia del mes anterior al abrir uno nuevo).
 // Impuestos: IVA débito (clientes que pagan IVA) - crédito (gastos con factura) - remanente; PPM = tasa x ingresos
 // netos afectos; retención de boletas de honorarios (manual o 15,25% del pago bruto).
@@ -100,7 +100,7 @@ function CierreTotal(p){
       todo(function(){return db.from('movimientos_banco').select('fecha,monto,tipo,cliente_nombre,mensajero_nombre,asignado_semana,conciliado').gte('fecha',desde).lte('fecha',hasta);}),
       db.from('cobros_cliente_estado').select('cliente,desde,hasta,pagado,total_pagado,pagado_at,pagado_por').gte('desde',desde).lte('hasta',hasta),
       lunes.length?db.from('ruleta_giros').select('mensajero,semana,monto,entregado,pago_semana,premio_nombre').in('semana',lunes).gt('monto',0):Promise.resolve({data:[]}),
-      db.from('incidencias').select('mensajero,fecha,estado,monto,descontado').gte('fecha',desde).lte('fecha',hasta),
+      db.from('incidencias').select('mensajero,fecha,estado,monto,descontado,comision_operador,comision_monto').gte('fecha',desde).lte('fecha',hasta),
       db.from('siniestros').select('codigo,cliente,confirmado,descartado,fecha_siniestro').gte('fecha_siniestro',desde).lte('fecha_siniestro',hasta),
       db.from('conciliacion_meses').select('estado').eq('mes',mes).maybeSingle(),
       db.from('movimientos_banco').select('fecha,monto,cliente_nombre').eq('tipo','abono').not('cliente_nombre','is',null).gte('fecha',desde).lte('fecha',finMes(mesSig(mes))),
@@ -167,7 +167,7 @@ function CierreTotal(p){
     var entregasMes=devRows.reduce(function(a,x){return a+x.entMes;},0);
     var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0},exConDetalle=0;devRows.forEach(function(x){if(x.ex){Object.keys(ex).forEach(function(k){ex[k]+=Math.round((x.ex[k]||0)*x.parte);});exConDetalle+=x.extra*x.parte;}});
     // operadores, gastos
-    var oper=D.oper.reduce(function(a,x){return a+(+x.monto_firmas||0);},0);
+    var oper=(D.incid||[]).filter(function(x){return x.estado==='multa'&&x.comision_operador;}).reduce(function(a,x){return a+(+x.comision_monto||0);},0);// 14-12-2026: operadores ganan por incidencia con multa (ya no por firma)
     var gEmp=D.gastos.filter(function(x){return x.imputacion!=='socio'&&x.categoria!=='Adelanto a mensajero';});
     var gSocio=D.gastos.filter(function(x){return x.imputacion==='socio';}).reduce(function(a,x){return a+(+x.monto||0);},0);
     var excl=cfg.exclGastos?true:false;
@@ -242,7 +242,7 @@ function CierreTotal(p){
   // ---------- exportar ----------
   function plFilas(){var c=C;return [
     ['INGRESOS',null],['Servicio de reparto (neto, '+c.cli.length+' clientes)',c.netoCli],['Cancelados de períodos ya cobrados y ajustes',c.ajCli||0],['Cobro de retiros',c.retCobro],['Siniestros descontados a clientes',-c.sinCli],['Consumo del local descontado a mensajeros',c.consumo],['Siniestros cobrados a mensajeros',c.sinMen],['Multas cobradas',c.multas],['Total ingresos netos',c.ingresos,1],
-    ['EGRESOS',null],['Pago por entregas a mensajeros',-c.pagoEntregas],['Extras a mensajeros (periferia, retiros, ruleta, comisiones, acuerdos)',-c.extras],['Operadores (pago por firmas)',-c.oper],['Gastos fijos (neto)',-c.fijNeto],['Gastos variables (neto)',-c.varNeto],['Gastos registrados en Conciliación (neto)',-c.gNeto],['Total egresos',-c.egresos,1],
+    ['EGRESOS',null],['Pago por entregas a mensajeros',-c.pagoEntregas],['Extras a mensajeros (periferia, retiros, ruleta, comisiones, acuerdos)',-c.extras],['Operadores (incidencias con multa)',-c.oper],['Gastos fijos (neto)',-c.fijNeto],['Gastos variables (neto)',-c.varNeto],['Gastos registrados en Conciliación (neto)',-c.gNeto],['Total egresos',-c.egresos,1],
     ['RESULTADO',null],['Resultado operacional del mes',c.resultado,1],['Margen sobre ingresos',null,0,pct(c.margen)]];}
   function exportar(fmt){if(!C)return;var c=C,tit='Cierre de mes '+nomMes(mes);
     if(fmt==='xlsx'){if(!A.exportToExcel){toast('Excel no disponible');return;}
@@ -388,7 +388,7 @@ function CierreTotal(p){
     h('table',{className:'ct-tab ct-pl'},h('tbody',null,
       sec('Ingresos'),row('Servicio de reparto',c.netoCli,{sub:c.cli.length+' clientes · mismo cálculo de Cobros a Clientes'}),(c.ajCli?row('Cancelados de períodos ya cobrados',c.ajCli,{sub:'devueltos después de cobrar un período pagado'}):null),row('Cobro de retiros',c.retCobro),row('Siniestros descontados a clientes',-c.sinCli),
       row('Consumo del local',c.consumo,{sub:'descontado en el pago de mensajeros'}),row('Siniestros cobrados a mensajeros',c.sinMen),row('Multas cobradas',c.multas),row('Total ingresos',c.ingresos,{t:1}),
-      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas de los días del mes (las semanas se reparten por día)'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Operadores (firmas)',-c.oper),
+      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas de los días del mes (las semanas se reparten por día)'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Operadores (incidencias con multa)',-c.oper),
       row('Gastos fijos',-c.fijNeto,{sub:c.fijIva?'IVA crédito '+$$(c.fijIva)+' aparte':null}),row('Gastos variables',-c.varNeto),row('Gastos registrados en Conciliación',-c.gNeto,{sub:c.gEmp.length+' gastos'+(c.gSocio?' · retiros del socio '+$$(c.gSocio)+' (no son gasto)':'')}),row('Total egresos',-c.egresos,{t:1}),
       sec('Resultado'),row('Resultado operacional',c.resultado,{t:1,col:c.resultado>=0?VERDE:ROJO}),row('Margen sobre ingresos',0,{txt:pct(c.margen)}),row('Menos PPM del mes',-c.ppm),row('Resultado después de PPM',c.resultado-c.ppm,{t:1,col:c.resultado-c.ppm>=0?VERDE:ROJO}))));
 
