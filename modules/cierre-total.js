@@ -372,7 +372,7 @@ function CierreTotal(p){
       panel('Lo que te costó','#d0604f','#fdf8f6',[
         item('Pago a mensajeros por entregas',-c.pagoEntregas,{out:1,sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas en los días del mes'}),
         c.extras?item('Extras a mensajeros',-c.extras,{out:1,sub:'periferia, retiros, premios, comisiones'}):null,
-        c.oper?item('Operadores de teletrabajo',-c.oper,{out:1}):null,
+        c.oper?item('Comisión a operadores por multas',-c.oper,{out:1,sub:'$ por cada multa reportada; sale del descuento al mensajero'}):null,
         item('Gastos fijos',-c.fijNeto,{out:1,sub:'arriendo, sueldos, servicios, créditos'}),
         (c.varNeto+c.gNeto)?item('Otros gastos del mes',-(c.varNeto+c.gNeto),{out:1}):null],'Total que salió',c.egresos)),
     h('div',{style:{fontSize:12,color:'#8a8c7d',marginTop:12,lineHeight:1.5}},'Montos sin IVA: el IVA lo cobras para el SII y se lo entregas en el F29 (más abajo). Las semanas de mensajeros que cruzan dos meses se reparten según las entregas de cada día.'));
@@ -388,7 +388,7 @@ function CierreTotal(p){
     h('table',{className:'ct-tab ct-pl'},h('tbody',null,
       sec('Ingresos'),row('Servicio de reparto',c.netoCli,{sub:c.cli.length+' clientes · mismo cálculo de Cobros a Clientes'}),(c.ajCli?row('Cancelados de períodos ya cobrados',c.ajCli,{sub:'devueltos después de cobrar un período pagado'}):null),row('Cobro de retiros',c.retCobro),row('Siniestros descontados a clientes',-c.sinCli),
       row('Consumo del local',c.consumo,{sub:'descontado en el pago de mensajeros'}),row('Siniestros cobrados a mensajeros',c.sinMen),row('Multas cobradas',c.multas),row('Total ingresos',c.ingresos,{t:1}),
-      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas de los días del mes (las semanas se reparten por día)'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Operadores (incidencias con multa)',-c.oper),
+      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas de los días del mes (las semanas se reparten por día)'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Comisión a operadores por multas',-c.oper,{sub:'sale de las multas descontadas a mensajeros'}),
       row('Gastos fijos',-c.fijNeto,{sub:c.fijIva?'IVA crédito '+$$(c.fijIva)+' aparte':null}),row('Gastos variables',-c.varNeto),row('Gastos registrados en Conciliación',-c.gNeto,{sub:c.gEmp.length+' gastos'+(c.gSocio?' · retiros del socio '+$$(c.gSocio)+' (no son gasto)':'')}),row('Total egresos',-c.egresos,{t:1}),
       sec('Resultado'),row('Resultado operacional',c.resultado,{t:1,col:c.resultado>=0?VERDE:ROJO}),row('Margen sobre ingresos',0,{txt:pct(c.margen)}),row('Menos PPM del mes',-c.ppm),row('Resultado después de PPM',c.resultado-c.ppm,{t:1,col:c.resultado-c.ppm>=0?VERDE:ROJO}))));
 
