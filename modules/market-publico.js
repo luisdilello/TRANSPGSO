@@ -557,6 +557,7 @@ function MarketPublico(){
       setErrorPedido(esRet?'Completa tu nombre y teléfono para continuar.':'Completa nombre, teléfono, dirección y comuna para continuar.');
       return;
     }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email||'').trim())){setErrorPedido('Ingresa un email válido: ahí te enviamos la confirmación y el número de seguimiento.');return;}
     if(carrito.length===0){setErrorPedido('Tu carrito está vacío.');return;}
     if(faltaMinimo){setErrorPedido('La compra mínima es de '+formatoCLP(DESP.minimoCompra)+'.');return;}
     if(mpActivo&&!medio){setErrorPedido('Elige cómo quieres pagar.');return;}
@@ -576,13 +577,13 @@ function MarketPublico(){
     // 12-12-2026: el pedido se crea con market_crear_pedido (servidor): toma precios y stock reales,
     // valida datos y devuelve un enlace privado de seguimiento. Antes el insert directo fallaba para el público.
     subirComprobante.then(function(comprobante_url){
-      return db.rpc('market_crear_pedido',{p_datos:{medio:medioPago,entrega:entrega,fecha_entrega:fechaSel,cupon:cupon&&cupon.codigo||'',email:email,documento:docT.tipo==='factura'?docT:{tipo:'boleta'},nombre:form.nombre,telefono:form.telefono,direccion:entrega==='retiro'?'':form.direccion,comuna:entrega==='retiro'?'':form.comuna,referencia:form.referencia,lat:cot.lat,lng:cot.lng,km:cot.km,comprobante_url:comprobante_url||''},
+      return db.rpc('market_crear_pedido',{p_datos:{medio:medioPago,entrega:entrega,fecha_entrega:fechaSel,cupon:cupon&&cupon.codigo||'',email:String(email||'').trim(),documento:docT.tipo==='factura'?docT:{tipo:'boleta'},nombre:form.nombre,telefono:form.telefono,direccion:entrega==='retiro'?'':form.direccion,comuna:entrega==='retiro'?'':form.comuna,referencia:form.referencia,lat:cot.lat,lng:cot.lng,km:cot.km,comprobante_url:comprobante_url||''},
         p_items:carrito.map(function(i){return {producto_id:i.producto_id,cantidad:i.cantidad};})});
     }).then(function(res){
       if(res.error)throw new Error(res.error.message||'No se pudo crear el pedido.');
       return res.data;
     }).then(function(pedido){
-      setPedidoOk({id:pedido.id,total:pedido.total,token:pedido.token,medio:medioPago,retiro:entrega==='retiro',fecha:fechaSel});
+      setPedidoOk({id:pedido.id,total:pedido.total,token:pedido.token,medio:medioPago,retiro:entrega==='retiro',fecha:fechaSel,email:email.trim()});
       setCupon(null);setCuponIn('');
       if(medioPago==='mercadopago'){irAMercadoPago(pedido.id,pedido.token);}
       var mp=[{id:pedido.id,t:pedido.token,total:pedido.total,fecha:new Date().toISOString()}].concat(misPedidos).slice(0,20);setMisPedidos(mp);
@@ -985,15 +986,12 @@ function MarketPublico(){
         pedidoOk.medio==='mercadopago'?React.createElement('div',{style:{textAlign:'center',background:COLORES.verdeClaro,borderRadius:10,padding:14,marginBottom:16,fontSize:13.5}},
             !mpIr||mpIr.e==='cargando'?'Abriendo Mercado Pago para que completes el pago…':React.createElement(React.Fragment,null,React.createElement('div',{style:{color:COLORES.peligro,marginBottom:10}},mpIr.msg),React.createElement('button',{style:sBtnPrimario,onClick:function(){irAMercadoPago(pedidoOk.id,pedidoOk.token);}},'Intentar de nuevo'))):
         React.createElement('div',{style:{textAlign:'left',background:COLORES.verdeClaro,borderRadius:10,padding:12,marginBottom:16}},renderDatosBancarios(configTienda&&configTienda.datosBancarios,pedidoOk.total,'N° '+pedidoOk.id)),
-        pedidoOk.token&&React.createElement('div',{style:{textAlign:'left',background:'#fff',border:'1px solid '+COLORES.borde,borderRadius:10,padding:12,marginBottom:16}},
-          React.createElement('div',{style:sLabel},'Enlace para seguir tu pedido'),
-          React.createElement('div',{style:{fontSize:12,wordBreak:'break-all',color:COLORES.texto,userSelect:'all'}},urlPedido(pedidoOk.id,pedidoOk.token)),
-          React.createElement('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},
-            React.createElement('button',{style:Object.assign({},sBtnSecundario,{padding:'8px 14px',fontSize:12}),onClick:function(){var u=urlPedido(pedidoOk.id,pedidoOk.token);try{navigator.clipboard.writeText(u).then(function(){setCopiado(true);setTimeout(function(){setCopiado(false);},2000);},function(){});}catch(e){}}},copiado?'Copiado':'Copiar enlace'),
-            React.createElement('a',{href:'https://wa.me/?text='+encodeURIComponent('Mi pedido Pgso Market N° '+pedidoOk.id+': '+urlPedido(pedidoOk.id,pedidoOk.token)),target:'_blank',rel:'noopener',style:Object.assign({},sBtnSecundario,{padding:'8px 14px',fontSize:12,textDecoration:'none'})},'Guardar en WhatsApp'))),
+        // 13-12-2026: el número de seguimiento se entrega recién cuando el panel confirma el pedido (llega por correo).
+        React.createElement('div',{style:{textAlign:'left',background:'#fff',border:'1px solid '+COLORES.borde,borderRadius:10,padding:'12px 14px',marginBottom:16,fontSize:13,lineHeight:1.55,color:COLORES.texto}},
+          React.createElement('b',{style:{display:'block',marginBottom:4}},'Revisa tu correo'),
+          'Te enviamos el resumen de tu compra a ',React.createElement('b',null,pedidoOk.email||'tu email'),'. Cuando confirmemos tu pago te llegará otro correo con tu ',React.createElement('b',null,'número de seguimiento'),' y todos los detalles de la entrega.'),
         React.createElement('div',{style:{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap'}},
-          pedidoOk.token&&React.createElement('button',{style:sBtnPrimario,onClick:function(){abrirSeguimiento(pedidoOk.id,pedidoOk.token);}},'Ver estado del pedido'),
-          React.createElement('button',{style:sBtnSecundario,onClick:function(){setPanel(null);}},'Seguir comprando'))
+          React.createElement('button',{style:sBtnPrimario,onClick:function(){setPanel(null);}},'Seguir comprando'))
       )
     ),
 
@@ -1221,8 +1219,9 @@ function MarketPublico(){
                   E('div',null,E('label',null,'Comuna'),E('select',{className:'ck-in',value:form.comuna,onChange:function(e){set('comuna',e.target.value);}},E('option',{value:''},'Selecciona'),comunasOk.map(function(c){return E('option',{key:c,value:c},c);}))),
                   E('div',null,E('label',null,'Depto, casa o referencia (opcional)'),E('input',{className:'ck-in',value:form.referencia,onChange:function(e){set('referencia',e.target.value);},placeholder:'Ej: Depto 402, portón negro'}))),
                 cot.e==='err'&&E('div',{className:'ck-err-s'},cot.msg)),
-              E('label',null,'Email (opcional)'),
-              E('input',{className:'ck-in',type:'email',inputMode:'email',autoComplete:'email',value:email,onChange:function(e){setEmail(e.target.value);},placeholder:'Para enviarte el comprobante'})),
+              E('label',null,'Email'),
+              E('input',{className:'ck-in'+(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())?' mal':''),type:'email',inputMode:'email',autoComplete:'email',value:email,onChange:function(e){setEmail(e.target.value);setErrorPedido(null);},placeholder:'tunombre@correo.cl'}),
+              E('div',{className:'ck-ayuda'},'Te enviamos aquí la confirmación de tu compra y tu número de seguimiento.')),
             // Día
             E('div',{className:'ck-card'},
               E('h2',null,esRet?'¿Qué día retiras?':'¿Cuándo quieres recibirlo?'),

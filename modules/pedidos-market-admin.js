@@ -510,6 +510,16 @@ function MxDetalle(props){
     setBusy(true);
     db.from('pedidos_market').update({estado_pago:'rechazado',nota:motivo||p.nota,confirmado_por:quien,confirmado_at:new Date().toISOString()}).eq('id',p.id).select().then(function(r){setMotivo(null);fin(!r.error,r.error?'No se pudo anular el pedido':'Pedido anulado');});
   }
+  function correo(accion,tipo){
+    var w=accion==='vista'?window.open('','_blank'):null;
+    setBusy(true);
+    db.functions.invoke('market-correo',{body:{accion:accion,id:p.id,tipo:tipo}}).then(function(r){
+      setBusy(false);var d=r&&r.data;
+      if(accion==='vista'){if(d&&d.html&&w){w.document.open();w.document.write(d.html);w.document.close();}else{if(w)w.close();toast&&toast('No se pudo generar la vista del correo');}return;}
+      if(d&&d.ok){toast&&toast('Correo enviado a '+p.email);props.recargar(true);}
+      else toast&&toast(d&&d.motivo==='sin_resend'?'Falta activar el envío de correos (RESEND_API_KEY en Supabase)':'No se pudo enviar el correo'+(d&&d.detalle?': '+d.detalle:''));
+    },function(){setBusy(false);if(w)w.close();toast&&toast('No se pudo contactar el servicio de correos');});
+  }
   function retirado(){
     setBusy(true);
     db.from('pedidos_market').update({retirado_at:new Date().toISOString(),retirado_por:quien}).eq('id',p.id).select().then(function(r){fin(!r.error,r.error?'No se pudo registrar el retiro':'Retiro registrado');});
@@ -558,12 +568,24 @@ function MxDetalle(props){
             p.confirmado_at&&E('span',null,p.estado_pago==='rechazado'?'Anulado':'Confirmado'),p.confirmado_at&&E('b',null,fmtFechaHora(p.confirmado_at)+(p.confirmado_por?' · '+p.confirmado_por:'')),
             p.nota&&E('span',null,'Nota'),p.nota&&E('b',null,p.nota)),
           p.comprobante_url&&E('a',{className:'mx-bl',style:{marginTop:10,textDecoration:'none'},href:p.comprobante_url,target:'_blank',rel:'noreferrer'},mxIco(MX_IC.ext),'Ver comprobante')),
+        E('div',{className:'mx-bx'},E('h4',null,'Correos al cliente'),
+          !p.email?E('div',{style:{fontSize:13,color:'var(--text-soft)'}},'Este pedido no tiene email registrado.'):
+          E(React.Fragment,null,
+            E('div',{className:'mx-kv'},
+              E('span',null,'Email'),E('b',null,p.email),
+              E('span',null,'Compra recibida'),E('b',{style:{color:p.correo_recibido_at?'#1f7a4a':'var(--text-soft)'}},p.correo_recibido_at?'Enviado '+fmtFechaHora(p.correo_recibido_at):'No enviado'),
+              E('span',null,'Confirmación'),E('b',{style:{color:p.correo_confirmado_at?'#1f7a4a':'var(--text-soft)'}},p.correo_confirmado_at?'Enviado '+fmtFechaHora(p.correo_confirmado_at):(p.estado_pago==='confirmado'?'No enviado':'Se envía al confirmar')),
+              p.correo_error&&E('span',null,'Error'),p.correo_error&&E('b',{style:{color:'#b3261e'}},p.correo_error)),
+            E('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},
+              E('button',{className:'mx-bl',disabled:busy,onClick:function(){correo('vista','recibido');}},'Ver correo de compra'),
+              p.estado_pago==='confirmado'&&E('button',{className:'mx-bl',disabled:busy,onClick:function(){correo('vista','confirmado');}},'Ver correo de confirmación'),
+              E('button',{className:'mx-bl',disabled:busy,onClick:function(){correo('reenviar',p.estado_pago==='confirmado'?'confirmado':'recibido');}},'Reenviar '+(p.estado_pago==='confirmado'?'confirmación':'resumen'))))),
         p.calificacion&&E('div',{className:'mx-bx'},E('h4',null,'Opinión del cliente'),E('div',{style:{color:'#C8A84B',fontSize:18,letterSpacing:2}},'★★★★★'.slice(0,p.calificacion)+'☆☆☆☆☆'.slice(0,5-p.calificacion)),p.comentario_cliente&&E('div',{style:{fontSize:13,marginTop:4}},'“'+p.comentario_cliente+'”')),
         motivo!=null&&E('div',{className:'mx-bx',style:{borderColor:'rgba(179,38,30,.35)'}},E('h4',null,'Anular pedido'),
           E('input',{className:'mx-in',style:{paddingLeft:12,width:'100%',boxSizing:'border-box',background:'#fff'},placeholder:'Motivo (opcional, lo ve el cliente)',value:motivo,onChange:function(e){setMotivo(e.target.value);}}),
           E('div',{style:{display:'flex',gap:8,marginTop:10}},E('button',{className:'mx-bl bad',disabled:busy,onClick:rechazar},'Confirmar anulación'),E('button',{className:'mx-bl',onClick:function(){setMotivo(null);}},'Volver')))),
       E('div',{className:'mx-dwf'},
-        etk==='pago'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:confirmar},busy?'Procesando…':(p.tipo_entrega==='retiro'?'Confirmar pago':'Confirmar pago y crear envío')),
+        etk==='pago'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:confirmar},busy?'Procesando…':(p.tipo_entrega==='retiro'?'Confirmar pago y avisar al cliente':'Confirmar pago y enviar seguimiento')),
         etk==='rechazado'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:confirmar},busy?'Procesando…':'El pago sí llegó: confirmar'),
         etk==='retiro'&&E('button',{className:'mx-bl ok',disabled:busy,onClick:retirado},'Marcar como retirado'),
         tel.length>=10&&E('a',{className:'mx-bl',style:{textDecoration:'none'},href:'https://wa.me/'+tel+'?text='+encodeURIComponent(msgWa||''),target:'_blank',rel:'noopener'},mxIco(MX_IC.wa),'WhatsApp'),
