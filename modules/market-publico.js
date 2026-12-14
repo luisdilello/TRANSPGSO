@@ -414,6 +414,7 @@ function MarketPublico(){
   var _hoja=useState(null),hoja=_hoja[0],setHoja=_hoja[1]; // 'filtros' | 'orden' (teléfono)
   var _catMenu=useState(false),catMenu=_catMenu[0],setCatMenu=_catMenu[1];
   var _shareMsg=useState(''),shareMsg=_shareMsg[0],setShareMsg=_shareMsg[1];
+  var _envLink=useState(false),envLink=_envLink[0],setEnvLink=_envLink[1]; // botón flotante "Enviar link"
   var _medio=useState(''),medio=_medio[0],setMedio=_medio[1];
   // 13-12-2026: checkout estilo Mercado Libre (entrega/retiro, día, cupón, boleta o factura).
   var _ent=useState('envio'),entrega=_ent[0],setEntrega=_ent[1];
@@ -723,6 +724,11 @@ function MarketPublico(){
   '@media (max-width:820px){.pm-hgrid{grid-template-columns:1fr}.pm-stage{height:280px;order:-1}.pm-ring{width:122px;height:162px}.pm-floor{width:280px;margin-left:-140px}.pm-slot div{font-size:10.5px;padding:4px 7px}.pm-slot div b{font-size:15px}.pm-card,.pm-cat{transform:none!important}.pm-card .im,.pm-card .bd,.pm-cat .tx{transform:none}.pm-cat .ims,.pm-cat .ims img{transform:none!important}.pm-trust{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px}.pm-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pm-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pm-cat{height:160px}.pm-cat .ims{height:86px}.pm-cat .ims img{width:58px;height:58px}.pm-cat .ims img:nth-child(1){right:78px;top:18px}.pm-cat .ims img:nth-child(2){right:8px;top:4px}.pm-cat .ims img:nth-child(3){right:42px;top:22px}.pm-cat .tx b{font-size:21px}.pm-hero{padding:20px 0 56px}.pm-card .nm{font-size:13px}.pm-card .pr{font-size:23px}}'+
   '@media (max-width:480px){.pm-top .pm-wrap{height:56px!important}.pm-top img{width:32px!important;height:32px!important}.pm-subm{display:none}.pm-cart{padding:9px 12px;font-size:12.5px}.pm-badge{font-size:9.5px;letter-spacing:1.2px}.pm-h1{font-size:44px;margin:12px 0 10px}.pm-lead{font-size:14.5px;margin-bottom:18px}.pm-btn{padding:13px 16px;font-size:14px}.pm-stats{gap:18px;margin-top:22px}.pm-stats b{font-size:28px}.pm-tr{padding:10px;gap:8px}.pm-tr b{font-size:12.5px}.pm-tr span{font-size:10.5px}.pm-h2{font-size:32px}.pm-sec{padding-top:38px}.pm-card .bd{padding:10px 10px 12px}.pm-add{height:38px;font-size:12.5px}.pm-wa{width:50px;height:50px}}'+
   '@media (prefers-reduced-motion:reduce){.pm-ring,.pm-hero:before,.pm-h1 b{animation:none}}'+
+  '.pm-envb{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));z-index:62;height:50px;display:flex;align-items:center;gap:8px;padding:0 18px;border-radius:999px;border:1px solid rgba(232,199,102,.6);background:rgba(18,21,13,.94);backdrop-filter:blur(8px);color:var(--oro);font:800 13.5px "DM Sans";cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}.pm-envb.on,.pm-envb:hover{background:var(--oro);color:#1a1d13}'+
+  '.pm-envm{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px);z-index:62;width:240px;background:#181b11;border:1px solid var(--linea);border-radius:16px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.55);animation:pmEntra .2s both}'+
+  '.pm-envm .t{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:rgba(241,236,218,.5);padding:6px 8px 8px}'+
+  '.pm-envm a,.pm-envm button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 8px;border:0;border-radius:10px;background:none;color:#f1ecda;font:700 14px "DM Sans";text-decoration:none;cursor:pointer;text-align:left}.pm-envm a:hover,.pm-envm button:hover{background:rgba(232,199,102,.1)}'+
+  '.pm-envm .ic{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}'+
   '.pm-nav{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:49;background:rgba(18,21,13,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--linea)}'+
   '.pm-nav-in{display:flex;align-items:center;justify-content:space-between;gap:14px;height:52px}'+
   '.pm-nav-l{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}.pm-nav-l::-webkit-scrollbar{display:none}'+
@@ -876,6 +882,23 @@ function MarketPublico(){
       toastP.foto_url&&React.createElement('img',{src:mini(toastP.foto_url,96),alt:'',style:{width:40,height:40,borderRadius:8,objectFit:'cover',background:'#fff'}}),
       React.createElement('div',{style:{minWidth:0}},React.createElement('div',{style:{fontSize:11,color:'#5be38f',fontWeight:800}},'Agregado al carrito'),React.createElement('div',{style:{fontSize:12.5,fontWeight:700,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:200}},toastP.nombre)),
       React.createElement('button',{onClick:function(){setToastP(null);setPanel('carrito');},style:{border:0,borderRadius:10,background:'#e8c766',color:'#1a1d13',fontWeight:800,fontSize:12,padding:'8px 10px',cursor:'pointer',fontFamily:'DM Sans',whiteSpace:'nowrap'}},'Ver carrito')),
+    // 13-12-2026: botón flotante para enviar rápido el enlace de la tienda por WhatsApp o mensaje de texto.
+    !panel&&!hoja&&(function(){
+      var E=React.createElement,url=location.origin+(esHostMarket?'/':'/tienda/');
+      var txt='Mira Pgso Market, tienda online con envío a domicilio en Santiago: '+url;
+      var abajo=cantidadItems>0?'max(96px,calc(env(safe-area-inset-bottom) + 96px))':undefined;
+      return E(React.Fragment,null,
+        envLink&&E('div',{style:{position:'fixed',inset:0,zIndex:61},onClick:function(){setEnvLink(false);}}),
+        envLink&&E('div',{className:'pm-envm',style:{bottom:abajo?'calc('+abajo+' + 64px)':undefined}},
+          E('div',{className:'t'},'Enviar el enlace de la tienda'),
+          E('a',{href:'https://wa.me/?text='+encodeURIComponent(txt),target:'_blank',rel:'noopener',onClick:function(){setEnvLink(false);}},E('span',{className:'ic',style:{background:'#25d366'}},E('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'#fff'},E('path',{d:'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z'}))),'WhatsApp'),
+          E('a',{href:'sms:?&body='+encodeURIComponent(txt),onClick:function(){setEnvLink(false);}},E('span',{className:'ic',style:{background:'#2f6fd6'}},E('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'#fff',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},E('path',{d:'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'}))),'Mensaje de texto'),
+          E('button',{type:'button',onClick:function(){copiarTexto(url).then(function(ok){setShareMsg(ok?'Enlace copiado':'No se pudo copiar');setTimeout(function(){setShareMsg('');},2000);});setEnvLink(false);}},E('span',{className:'ic',style:{background:'#3a3d2e'}},E('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'#fff',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},E('path',{d:'M8 8h12v12H8zM4 16V4h12'}))),'Copiar enlace'),
+          navigator.share&&E('button',{type:'button',onClick:function(){setEnvLink(false);navigator.share({title:'Pgso Market',text:'Mira Pgso Market, tienda online con envío a domicilio en Santiago',url:url}).catch(function(){});}},E('span',{className:'ic',style:{background:'#7a4fd6'}},E('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'#fff',strokeWidth:2,strokeLinecap:'round'},E('circle',{cx:18,cy:5,r:2.5}),E('circle',{cx:6,cy:12,r:2.5}),E('circle',{cx:18,cy:19,r:2.5}),E('path',{d:'M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4'}))),'Más opciones')),
+        E('button',{type:'button',className:'pm-envb'+(envLink?' on':''),style:{bottom:abajo},onClick:function(){setEnvLink(!envLink);}},
+          E('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.2,strokeLinecap:'round',strokeLinejoin:'round'},E('path',{d:'M22 2L11 13M22 2l-7 20-4-9-9-4z'})),
+          shareMsg||'Enviar link'));
+    })(),
     empresa.whatsapp&&React.createElement('a',{className:'pm-wa',href:'https://wa.me/'+empresa.whatsapp+'?text='+encodeURIComponent('Hola, tengo una consulta sobre Pgso Market'),target:'_blank',rel:'noopener',title:'Escríbenos por WhatsApp',style:{bottom:cantidadItems>0&&!panel?'max(96px,calc(env(safe-area-inset-bottom) + 96px))':undefined}},
       React.createElement('svg',{width:28,height:28,viewBox:'0 0 24 24',fill:'#fff'},React.createElement('path',{d:'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z'}))),
     // ── Ficha del producto (12-12-2026): foto en tamaño completo con zoom, galería y datos ──
