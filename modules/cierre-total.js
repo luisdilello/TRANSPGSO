@@ -30,6 +30,8 @@ function norm(s){return String(s||'').replace(/,\s*/g,' ').replace(/\s+/g,' ').t
 function num(v){var x=String(v==null?'':v).replace(/[^\d-]/g,'');return x===''||x==='-'?0:+x;}
 function semanasDelMes(m){var ini=m+'-01',fin=finMes(m);var d=new Date(ini+'T12:00:00');var dow=(d.getDay()+6)%7;var lun=addD(ini,-dow);var out=[];
   for(var l=lun;l<=fin;l=addD(l,7)){var dom=addD(l,6);if(dom>=ini&&dom<=fin)out.push({desde:l,hasta:dom});}return out;}
+function semanasSolapadas(m){var ini=m+'-01',fin=finMes(m);var d=new Date(ini+'T12:00:00');var dow=(d.getDay()+6)%7;var lun=addD(ini,-dow);var out=[];
+  for(var l=lun;l<=fin;l=addD(l,7))out.push({desde:l,hasta:addD(l,6)});return out;}
 function todo(q){var out=[];function pag(i){return q().range(i,i+999).then(function(r){if(r.error)throw r.error;out=out.concat(r.data||[]);return (r.data||[]).length===1000?pag(i+1000):out;});}return pag(0);}
 function cargarMotor(){var f=A.cobrosOficialPeriodo||(window.__app&&window.__app.cobrosOficialPeriodo);if(f)return Promise.resolve(f);
   var ld=window.loadScriptOnce;if(!ld)return Promise.reject(new Error('sin cargador'));
@@ -64,7 +66,7 @@ function CierreTotal(p){
   var _pg=useState(''),prog=_pg[0],setProg=_pg[1];var _cz=useState(false),panelCierre=_cz[0],setPanelCierre=_cz[1];var _mo=useState(''),motivo=_mo[0],setMotivo=_mo[1];
   var _ql=useState(''),yo=_ql[0],setYo=_ql[1];useEffect(function(){quienSoy().then(setYo);},[]);
   useEffect(function(){try{localStorage.setItem('cierre_total_mes',mes);}catch(e){}},[mes]);
-  var desde=mes+'-01',hasta=finMes(mes),sems=semanasDelMes(mes);
+  var desde=mes+'-01',hasta=finMes(mes),sems=semanasDelMes(mes),semsSol=semanasSolapadas(mes);
 
   // fila editable del mes
   useEffect(function(){var vivo=true;listo.current=false;setF(null);
@@ -84,7 +86,8 @@ function CierreTotal(p){
 
   // datos del mes
   useEffect(function(){var vivo=true;setCargando(true);
-    var lunes=sems.map(function(s){return s.desde;});
+    var lunes=sems.concat(semsSol).map(function(s){return s.desde;}).filter(function(x,i,a){return a.indexOf(x)===i;});
+    var ini0=semsSol.length?semsSol[0].desde:desde,fin0=semsSol.length?semsSol[semsSol.length-1].hasta:hasta;
     Promise.all([
       db.rpc('cierre_cobros',{p_desde:desde,p_hasta:hasta}),
       todo(function(){return db.from('siniestros').select('codigo,cliente,descontado_cliente,descontado_cliente_valor,fecha_siniestro,descartado').gte('fecha_siniestro',desde).lte('fecha_siniestro',hasta).eq('descontado_cliente',true);}),
@@ -100,11 +103,14 @@ function CierreTotal(p){
       db.from('incidencias').select('mensajero,fecha,estado,monto,descontado').gte('fecha',desde).lte('fecha',hasta),
       db.from('siniestros').select('codigo,cliente,confirmado,descartado,fecha_siniestro').gte('fecha_siniestro',desde).lte('fecha_siniestro',hasta),
       db.from('conciliacion_meses').select('estado').eq('mes',mes).maybeSingle(),
-      db.from('movimientos_banco').select('fecha,monto,cliente_nombre').eq('tipo','abono').not('cliente_nombre','is',null).gte('fecha',desde).lte('fecha',finMes(mesSig(mes)))
+      db.from('movimientos_banco').select('fecha,monto,cliente_nombre').eq('tipo','abono').not('cliente_nombre','is',null).gte('fecha',desde).lte('fecha',finMes(mesSig(mes))),
+      db.rpc('cierre_entregas_por_dia',{p_desde:ini0,p_hasta:fin0}),
+      db.from('cierre_mes').select('mes,cfg,snapshot').lt('mes',mes).order('mes',{ascending:false}).limit(4)
     ]).then(function(r){if(!vivo)return;
       if(r[0].error)throw r[0].error;
       var base={cobros:r[0].data||[],sinCli:r[1]||[],retiros:r[2]||[],arch:r[3].data||[],pub:r[4].data||[],ant:r[5].data||[],oper:r[6].data||[],gastos:r[7].data||[],banco:r[8]||[],
-        estCob:r[9].data||[],ruleta:r[10].data||[],incid:r[11].data||[],sinAll:r[12].data||[],conc:(r[13]&&r[13].data)||null,abonosCli:r[14].data||[]};
+        estCob:r[9].data||[],ruleta:r[10].data||[],incid:r[11].data||[],sinAll:r[12].data||[],conc:(r[13]&&r[13].data)||null,abonosCli:r[14].data||[],
+        epd:(function(){var m={};((r[15]&&r[15].data)||[]).forEach(function(x){m[x.fecha]=+x.entregas||0;});return m;})(),previos:(r[16]&&r[16].data)||[]};
       setProg('Calculando cobro a clientes…');
       return cargarMotor().then(function(motor){
         var cl=p.clientes||[];
@@ -141,17 +147,25 @@ function CierreTotal(p){
     var netoCli=Sm('neto'),ajCli=Sm('ajN')+Sm('man'),ivaDeb=Sm('iva')+Sm('ajI'),sinCli=Sm('sin')+sinExtra,retCobro=Sm('ret')+retExtra,totalCli=Sm('total')+retExtra-sinExtra,pagadoCli=Sm('pagado');
     // semanas
     var ov=cfg.semOverride||{};
-    var semRows=sems.map(function(s){var ar=(D.arch.find(function(x){return x.semana===s.desde;})||{}).resumen;var pub=D.pub.filter(function(x){return x.semana===s.desde;});var an=D.ant.filter(function(x){return x.fecha_inicio===s.desde;});
+    var filaSem=function(s){var ar=(D.arch.find(function(x){return x.semana===s.desde;})||{}).resumen;var pub=D.pub.filter(function(x){return x.semana===s.desde;});var an=D.ant.filter(function(x){return x.fecha_inicio===s.desde;});
       var arF=D.arch.find(function(x){return x.semana===s.desde;})||{};var cg=D.banco.filter(function(x){return x.tipo==='cargo'&&x.asignado_semana===s.desde;}).reduce(function(a,x){return a+(+x.monto||0);},0);
       var o={desde:s.desde,hasta:s.hasta,fuente:'ninguna',entregas:0,semana:0,extra:0,consumo:0,siniestros:0,multas:0,descuento:0,total:0,ex:null,mens:0,pagados:0,cerrada:!!(arF.datos&&arF.datos.cerrada),banco:cg};
       if(ar&&ar.tot){var t=ar.tot;Object.assign(o,{fuente:'archivo',entregas:t.n||0,semana:t.semana||0,extra:t.extra||0,consumo:t.consumo||0,siniestros:t.siniestros||0,multas:t.multas||0,descuento:t.descuento||0,total:t.total||0,ex:ar.extras||null,mens:ar.mensajeros||0,pagados:ar.pagados||0});}
       else if(pub.length){var tp=pub.reduce(function(a,x){return a+(+x.total||0);},0);Object.assign(o,{fuente:'publicado',total:tp,semana:tp,mens:pub.length,pagados:pub.filter(function(x){return x.pagado;}).length});}
       else if(an.length){var g=function(k){return an.reduce(function(a,x){return a+(+x[k]||0);},0);};Object.assign(o,{fuente:'antiguo',entregas:g('envios'),semana:g('pago_bruto'),extra:g('extra'),consumo:g('consumo'),descuento:g('adelanto'),total:g('total_pagado'),mens:an.length});}
       if(ov[s.desde]!=null&&ov[s.desde]!==''){var m=+ov[s.desde];o.fuente='manual';o.total=m;if(!o.semana)o.semana=m;}
-      return o;});
+      return o;};
+    var semRows=sems.map(filaSem);
+    // 14-12-2026: COSTO DEL MES por días de entrega. El pago se sigue haciendo por semana (regla: la semana es del mes donde
+    // termina), pero para saber cuánto se ganó en el mes cada semana se reparte según las entregas de sus días que caen en el mes.
+    var epd=D.epd||{};var devRows=semsSol.map(function(s){var o=filaSem(s);var tot=0,den=0,dias=0;for(var i=0;i<7;i++){var f=addD(s.desde,i);var n=epd[f]||0;tot+=n;if(f>=desde&&f<=hasta){den+=n;dias++;}}
+      o.parte=tot>0?den/tot:dias/7;o.entMes=den;return o;});
+    var SD=function(k){return devRows.reduce(function(a,x){return a+(+x[k]||0)*x.parte;},0);};
+    var devSinDatos=devRows.filter(function(x){return x.fuente==='ninguna'&&x.parte>0;});
     var S=function(k){return semRows.reduce(function(a,x){return a+(+x[k]||0);},0);};
-    var pagoEntregas=S('semana'),extras=S('extra'),consumo=S('consumo'),sinMen=S('siniestros'),multas=S('multas'),pagadoMens=S('total');
-    var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0},exConDetalle=0;semRows.forEach(function(x){if(x.ex){Object.keys(ex).forEach(function(k){ex[k]+=x.ex[k]||0;});exConDetalle+=x.extra;}});
+    var pagoEntregas=Math.round(SD('semana')),extras=Math.round(SD('extra')),consumo=Math.round(SD('consumo')),sinMen=Math.round(SD('siniestros')),multas=Math.round(SD('multas')),pagadoMens=S('total');
+    var entregasMes=devRows.reduce(function(a,x){return a+x.entMes;},0);
+    var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0},exConDetalle=0;devRows.forEach(function(x){if(x.ex){Object.keys(ex).forEach(function(k){ex[k]+=Math.round((x.ex[k]||0)*x.parte);});exConDetalle+=x.extra*x.parte;}});
     // operadores, gastos
     var oper=D.oper.reduce(function(a,x){return a+(+x.monto_firmas||0);},0);
     var gEmp=D.gastos.filter(function(x){return x.imputacion!=='socio'&&x.categoria!=='Adelanto a mensajero';});
@@ -171,9 +185,15 @@ function CierreTotal(p){
     var ivaCred=fijIva+varIva+gIva;var rem=+cfg.remanente||0;var ivaPagar=ivaDeb-ivaCred-rem;
     var ppmBase=netoCli+ajCli+retCobro-sinCli;var ppm=Math.round(ppmBase*(+cfg.ppm||0)/100);
     var hon=cfg.hon_modo==='auto'?Math.round(costoMens*0.1525):(+cfg.hon||0);
-    var f29=Math.max(0,ivaPagar)+ppm+hon;
+    // IVA: se paga completo, se posterga o se paga una parte (beneficio de postergación). Por defecto, completo.
+    var ivaMes=Math.max(0,ivaPagar);var ivaModo=cfg.iva_modo||'completo';
+    var ivaHoy=ivaModo==='postergar'?0:(ivaModo==='parcial'?Math.min(ivaMes,Math.max(0,+cfg.iva_parcial||0)):ivaMes);var ivaPost=ivaMes-ivaHoy;
+    // IVA postergado de meses anteriores que se paga en este F29: sugerido desde los cierres anteriores (lo postergado hace 2 meses), editable
+    var mPost=mesAnt(mesAnt(mes));var prevPost=(D.previos||[]).filter(function(x){return x.mes===mPost;}).reduce(function(a,x){return a+(+((x.snapshot||{}).C||{}).ivaPost||0);},0);
+    var ivaAnt=cfg.iva_ant!=null&&cfg.iva_ant!==''?+cfg.iva_ant:prevPost;
+    var f29=ivaHoy+ivaAnt+ppm+hon;
     // caja
-    var cobradoCaja=totalCli;var salidas=pagadoMens+oper+fijBruto+varBruto+gBruto+f29;var caja=cobradoCaja-salidas;
+    var cobradoCaja=totalCli;var salidas=pagadoMens+oper+fijBruto+varBruto+gBruto+f29;var caja=cobradoCaja-salidas;var porCobrarCli=Math.max(0,totalCli-pagadoCli);
     var ab=D.banco.filter(function(x){return x.tipo==='abono';}).reduce(function(a,x){return a+(+x.monto||0);},0),cg=D.banco.filter(function(x){return x.tipo==='cargo';}).reduce(function(a,x){return a+(+x.monto||0);},0);
     var cats={};gEmp.forEach(function(x){cats[x.categoria||'Sin categoría']=(cats[x.categoria||'Sin categoría']||0)+(+x.monto||0);});
     // ---------- LISTA DE CONTROL ----------
@@ -210,7 +230,8 @@ function CierreTotal(p){
     add('banco',!cAb?'err':(conc==='cerrado'?'ok':'warn'),'Cartola del banco cargada y conciliada',!cAb?'No hay cartola del mes: cárgala en Conciliación bancaria.':(conc==='cerrado'?D.banco.length+' movimientos, conciliación cerrada.':D.banco.length+' movimientos cargados; falta cerrar la conciliación del mes.'));
     var semBan=semRows.filter(function(x){return x.banco>0&&Math.abs(x.banco-x.total)>1;});
     add('semban',semBan.length?'warn':'ok','Pago a mensajeros = transferencias del banco',semBan.length?semBan.map(function(x){return dmy(x.desde)+': archivo '+$$(x.total)+' vs banco '+$$(x.banco);}).join(' · '):'Cada semana con cargos asignados en Conciliación coincide con el Archivo de Pago.');
-    return {chk:chk,ajCli:ajCli,totalCli:totalCli,pagadoCli:pagadoCli,retExtra:retExtra,sinExtra:sinExtra,cli:cli,netoCli:netoCli,ivaDeb:ivaDeb,sinCli:sinCli,retCobro:retCobro,retPago:retPago,semRows:semRows,pagoEntregas:pagoEntregas,extras:extras,ex:ex,exConDetalle:exConDetalle,consumo:consumo,sinMen:sinMen,multas:multas,pagadoMens:pagadoMens,
+    if(devSinDatos.length)add('dev','warn','Costo de mensajeros completo',devSinDatos.map(function(x){return dmy(x.desde)+' al '+dmy(x.hasta);}).join(' · ')+': semana con días del mes sin datos de pago. Ábrela en el Archivo de Pago.');
+    return {chk:chk,ivaMes:ivaMes,ivaHoy:ivaHoy,ivaPost:ivaPost,ivaAnt:ivaAnt,prevPost:prevPost,ivaModo:ivaModo,porCobrarCli:porCobrarCli,entregasMes:entregasMes,devRows:devRows.map(function(x){return {desde:x.desde,hasta:x.hasta,parte:x.parte,semana:x.semana,extra:x.extra,entMes:x.entMes};}),ajCli:ajCli,totalCli:totalCli,pagadoCli:pagadoCli,retExtra:retExtra,sinExtra:sinExtra,cli:cli,netoCli:netoCli,ivaDeb:ivaDeb,sinCli:sinCli,retCobro:retCobro,retPago:retPago,semRows:semRows,pagoEntregas:pagoEntregas,extras:extras,ex:ex,exConDetalle:exConDetalle,consumo:consumo,sinMen:sinMen,multas:multas,pagadoMens:pagadoMens,
       oper:oper,gEmp:gEmp,gSocio:gSocio,gBruto:gBruto,gNeto:gNeto,gIva:gIva,fijBruto:fijBruto,fijNeto:fijNeto,fijIva:fijIva,varBruto:varBruto,varNeto:varNeto,varIva:varIva,
       ingresos:ingresos,costoMens:costoMens,egresos:egresos,resultado:resultado,margen:ingresos?resultado/ingresos:0,ivaCred:ivaCred,rem:rem,ivaPagar:ivaPagar,ppmBase:ppmBase,ppm:ppm,hon:hon,f29:f29,
       cobradoCaja:cobradoCaja,salidas:salidas,caja:caja,bancoAb:ab,bancoCg:cg,cats:cats,entregas:S('entregas'),faltan:semRows.filter(function(x){return x.fuente==='ninguna'||x.fuente==='antiguo';}).length};
@@ -227,7 +248,7 @@ function CierreTotal(p){
     if(fmt==='xlsx'){if(!A.exportToExcel){toast('Excel no disponible');return;}
       A.exportToExcel('Cierre_'+mes,[
         {name:'Estado de resultados',headers:['Concepto','Monto'],rows:plFilas().map(function(r){return [r[0],r[3]!=null?r[3]:(r[1]==null?'':Math.round(r[1]))];})},
-        {name:'Impuestos F29',headers:['Concepto','Monto'],rows:[['IVA débito (clientes)',c.ivaDeb],['IVA crédito (gastos con factura)',-c.ivaCred],['Remanente mes anterior',-c.rem],['IVA a pagar',Math.max(0,c.ivaPagar)],['PPM ('+((F.cfg||{}).ppm||0)+'% sobre '+$$(c.ppmBase)+')',c.ppm],['Retención boletas de honorarios',c.hon],['Total F29',c.f29]]},
+        {name:'Impuestos F29',headers:['Concepto','Monto'],rows:[['IVA débito (clientes)',c.ivaDeb],['IVA crédito (gastos con factura)',-c.ivaCred],['Remanente mes anterior',-c.rem],['IVA del mes',Math.max(0,c.ivaPagar)],['IVA postergado (no se paga ahora)',-(c.ivaPost||0)],['IVA postergado de meses anteriores',c.ivaAnt||0],['PPM ('+((F.cfg||{}).ppm||0)+'% sobre '+$$(c.ppmBase)+')',c.ppm],['Retención boletas de honorarios',c.hon],['Total F29',c.f29]]},
         {name:'Clientes',headers:['Cliente','Recibidos','Facturables','Neto','IVA','Siniestros descontados','Retiros','Ajustes','Total a cobrar','Marcado pagado'],rows:c.cli.map(function(x){return [x.c,x.rec,x.fact,x.neto,x.iva,x.sin,x.ret,(x.aj||0)+(x.man||0),x.total,x.pagado||0];}),totalsRow:['TOTAL','','',c.netoCli,c.ivaDeb,c.sinCli,c.retCobro,'',c.totalCli,c.pagadoCli]},
         {name:'Lista de control',headers:['Control','Estado','Detalle'],rows:(c.chk||[]).map(function(k){return [k.tit,{ok:'OK',warn:'Revisar',err:'Pendiente'}[k.niv],k.det];})},
         {name:'Mensajeros por semana',headers:['Semana','Fuente','Entregas','Pago por entregas','Extras','Consumo','Siniestros','Multas','Total pagado'],rows:c.semRows.map(function(x){return [dmy(x.desde)+' al '+dmy(x.hasta),x.fuente,x.entregas,x.semana,x.extra,x.consumo,x.siniestros,x.multas,x.total];}),totalsRow:['TOTAL','',c.entregas,c.pagoEntregas,c.extras,c.consumo,c.sinMen,c.multas,c.pagadoMens]},
@@ -237,7 +258,7 @@ function CierreTotal(p){
     cargarDoc().then(function(Dd){var e=Dd.esc,R='text-align:right;font-family:JetBrains Mono,monospace;white-space:nowrap',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B';
       var pl='<table class="tabla"><tbody>'+plFilas().map(function(r){if(r[1]==null&&r[3]==null)return '<tr><td colspan="2" style="font-size:10px;letter-spacing:1.5px;font-weight:800;color:#8a7a3a;padding-top:12px">'+e(r[0])+'</td></tr>';
         return '<tr><td style="'+(r[2]?TS:'')+'">'+e(r[0])+'</td><td style="'+R+';'+(r[2]?TS:'')+'">'+(r[3]!=null?r[3]:$$(r[1]))+'</td></tr>';}).join('')+'</tbody></table>';
-      var tx='<table class="tabla"><tbody>'+[['IVA débito (clientes que pagan IVA)',$$(c.ivaDeb)],['IVA crédito (gastos con factura)','-'+$$(c.ivaCred)],['Remanente del mes anterior','-'+$$(c.rem)],['IVA a pagar',$$(Math.max(0,c.ivaPagar))],['PPM '+((F.cfg||{}).ppm||0)+'% sobre '+$$(c.ppmBase),$$(c.ppm)],['Retención boletas de honorarios',$$(c.hon)]].map(function(r){return '<tr><td>'+e(r[0])+'</td><td style="'+R+'">'+r[1]+'</td></tr>';}).join('')+'<tr><td style="'+TS+'">Total a pagar en F29</td><td style="'+R+';'+TS+'">'+$$(c.f29)+'</td></tr></tbody></table>';
+      var tx='<table class="tabla"><tbody>'+[['IVA débito (clientes que pagan IVA)',$$(c.ivaDeb)],['IVA crédito (gastos con factura)','-'+$$(c.ivaCred)],['Remanente del mes anterior','-'+$$(c.rem)],['IVA del mes',$$(Math.max(0,c.ivaPagar))],['IVA postergado (no se paga ahora)','-'+$$(c.ivaPost||0)],['IVA postergado de meses anteriores',$$(c.ivaAnt||0)],['PPM '+((F.cfg||{}).ppm||0)+'% sobre '+$$(c.ppmBase),$$(c.ppm)],['Retención boletas de honorarios',$$(c.hon)]].map(function(r){return '<tr><td>'+e(r[0])+'</td><td style="'+R+'">'+r[1]+'</td></tr>';}).join('')+'<tr><td style="'+TS+'">Total a pagar en F29</td><td style="'+R+';'+TS+'">'+$$(c.f29)+'</td></tr></tbody></table>';
       var cl='<table class="tabla"><thead><tr><th>Cliente</th><th style="text-align:right">Facturables</th><th style="text-align:right">Neto</th><th style="text-align:right">IVA</th><th style="text-align:right">Siniestros</th><th style="text-align:right">Retiros</th></tr></thead><tbody>'+c.cli.map(function(x){return '<tr><td>'+e(x.c)+'</td><td style="'+R+'">'+x.fact.toLocaleString('es-CL')+'</td><td style="'+R+'">'+$$(x.neto)+'</td><td style="'+R+'">'+$$(x.iva)+'</td><td style="'+R+'">'+(x.sin?'-'+$$(x.sin):'')+'</td><td style="'+R+'">'+(x.ret?$$(x.ret):'')+'</td></tr>';}).join('')
         +'<tr><td style="'+TS+'">Total</td><td style="'+R+';'+TS+'"></td><td style="'+R+';'+TS+'">'+$$(c.netoCli)+'</td><td style="'+R+';'+TS+'">'+$$(c.ivaDeb)+'</td><td style="'+R+';'+TS+'">-'+$$(c.sinCli)+'</td><td style="'+R+';'+TS+'">'+$$(c.retCobro)+'</td></tr></tbody></table>';
       var sm='<table class="tabla"><thead><tr><th>Semana</th><th style="text-align:right">Entregas</th><th style="text-align:right">Pago entregas</th><th style="text-align:right">Extras</th><th style="text-align:right">Descuentos</th><th style="text-align:right">Total pagado</th></tr></thead><tbody>'+c.semRows.map(function(x){return '<tr><td>'+dmy(x.desde)+' al '+dmy(x.hasta)+'</td><td style="'+R+'">'+(x.entregas||'')+'</td><td style="'+R+'">'+$$(x.semana)+'</td><td style="'+R+'">'+$$(x.extra)+'</td><td style="'+R+'">'+$$(x.consumo+x.siniestros+x.multas)+'</td><td style="'+R+'">'+$$(x.total)+'</td></tr>';}).join('')
@@ -278,12 +299,12 @@ function CierreTotal(p){
       h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1.5,color:ORO2}},nomMes(mes).toUpperCase()),h('div',{style:{fontSize:11.5,opacity:.7}},'Del '+dmy(desde)+' al '+dmy(hasta)+' · '+sems.length+' semanas de pago · '+c.entregas.toLocaleString('es-CL')+' entregas pagadas')),
       h('span',{className:'ct-tag',style:{color:cerr?'#7ee0ad':ORO2,borderColor:cerr?'#7ee0ad':ORO2}},cerr?'MES CERRADO':'BORRADOR')),
     h('div',{className:'ct-kpis'},
-      kpi('Ingresos netos',$$(c.ingresos),'#f3ecd6','reparto '+$$(c.netoCli)),
-      kpi('Egresos',$$(c.egresos),'#ffb4a8','mensajeros '+$$(c.costoMens)),
-      kpi('Resultado del mes',$$(c.resultado),c.resultado>=0?'#7ee0ad':'#ff8a80','margen '+pct(c.margen)),
-      kpi('F29 a pagar',$$(c.f29),ORO2,'IVA '+$$(Math.max(0,c.ivaPagar))+' · PPM '+$$(c.ppm)),
-      kpi('Caja estimada',$$(c.caja),c.caja>=0?'#7ee0ad':'#ff8a80','después de F29'),
-      kpi('IVA cobrado',$$(c.ivaDeb),'#f3ecd6','crédito '+$$(c.ivaCred))),
+      kpi('Ganancia del mes',$$(c.resultado),c.resultado>=0?'#7ee0ad':'#ff8a80','de cada $100 te quedan $'+Math.round((c.margen||0)*100)),
+      kpi('Lo que ganaste por trabajar',$$(c.ingresos),'#f3ecd6','sin IVA'),
+      kpi('Lo que gastaste',$$(c.egresos),'#ffb4a8','mensajeros '+$$(c.costoMens)),
+      kpi('F29 a pagar',$$(c.f29),ORO2,c.ivaPost?'IVA postergado '+$$(c.ivaPost):'IVA '+$$(c.ivaHoy||0)+' · PPM '+$$(c.ppm)),
+      kpi('Te deben clientes',$$(c.porCobrarCli||0),'#f3ecd6','del mes, con IVA'),
+      kpi('Banco del mes',(c.bancoAb||c.bancoCg)?$$(c.bancoAb-c.bancoCg):'sin cartola',(c.bancoAb-c.bancoCg)>=0?'#7ee0ad':'#ff8a80','entró − salió')),
     (function(){var tot=Math.max(1,c.ingresos);var segs=[['Mensajeros',c.costoMens,'#d9b553'],['Gastos fijos',c.fijNeto,'#8fa3c9'],['Variables y registrados',c.varNeto+c.gNeto,'#c99a8f'],['Operadores',c.oper,'#9fc98f'],['Resultado',Math.max(0,c.resultado),'#2e9e5b']];
       return h('div',{style:{marginTop:14}},h('div',{style:{fontSize:10,letterSpacing:1.3,textTransform:'uppercase',opacity:.65,marginBottom:6,fontWeight:800}},'¿A dónde va cada peso que entra?'),
         h('div',{className:'ct-bar',style:{height:14,background:'rgba(255,255,255,.08)'}},segs.map(function(s){return h('div',{key:s[0],title:s[0]+' '+$$(s[1])+' ('+pct(s[1]/tot)+')',style:{width:Math.max(0,s[1]/tot*100)+'%',background:s[2]}});})),
@@ -313,6 +334,32 @@ function CierreTotal(p){
     abre.chk?h('div',null,chk.map(function(k){return h('div',{key:k.k,style:{display:'flex',gap:10,alignItems:'flex-start',padding:'7px 0',borderBottom:'1px dashed rgba(200,168,75,.2)'}},
       h('span',{className:'ct-tag',style:{color:colN[k.niv],borderColor:colN[k.niv],minWidth:64,textAlign:'center',marginTop:1}},txtN[k.niv]),
       h('div',{style:{minWidth:0}},h('div',{style:{fontWeight:800,fontSize:12.5}},k.tit),k.det?h('div',{style:{fontSize:11.5,color:SUAVE,overflowWrap:'anywhere'}},k.det):null));})):null);
+  var lin=function(t,v,o){o=o||{};return h('div',{key:t,style:{display:'flex',justifyContent:'space-between',gap:12,alignItems:'baseline',padding:o.tot?'8px 0 4px':'4px 0',borderTop:o.tot?'1px solid '+BD:'none',fontWeight:o.tot?800:500}},
+    h('div',{style:{minWidth:0}},h('span',{style:{fontSize:o.big?15:13}},t),o.sub?h('div',{style:{fontSize:11.5,color:SUAVE,fontWeight:500}},o.sub):null),
+    h('span',{style:{fontFamily:'JetBrains Mono,monospace',whiteSpace:'nowrap',fontSize:o.big?18:13,color:o.col||(v<0?ROJO:TXT)}},(v>0&&o.signo?'+':'')+$$(v)));};
+  var simpleEl=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'¿CUÁNTO GANASTE EN '+nomMes(mes).toUpperCase()+'?'),h('span',null,'todo explicado en simple, sin IVA')),
+    h('div',{className:'ct-grid2'},
+      h('div',null,
+        h('div',{style:{fontSize:10.5,letterSpacing:1.3,fontWeight:800,color:SUAVE,textTransform:'uppercase',margin:'2px 0 4px'}},'Lo que entró por tu trabajo'),
+        lin('Envíos cobrados a clientes',c.netoCli,{sub:c.cli.reduce(function(a,x){return a+x.fact;},0).toLocaleString('es-CL')+' envíos de '+c.cli.length+' clientes'}),
+        c.ajCli?lin('Devoluciones de meses ya cobrados',c.ajCli,{sub:'envíos cobrados antes que después se devolvieron'}):null,
+        c.retCobro?lin('Retiros cobrados',c.retCobro):null,
+        c.sinCli?lin('Siniestros que les descontaste a clientes',-c.sinCli,{sub:'paquetes perdidos que les reconociste'}):null,
+        (c.consumo+c.sinMen+c.multas)?lin('Descuentos a mensajeros que vuelven a ti',c.consumo+c.sinMen+c.multas,{sub:'consumo del local '+$$(c.consumo)+' · siniestros '+$$(c.sinMen)+' · multas '+$$(c.multas)}):null,
+        lin('Total que ganaste por trabajar',c.ingresos,{tot:1})),
+      h('div',null,
+        h('div',{style:{fontSize:10.5,letterSpacing:1.3,fontWeight:800,color:SUAVE,textTransform:'uppercase',margin:'2px 0 4px'}},'Lo que te costó'),
+        lin('Pago a mensajeros por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas hechas en los días del mes'}),
+        c.extras?lin('Extras a mensajeros',-c.extras,{sub:'periferia, retiros, premios, comisiones'}):null,
+        c.oper?lin('Operadores de teletrabajo',-c.oper):null,
+        lin('Gastos fijos',-c.fijNeto,{sub:'arriendo, sueldos, servicios, créditos'}),
+        (c.varNeto+c.gNeto)?lin('Otros gastos del mes',-(c.varNeto+c.gNeto)):null,
+        lin('Total que gastaste',-c.egresos,{tot:1}))),
+    h('div',{style:{marginTop:14,padding:'14px 16px',borderRadius:14,background:c.resultado>=0?'#eef8f1':'#fdf0ee',border:'1px solid '+(c.resultado>=0?'#9fd3b2':'#e8b4ac')}},
+      lin(c.resultado>=0?'Ganancia del mes':'Pérdida del mes',c.resultado,{big:1,col:c.resultado>=0?VERDE:ROJO,sub:'lo que ganaste por trabajar menos lo que gastaste · de cada $100 que cobras te quedan $'+Math.round((c.margen||0)*100)}),
+      lin('PPM (adelanto del impuesto a la renta)',-c.ppm,{sub:'se paga cada mes en el F29 y se descuenta del impuesto anual en abril'}),
+      lin('Te queda después del PPM',c.resultado-c.ppm,{tot:1,col:c.resultado-c.ppm>=0?VERDE:ROJO})),
+    h('div',{style:{fontSize:11.5,color:SUAVE,marginTop:10}},'El IVA no aparece aquí porque no es tuyo: lo cobras para el SII y se lo entregas en el F29 (abajo, en Impuestos). El pago a mensajeros se cuenta por los días del mes: una semana partida entre dos meses se reparte según las entregas de cada día.'));
   var avisos=[];if(c.faltan)avisos.push(c.faltan+' semana(s) sin resumen del Archivo de Pago: ábrelas en el Archivo de Pago para que el pago quede exacto, o escribe el monto a mano.');
 
   var avisoEl=avisos.length?h('div',{className:'ct-card',style:{background:'#fff8e6',borderColor:'#e7c97a',padding:'10px 14px'}},avisos.map(function(a,i){return h('div',{key:i,style:{fontSize:12.5,color:'#7a5a10',fontWeight:700,padding:'2px 0'}},a);})):null;
@@ -325,7 +372,7 @@ function CierreTotal(p){
     h('table',{className:'ct-tab ct-pl'},h('tbody',null,
       sec('Ingresos'),row('Servicio de reparto',c.netoCli,{sub:c.cli.length+' clientes · mismo cálculo de Cobros a Clientes'}),(c.ajCli?row('Cancelados de períodos ya cobrados',c.ajCli,{sub:'devueltos después de cobrar un período pagado'}):null),row('Cobro de retiros',c.retCobro),row('Siniestros descontados a clientes',-c.sinCli),
       row('Consumo del local',c.consumo,{sub:'descontado en el pago de mensajeros'}),row('Siniestros cobrados a mensajeros',c.sinMen),row('Multas cobradas',c.multas),row('Total ingresos',c.ingresos,{t:1}),
-      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:c.entregas.toLocaleString('es-CL')+' entregas'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Operadores (firmas)',-c.oper),
+      sec('Egresos'),row('Pago por entregas',-c.pagoEntregas,{sub:(c.entregasMes||0).toLocaleString('es-CL')+' entregas de los días del mes (las semanas se reparten por día)'}),row('Extras a mensajeros',-c.extras,{sub:exTxt||null}),row('Operadores (firmas)',-c.oper),
       row('Gastos fijos',-c.fijNeto,{sub:c.fijIva?'IVA crédito '+$$(c.fijIva)+' aparte':null}),row('Gastos variables',-c.varNeto),row('Gastos registrados en Conciliación',-c.gNeto,{sub:c.gEmp.length+' gastos'+(c.gSocio?' · retiros del socio '+$$(c.gSocio)+' (no son gasto)':'')}),row('Total egresos',-c.egresos,{t:1}),
       sec('Resultado'),row('Resultado operacional',c.resultado,{t:1,col:c.resultado>=0?VERDE:ROJO}),row('Margen sobre ingresos',0,{txt:pct(c.margen)}),row('Menos PPM del mes',-c.ppm),row('Resultado después de PPM',c.resultado-c.ppm,{t:1,col:c.resultado-c.ppm>=0?VERDE:ROJO}))));
 
@@ -335,17 +382,27 @@ function CierreTotal(p){
       row('IVA débito',c.ivaDeb,{sub:c.cli.filter(function(x){return x.pagaIva;}).length+' clientes pagan IVA (19%)'}),
       row('IVA crédito',-c.ivaCred,{sub:'gastos marcados con factura: fijos '+$$(c.fijIva)+' · variables '+$$(c.varIva)+' · registrados '+$$(c.gIva)}),
       h('tr',{key:'rem'},h('td',null,'Remanente de crédito del mes anterior'),h('td',{className:'r'},inp(cfg.remanente,function(v){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.remanente=v;});},{n:1,ph:'0'}))),
-      row(c.ivaPagar>=0?'IVA a pagar':'Remanente para el mes siguiente',Math.abs(c.ivaPagar),{t:1,col:c.ivaPagar>=0?ROJO:VERDE}),
+      row(c.ivaPagar>=0?'IVA del mes':'Remanente para el mes siguiente',Math.abs(c.ivaPagar),{t:1,col:c.ivaPagar>=0?ROJO:VERDE}),
+      c.ivaMes>0?h('tr',{key:'ivam'},h('td',{colSpan:2},
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},h('span',{style:{fontSize:12,fontWeight:800,marginRight:4}},'¿Cómo pagas el IVA?'),
+          [['completo','Completo'],['postergar','Postergar todo'],['parcial','Pagar una parte']].map(function(o){var a=(cfg.iva_modo||'completo')===o[0];return h('button',{key:o[0],className:'ct-btn'+(a?' g':''),disabled:cerr,onClick:function(){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.iva_modo=o[0];});}},o[1]);}),
+          (cfg.iva_modo==='parcial')?h('span',{style:{display:'inline-flex',alignItems:'center',gap:6}},'pago ahora',inp(cfg.iva_parcial,function(v){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.iva_parcial=v;});},{n:1,ph:'0',st:{width:120}})):null),
+        h('div',{style:{fontSize:11.5,color:SUAVE,marginTop:5}},c.ivaPost?'Pagas '+$$(c.ivaHoy)+' ahora y quedan '+$$(c.ivaPost)+' postergados (por lo general se pagan en el F29 de dos meses después). Quedan anotados como deuda.':'Se paga todo el IVA en el F29.'))):null,
+      c.ivaMes>0&&c.ivaPost?row('IVA que pagas ahora',c.ivaHoy,{col:ROJO}):null,
+      h('tr',{key:'ivaant'},h('td',null,'IVA postergado de meses anteriores que pagas en este F29',h('div',{style:{fontSize:11,color:SUAVE}},c.prevPost?'sugerido: lo postergado en '+nomMes(mesAnt(mesAnt(mes)))+' ('+$$(c.prevPost)+')':'si postergaste IVA antes, escribe lo que vence ahora')),
+        h('td',{className:'r'},inp(cfg.iva_ant!=null&&cfg.iva_ant!==''?cfg.iva_ant:(c.prevPost||''),function(v){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.iva_ant=v;});},{n:1,ph:'0'}))),
       h('tr',{key:'ppm'},h('td',null,'PPM',h('div',{style:{fontSize:11,color:SUAVE}},'tasa sobre ingresos netos afectos '+$$(c.ppmBase))),h('td',{className:'r'},h('span',{style:{display:'inline-flex',alignItems:'center',gap:6}},inp(cfg.ppm,function(v){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.ppm=v;});},{n:0,st:{width:64,textAlign:'right'}}),'%',h('b',{style:{minWidth:90}},$$(c.ppm))))),
       h('tr',{key:'hon'},h('td',null,'Retención boletas de honorarios',h('div',{style:{fontSize:11,color:SUAVE}},h('label',{style:{cursor:'pointer'}},h('input',{type:'checkbox',disabled:cerr,checked:cfg.hon_modo==='auto',onChange:function(e){var v=e.target.checked;cambiar(function(n){n.cfg=n.cfg||{};n.cfg.hon_modo=v?'auto':'manual';});}}),' calcular 15,25% del pago a mensajeros'))),
         h('td',{className:'r'},cfg.hon_modo==='auto'?$$(c.hon):inp(cfg.hon,function(v){cambiar(function(n){n.cfg=n.cfg||{};n.cfg.hon=v;});},{n:1,ph:'0'}))),
       row('Total a pagar en F29',c.f29,{t:1,col:ROJO}))));
 
-  var caja=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'FLUJO DE CAJA'),h('span',null,'lo que entra y sale de la cuenta')),
+  var caja=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'LO QUE TE DEBEN Y LO QUE DEBES'),h('span',null,'plata pendiente al cierre del mes')),
     h('table',{className:'ct-tab'},h('tbody',null,
-      row('Por cobrar a clientes del mes',c.cobradoCaja,{sub:'total de los cobros (neto + IVA − siniestros + retiros ± ajustes) · marcado pagado '+$$(c.pagadoCli||0)}),row('Pagado a mensajeros',-c.pagadoMens,{sub:'total a pagar de las semanas (ya descontado consumo, siniestros, multas y adelantos)'}),
-      row('Operadores',-c.oper),row('Gastos (con IVA)',-(c.fijBruto+c.varBruto+c.gBruto)),row('F29',-c.f29),row('Caja estimada del mes',c.caja,{t:1,col:c.caja>=0?VERDE:ROJO}),
-      (c.bancoAb||c.bancoCg)?row('Banco: abonos − cargos',c.bancoAb-c.bancoCg,{sub:'cartola cargada en Conciliación: abonos '+$$(c.bancoAb)+' · cargos '+$$(c.bancoCg)}):row('Banco',0,{txt:'sin cartola del mes',sub:'carga la cartola en Conciliación bancaria para comparar'}))));
+      sec('Te deben'),row('Clientes, cobros del mes sin pagar',c.porCobrarCli||0,{sub:'total del mes con IVA '+$$(c.cobradoCaja)+' · ya marcado pagado '+$$(c.pagadoCli||0),col:VERDE}),
+      sec('Debes'),row('F29 de '+nomMes(mes)+' (se paga en '+nomMes(mesSig(mes))+')',c.f29,{col:ROJO,sub:'IVA '+$$((c.ivaHoy||0)+(c.ivaAnt||0))+' · PPM '+$$(c.ppm)+(c.hon?' · retención '+$$(c.hon):'')}),
+      c.ivaPost?row('IVA postergado de este mes',c.ivaPost,{col:ROJO,sub:'queda como deuda para un F29 próximo'}):null,
+      sec('Banco en '+nomMes(mes)),
+      (c.bancoAb||c.bancoCg)?h(React.Fragment,null,row('Entró a la cuenta',c.bancoAb,{sub:'pagos de clientes y otros depósitos (incluye cobros de meses anteriores)'}),row('Salió de la cuenta',-c.bancoCg,{sub:'mensajeros, gastos, impuestos y todo lo demás'}),row(c.bancoAb-c.bancoCg>=0?'La cuenta creció':'La cuenta bajó',c.bancoAb-c.bancoCg,{t:1,col:c.bancoAb-c.bancoCg>=0?VERDE:ROJO,sub:'no es la ganancia: al banco entran y salen platas de otros meses'})):row('Banco',0,{txt:'sin cartola del mes',sub:'carga la cartola en Conciliación bancaria'}))));
 
   var tg=function(k,l,n,tot){return h('div',{className:'ct-h',style:{cursor:'pointer',marginBottom:abre[k]?12:0},onClick:function(){var o=Object.assign({},abre);o[k]=!o[k];setAbre(o);}},h('b',null,l),h('span',null,n),h('span',{style:{marginLeft:'auto',fontFamily:'JetBrains Mono,monospace',fontWeight:800,color:TXT,fontSize:13}},tot),h('span',{style:{fontSize:14}},abre[k]?'▾':'▸'));};
   var cliEl=h('div',{className:'ct-card'},tg('cli','COBRO A CLIENTES',c.cli.length+' clientes · mismo cálculo de Cobros a Clientes',$$(c.totalCli)),abre.cli?h('div',{className:'ct-scroll'},h('table',{className:'ct-tab'},
@@ -382,7 +439,7 @@ function CierreTotal(p){
 
   var notas=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'NOTAS DEL CIERRE')),h('textarea',{className:'ct-in',rows:3,disabled:cerr,value:F.notas||'',placeholder:'Observaciones del mes, pendientes, acuerdos…',onChange:function(e){var v=e.target.value;cambiar(function(n){n.notas=v;});}}));
 
-  return h('div',{className:'ct-wrap'},h('style',null,css),hdr,panelEl,snapEl,hero,chkEl,avisoEl,
+  return h('div',{className:'ct-wrap'},h('style',null,css),hdr,panelEl,snapEl,hero,simpleEl,chkEl,avisoEl,
     h('div',{className:'ct-grid2'},pl,h('div',null,imp,caja)),
     cliEl,semEl,
     h('div',{className:'ct-grid2'},lista('fijos','GASTOS FIJOS',F.fijos,c.fijBruto),lista('variables','GASTOS VARIABLES',F.variables,c.varBruto)),
