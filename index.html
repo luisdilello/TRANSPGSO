@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214152906;
+window.__MODULES_VERSION=20261214171418;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2577,11 +2577,13 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       const totalNeto=servicios.reduce((a,s)=>a+(s.cant*s.tarifa),0);
                       const iva=cliData.pagaIVA?Math.round(totalNeto*0.19):0;
                       const fechasCli=enviosCli.map(e=>e.fecha).filter(Boolean).sort();
-                      let totalCobroRetiros=0;
+                      let totalCobroRetiros=0,retirosPeriodo=0;
                       if(fechasCli.length>0){
                         try{
                           const{data:retirosCliente}=await db.from('retiros').select('cobro,fecha').eq('cliente',cli).gte('fecha',rango&&rango.desde?rango.desde:fechasCli[0]).lte('fecha',rango&&rango.hasta?rango.hasta:fechasCli[fechasCli.length-1]);
-                          totalCobroRetiros=(retirosCliente||[]).reduce((a,r)=>a+(parseFloat(r.cobro)||0),0);
+                          retirosPeriodo=(retirosCliente||[]).reduce((a,r)=>a+(parseFloat(r.cobro)||0),0);
+                          // 14-12-2026: Luis decide por cliente si los retiros van en el cobro (clientes.cobra_retiros; por defecto sí).
+                          totalCobroRetiros=(cliData.cobra_retiros===false||cliData.cobraRetiros===false)?0:retirosPeriodo;
                         }catch(e){console.warn('Error trayendo retiros del cliente:',e.message);}
                       }
                       // ============================================================================
@@ -2664,7 +2666,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                         return{calculo:{envios:enviosCli.length,entregados:entregados.length,facturables:facturables.length,noFacturables:noFacturables.length,
                           servicios:servicios.filter(x=>x.cant>0).map(x=>({label:x.label,cant:x.cant,tarifa:x.tarifa,monto:x.cant*x.tarifa})),
                           sinTarifa:servicios.filter(x=>x.cant>0&&!(x.tarifa>0)).reduce((a,x)=>a+x.cant,0),
-                          totalNeto,iva,totalSiniestro,totalCobroRetiros,ajusteManual:ajusteMonto,ajusteAutoMonto,totalAPagar:Math.round(totalAPagar)},
+                          totalNeto,iva,totalSiniestro,totalCobroRetiros,retirosPeriodo,ajusteManual:ajusteMonto,ajusteAutoMonto,totalAPagar:Math.round(totalAPagar)},
                           ajusteAutoMonto,ajusteAutoDetalle:cancelacionesDetalle};
                       }
                       const efectividad=enviosCli.length>0?((entregados.length/enviosCli.length)*100).toFixed(1)+'%':'0%';

@@ -1309,7 +1309,14 @@ function CobrosClientesTab(_ref4){
   var _est=React.useState({}),estados=_est[0],setEstados=_est[1];
   var _busyC=React.useState({}),busyCli=_busyC[0],setBusyCli=_busyC[1];
   var rangoCobro={desde:periodo.desde,hasta:periodo.hasta};
-  function cliDataDe(nombre){return (clientes||[]).find(function(c){return c.nombre===nombre;})||{};}
+  var _cobRet=React.useState({}); var cobRetOver=_cobRet[0]; var setCobRetOver=_cobRet[1];
+  function cliDataDe(nombre){var c=(clientes||[]).find(function(c){return c.nombre===nombre;})||{};if(cobRetOver[nombre]!==undefined)c=Object.assign({},c,{cobra_retiros:cobRetOver[nombre],cobraRetiros:cobRetOver[nombre]});return c;}
+  function cobraRetirosDe(nombre){var c=cliDataDe(nombre);return !(c.cobra_retiros===false||c.cobraRetiros===false);}
+  function toggleCobraRetiros(nombre){var nv=!cobraRetirosDe(nombre);var c=(clientes||[]).find(function(x){return x.nombre===nombre;});
+    setCobRetOver(function(o){var x=Object.assign({},o);x[nombre]=nv;return x;});
+    var q=c&&c.id?db.from('clientes').update({cobra_retiros:nv}).eq('id',c.id):db.from('clientes').update({cobra_retiros:nv}).eq('nombre',nombre);
+    q.then(function(r){if(r.error){toast&&toast('No se guardó: '+r.error.message);setCobRetOver(function(o){var x=Object.assign({},o);x[nombre]=!nv;return x;});}else{toast&&toast(nv?'Retiros se cobran a '+nombre:'Retiros no se cobran a '+nombre);}});
+  }
   function enviosDeNombre(nombre){return envios.filter(function(e){return (e.cliente||'Sin cliente')===nombre;});}
   function calcularOficial(nombre){
     return generarReciboCobro(nombre,enviosDeNombre(nombre),periodo.label,cliDataDe(nombre),undefined,undefined,'calculo','Detalle de Cobro',undefined,rangoCobro)
@@ -1318,7 +1325,7 @@ function CobrosClientesTab(_ref4){
   // Huella de lo que entra al cálculo de un cliente: sus envíos (código, estado, comuna, peso, sección), su tarifa y el período.
   // Si la huella no cambió, se usa el resultado ya calculado: no se vuelve a calcular al minimizar o volver a la pantalla.
   function huellaCliente(nombre){var cd=cliDataDe(nombre);var sec=tarifasSeccionPorCliente[nombre]||{};var sinH=(sinPorCliente[String(nombre||'').trim().toUpperCase()]||[]).filter(function(x){return x.descontado_cliente;}).map(function(x){return x.codigo+':'+(+x.descontado_cliente_valor||0);}).sort().join(',');
-    return 'r2|'+periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA].join(',')+'|'+JSON.stringify(sec)+'|'+sinH+'|'+huellaEnvios(enviosDeNombre(nombre));}
+    return 'r2|'+periodo.desde+'|'+periodo.hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA,cobraRetirosDe(nombre)].join(',')+'|'+JSON.stringify(sec)+'|'+sinH+'|'+huellaEnvios(enviosDeNombre(nombre));}
   React.useEffect(function(){
     if(cargando||!sinOk)return;var vivo=true;
     var nombres=resumen.filter(function(r){return r.total>0;}).map(function(r){return r.nombre;});
@@ -1332,7 +1339,7 @@ function CobrosClientesTab(_ref4){
     setOfProg('0 de '+pend.length);
     Promise.all([sig(),sig(),sig()]);
     return function(){vivo=false;};
-  },[cargando,envios,clientes,tarifasSeccionPorCliente,ofTick,sinOk,sinPorCliente]);
+  },[cargando,envios,clientes,tarifasSeccionPorCliente,ofTick,sinOk,sinPorCliente,cobRetOver]);
   function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c){CC.of[periodo.desde+'|'+periodo.hasta+'|'+nombre]={fp:huellaCliente(nombre),res:c};guardarOficialCache();setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});}});}
   React.useEffect(function(){var vivo=true;
     db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});
@@ -1593,7 +1600,10 @@ function CobrosClientesTab(_ref4){
         fila('Neto',fmt(of.totalNeto)),
         fila('IVA',fmt(of.iva)),
         of.totalSiniestro?fila('Siniestros descontados','−'+fmt(of.totalSiniestro),'#ffb3a8'):null,
-        of.totalCobroRetiros?fila('Retiros del período','+'+fmt(of.totalCobroRetiros),'#bfe3ff'):null,
+        (of.retirosPeriodo||of.totalCobroRetiros)?(function(){var on=cobraRetirosDe(r.nombre);var rv=of.retirosPeriodo||of.totalCobroRetiros;
+          return h('label',{title:es.pagado?'Cobro pagado: quita el pagado para cambiarlo':'Marca si los retiros van en el cobro de este cliente',style:{display:'flex',justifyContent:'space-between',alignItems:'center',fontSize:12.5,opacity:.92,color:on?'#bfe3ff':'rgba(243,236,214,.5)',cursor:es.pagado?'not-allowed':'pointer'}},
+            h('span',{style:{display:'inline-flex',alignItems:'center',gap:7}},h('input',{type:'checkbox',checked:on,disabled:!!es.pagado,onChange:function(){toggleCobraRetiros(r.nombre);},style:{width:15,height:15,margin:0,accentColor:'#7ee0ad',cursor:'inherit'}}),on?'Retiros del período':'Retiros del período (no se cobran)'),
+            h('b',{className:'mono',style:{textDecoration:on?'none':'line-through'}},(on?'+':'')+fmt(rv)));})():null,
         of.ajusteAutoMonto?fila('Cancelados de períodos ya pagados',fmt(of.ajusteAutoMonto),'#ffb3a8'):null,
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:6,paddingTop:6,borderTop:'1px solid rgba(232,199,102,.35)'}},
           h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,textTransform:'uppercase',color:'#e8c766'}},es.pagado?'Total cobrado':'Total a cobrar'),
