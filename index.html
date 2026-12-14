@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214135906;
+window.__MODULES_VERSION=20261214140638;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2525,7 +2525,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                             for(let i=0;i<cs.length;i+=150){const{data:eC}=await db.from('envios').select('codigo,cliente').in('codigo',cs.slice(i,i+150));(eC||[]).forEach(e=>{cliDe[e.codigo]=e.cliente;});}
                             descSinData=sinL.filter(x=>String(cliDe[x.codigo]||x.cliente||'').trim().toUpperCase()===cliU);
                           }else{
-                            const r0=await db.from('siniestros').select('codigo,descontado_cliente_valor').eq('descontado_cliente',true).in('codigo',codigosCliRecibo);descSinData=r0.data;
+                            descSinData=[];for(let i=0;i<codigosCliRecibo.length;i+=150){const r0=await db.from('siniestros').select('codigo,descontado_cliente_valor').eq('descontado_cliente',true).in('codigo',codigosCliRecibo.slice(i,i+150));descSinData=descSinData.concat(r0.data||[]);}
                           }
                           totalSiniestro=(descSinData||[]).reduce((a,s)=>a+(parseFloat(s.descontado_cliente_valor)||0),0);
                         }catch(e){console.warn('Error trayendo descuentos de siniestro para el recibo:',e.message);}
@@ -2539,8 +2539,11 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       let tarifasSeccionCliente={};
                       if(codigosCliRecibo.length>0){
                         try{
-                          const{data:seccionData}=await db.from('envios').select('codigo,seccion').in('codigo',codigosCliRecibo).not('seccion','is',null);
-                          (seccionData||[]).forEach(s=>{if(s.seccion)seccionPorCodigo[s.codigo]=s.seccion;});
+                          // 14-12-2026: si los envíos ya traen 'seccion' (Cobros a Clientes la trae) se usa directo; si no, se consulta en lotes de 150
+                          // (antes iba UNA consulta con todos los códigos: con miles de códigos la URL era demasiado larga y fallaba).
+                          if(enviosCli.length&&enviosCli.every(e=>Object.prototype.hasOwnProperty.call(e,'seccion'))){enviosCli.forEach(e=>{if(e.seccion)seccionPorCodigo[e.codigo]=e.seccion;});}
+                          else for(let i=0;i<codigosCliRecibo.length;i+=150){const{data:seccionData}=await db.from('envios').select('codigo,seccion').in('codigo',codigosCliRecibo.slice(i,i+150)).not('seccion','is',null);
+                            (seccionData||[]).forEach(s=>{if(s.seccion)seccionPorCodigo[s.codigo]=s.seccion;});}
                         }catch(e){console.warn('Error trayendo secciones del recibo:',e.message);}
                         if(Object.keys(seccionPorCodigo).length>0){
                           try{
@@ -2623,7 +2626,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                         const fechaNoFacturablePorCodigo={};
                         if(codigosParaHistorial.length>0){
                           try{
-                            const resp=await db.from('historial_envios').select('codigo_envio,estado,created_at').in('codigo_envio',codigosParaHistorial).in('estado',ESTADOS_NO_FACTURABLE);
+                            const resp={data:[]};for(let i=0;i<codigosParaHistorial.length;i+=150){const rr=await db.from('historial_envios').select('codigo_envio,estado,created_at').in('codigo_envio',codigosParaHistorial.slice(i,i+150)).in('estado',ESTADOS_NO_FACTURABLE);resp.data=resp.data.concat(rr.data||[]);}
                             (resp.data||[]).forEach(h=>{
                               const actual=fechaNoFacturablePorCodigo[h.codigo_envio];
                               if(!actual||new Date(h.created_at)<new Date(actual))fechaNoFacturablePorCodigo[h.codigo_envio]=h.created_at;
