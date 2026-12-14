@@ -790,7 +790,7 @@ function MarketPublico(){
             cantidadItems>0&&React.createElement('span',{style:{position:'absolute',top:-7,right:-7,background:'#e0473c',color:'#fff',borderRadius:10,fontSize:10,fontWeight:800,padding:'2px 6px',minWidth:16,textAlign:'center'}},Math.round(cantidadItems*10)/10))))),
 
     renderNavTienda(),
-    catMenu&&React.createElement('div',{style:{position:'fixed',inset:0,zIndex:54},onClick:function(){setCatMenu(false);}}),
+    catMenu&&React.createElement('div',{style:{position:'fixed',inset:0,zIndex:48},onClick:function(){setCatMenu(false);}}),
     !tiendaAbierta&&React.createElement('div',{style:{background:'#3a1512',color:'#ffb3a8',textAlign:'center',padding:'10px 16px',fontSize:13,fontWeight:600}},
       (configTienda&&configTienda.mensajeCerrado)||'Pgso Market está cerrado por el momento. Puedes ver el catálogo, pero no se pueden generar pedidos ahora mismo.'),
 
