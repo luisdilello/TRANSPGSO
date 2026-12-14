@@ -369,15 +369,15 @@ function MxResumen(props){
   var kpis=[
     {l:'Ventas de hoy',v:fmtCLP(vHoy.s),s:vHoy.n+' pedido'+(vHoy.n!==1?'s':'')+' · ayer '+mxCorto(vAyer.s),g:'rgba(79,209,139,.22)'},
     {l:'Últimos 7 días',v:mxCorto(v7.s),s:dl.t,c:dl.c},
-    {l:'Este mes',v:mxCorto(vMes.s),s:vMes.n+' pedidos pagados'},
+    {l:'Este mes',v:mxCorto(vMes.s),s:vMes.n+(vMes.n===1?' pedido pagado':' pedidos pagados')},
     {l:'Ticket promedio',v:fmtCLP(tick),s:'últimos 7 días'},
     {l:'Por cobrar',v:String(props.porPagar),s:fmtCLP(montoPend)+' esperando pago',g:'rgba(240,180,60,.3)',go:'pago'},
-    {l:'Por despachar',v:String(props.porDesp+props.porRet),s:props.porDesp+' envíos · '+props.porRet+' retiros',g:'rgba(110,168,255,.3)',go:props.porDesp?'despachar':'retiro'}];
+    {l:'Por despachar',v:String(props.porDesp+props.porRet),s:props.porDesp+(props.porDesp===1?' envío':' envíos')+' · '+props.porRet+(props.porRet===1?' retiro':' retiros'),g:'rgba(110,168,255,.3)',go:props.porDesp?'despachar':'retiro'}];
   return E('div',null,
     E('div',{className:'mx-kpis'},kpis.map(function(k){return E(k.go?'button':'div',{key:k.l,className:'mx-k'+(k.go?' btn':''),style:{'--glow':k.g},onClick:k.go?function(){props.irPedidos(k.go);}:undefined},E('span',null,k.l),E('b',null,k.v),E('small',{className:k.c||''},k.s));})),
     E('div',{className:'mx-g2'},
       E('div',{className:'mx-c dk'},
-        E('div',{className:'mx-ch'},E('div',null,E('h3',null,'Ventas pagadas por día'),E('small',null,fmtCLP(serie.reduce(function(a,x){return a+x.v;},0))+' en '+rango+' días · '+serie.reduce(function(a,x){return a+x.n;},0)+' pedidos')),
+        E('div',{className:'mx-ch'},E('div',null,E('h3',null,'Ventas pagadas por día'),E('small',null,fmtCLP(serie.reduce(function(a,x){return a+x.v;},0))+' en '+rango+' días · '+(function(n){return n+(n===1?' pedido':' pedidos');})(serie.reduce(function(a,x){return a+x.n;},0)))),
           E('div',{className:'mx-seg'},[7,14,30].map(function(n){return E('button',{key:n,className:rango===n?'on':'',onClick:function(){setRango(n);}},n+' días');}))),
         E('div',{className:'mx-chart',onMouseLeave:function(){setTip(null);}},
           E('svg',{viewBox:'0 0 100 60',preserveAspectRatio:'none'},
