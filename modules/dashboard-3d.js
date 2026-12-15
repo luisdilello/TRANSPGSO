@@ -778,7 +778,7 @@ function DetalleNodo(p){
 }
 function CentroControl3D(props){
   var envios=props.envios||[];
-  var _m=R.useState(function(){try{return localStorage.getItem('dash3d_vista')||'flujo';}catch(e){return 'flujo';}}),modo=_m[0],setModo=_m[1];
+  var _m=R.useState(function(){try{return localStorage.getItem('dash3d_vista')||'flujo';}catch(e){return 'flujo';}}),modo=_m[0],setModo=_m[1];if(props.cliente&&modo==='carrera')modo='flujo';
   var _g=R.useState(0),gen=_g[0],setGen=_g[1];
   var _e=R.useState(''),err=_e[0],setErr=_e[1];
   var reintRef=R.useRef(0);
@@ -861,6 +861,7 @@ function CentroControl3D(props){
   // Reconstrucción de la escena: el flujo solo al cambiar de vista (los números se actualizan en vivo);
   // el mapa como máximo cada 90 s o si cambia el conjunto de comunas.
   R.useEffect(function(){
+    if(modo==='carrera')return;
     var estructura=res.datos.map(function(d){return d.n;}).sort().join('|');
     var k=(envios.length?'D':'V')+(modo==='flujo'?'flujo':(estructura+'#'+res.total));
     if(!keyEscena||modo==='flujo'||keyEscena.split('#')[0]!==(envios.length?'D':'V')+estructura||keyEscena.charAt(0)!==(envios.length?'D':'V')||Date.now()-ultReconst.current>90000){if(k!==keyEscena){ultReconst.current=Date.now();setKeyEscena(k);}}
@@ -868,6 +869,7 @@ function CentroControl3D(props){
   R.useEffect(function(){
     var E=null,vivo=true;setErr('');
     if(!keyEscena)return;
+    if(modo==='carrera')return;
     if(!envios.length)return;
     Promise.all([cargarThree(),modo==='mapa'?cargarGeo():null]).then(function(rr){var T=rr[0],geo=rr[1];if(!vivo||!refC.current)return;
       var ui={cliente:!!props.cliente,lo:res.lo,hi:res.hi,tip:refTip.current,labels:refLab.current,onNodo:function(k){if(k==='por_rendir'&&props.cliente){if(window.__irCobrosCli)window.__irCobrosCli();return;}refNodo.current(function(prev){return k&&prev!==k?k:(k?null:null);});},onLost:function(){setTimeout(function(){setGen(function(g){return g+1;});},800);}};
@@ -895,8 +897,9 @@ function CentroControl3D(props){
       h('div',null,
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:28,letterSpacing:2.5,color:'#fff',lineHeight:1}},props.titulo||(props.cliente?'Seguimiento en vivo':'Centro de control')),
         h('div',{className:'cc3d-sub',style:{fontSize:12,color:'rgba(233,228,210,.7)',marginTop:3}},props.subtitulo?props.subtitulo:modo==='mapa'?(props.cliente?'Tus envíos en la Región Metropolitana · brillo = envíos del período · color = efectividad · cada entrega enciende un punto de luz':'Región Metropolitana · brillo = envíos del período · color = efectividad total (rojo la más baja, verde la más alta) · arrastra para girar, rueda para acercar'):(props.cliente?'Recorrido de tus envíos del período: de bodega a ruta y su resultado final':'Recorrido de los envíos del período: de bodega a ruta y su resultado final'))),
-      h('div',{style:{display:'flex',gap:6}},tab('flujo','Flujo de estados'),tab('mapa','Mapa 3D de la RM'))),
+      h('div',{style:{display:'flex',gap:6}},tab('flujo','Flujo de estados'),tab('mapa','Mapa 3D de la RM'),props.cliente?null:tab('carrera','Carrera en vivo'))),
     h('style',null,'@media (max-width:820px){.cc3d-grid{grid-template-columns:1fr!important}.cc3d-stage{height:330px!important}.cc3d-side{display:grid!important;grid-template-columns:1fr 1fr;padding:12px!important}.cc3d-side>*:last-child{grid-column:1/-1}.cc3d-head{padding:14px 14px 0!important}.cc3d-sub{display:none}.cc3d-feed-d{display:none!important}.cc3d-hint{display:none}}@media (min-width:821px){.cc3d-feed-m{display:none!important}}@media (max-width:420px){.cc3d-side{grid-template-columns:1fr}}'),
+    modo==='carrera'?h(CarreraWrap,{toast:props.toast}):
     h('div',{className:'cc3d-grid',style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) 250px',gap:0}},
       h('div',{className:'cc3d-stage',style:{position:'relative',minHeight:500,height:'100%',alignSelf:'stretch',minWidth:0,touchAction:'pan-y'}},
         h('div',{ref:refC,style:{position:'absolute',inset:0}}),
@@ -937,5 +940,10 @@ function CentroControl3D(props){
           ];
         })())));
 }
+// 14-12-2026: Carrera en vivo de mensajeros (modules/carrera.js, se carga solo al abrir la pestaña)
+function CarreraWrap(p){var _c=R.useState(!!window.__carrera),ok=_c[0],setOk=_c[1];var _e=R.useState(false),er=_e[0],setEr=_e[1];
+  R.useEffect(function(){if(ok)return;var ld=window.loadScriptOnce;if(!ld){setEr(true);return;}ld('carrera','modules/carrera.js').then(function(){setOk(!!window.__carrera);},function(){setEr(true);});},[]);
+  if(ok)return h(window.__carrera.Carrera,p);
+  return h('div',{style:{minHeight:300,display:'flex',alignItems:'center',justifyContent:'center',color:'rgba(233,228,210,.7)',fontSize:13}},er?'No se pudo cargar la carrera.':'Cargando la carrera…');}
 window.__dash3d={CentroControl3D:CentroControl3D};
 })();
