@@ -631,7 +631,7 @@ function MarketPublico(){
   var esMovil=typeof window!=='undefined'&&window.innerWidth<820;
   var rubrosCon=rubros.filter(function(r){return productos.some(function(x){return x.rubro_id===r.id;});});
   function nomRubro(n){n=String(n||'');return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n;}
-  function abrirFicha(id){setFichaId(id);setFFoto(0);setFZoom(false);}
+  function abrirFicha(id){setFichaId(id);setFFoto(0);setFZoom(false);try{db.rpc('market_vista',{p_id:id}).then(function(){},function(){});}catch(e){}}// 15-12-2026: visitas por producto (conversión del portal de vendedores)
   function irProductos(){var el=document.getElementById('pm-productos');if(el)el.scrollIntoView({behavior:'smooth'});}
   function inclinar(e){var el=e.currentTarget,r=el.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
     el.style.setProperty('--ry',((px-.5)*16).toFixed(2)+'deg');el.style.setProperty('--rx',((.5-py)*12).toFixed(2)+'deg');el.style.setProperty('--gx',(px*100).toFixed(1)+'%');el.style.setProperty('--gy',(py*100).toFixed(1)+'%');}
@@ -921,6 +921,7 @@ function MarketPublico(){
           E('div',{style:{flex:'1 1 320px',minWidth:0,padding:'22px 22px 20px',display:'flex',flexDirection:'column',gap:12}},
             rub&&E('div',{style:{fontSize:10.5,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#a08530'}},rub),
             p.proveedor&&E('div',{style:{fontSize:12,color:COLORES.textoSuave,marginTop:-6}},'Vendido por ',E('b',{style:{color:COLORES.texto}},p.proveedor),' · despachado por Pgso Market'),
+            p.vendedor_id&&E('div',{style:{fontSize:11.5,color:COLORES.textoSuave,marginTop:2}},[(p.condicion&&p.condicion!=='nuevo')?('Producto '+p.condicion):'Producto nuevo','Garantía '+Math.max(6,+p.garantia_meses||6)+' meses','Derecho a retracto de 10 días desde que lo recibes'].join(' · ')),
             E('div',{style:{fontFamily:'Bebas Neue',fontSize:34,lineHeight:1,letterSpacing:1,color:COLORES.oscuro}},p.nombre),
             E('div',{style:{display:'flex',alignItems:'baseline',gap:8,flexWrap:'wrap'}},E('span',{style:{fontFamily:'Bebas Neue',fontSize:38,color:COLORES.verde,lineHeight:1}},formatoCLP(p.precio)),E('span',{style:{fontSize:13,color:COLORES.textoSuave}},unidadLabel(p.unidad_venta)),+p.precio_antes>+p.precio&&E('s',{style:{fontSize:15,color:COLORES.textoSuave}},formatoCLP(p.precio_antes)),+p.precio_antes>+p.precio&&E('span',{style:{background:'#e0473c',color:'#fff',borderRadius:8,padding:'2px 8px',fontSize:12,fontWeight:800}},'Ahorras '+formatoCLP(p.precio_antes-p.precio))),
             p.descripcion&&E('div',{style:{fontSize:14,lineHeight:1.6,color:'#4a4d3c',whiteSpace:'pre-line'}},p.descripcion),

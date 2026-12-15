@@ -56,6 +56,10 @@ function fmtFechaHora(iso){
 }
 
 // 13-12-2026: cupones de descuento para la tienda (porcentaje, monto fijo o envío gratis).
+// 15-12-2026: marketplace de vendedores (modules/market-vendedores-admin.js, se carga al abrir la pestaña)
+function TabVendedoresLazy(props){var _l=useState(!!window.MarketVendedoresAdmin),listo=_l[0],setListo=_l[1];
+  useEffect(function(){if(!listo&&window.loadScriptOnce)window.loadScriptOnce('market-vendedores-admin','modules/market-vendedores-admin.js').then(function(){setListo(true);}).catch(function(){});},[]);
+  return listo&&window.MarketVendedoresAdmin?React.createElement(window.MarketVendedoresAdmin,props):React.createElement('div',{className:'mx-empty'},'Cargando…');}
 function TabCupones(props){
   var E=React.createElement,toast=props.toast;
   var _l=useState(null),lista=_l[0],setLista=_l[1];
@@ -296,7 +300,7 @@ function PedidosMarketAdmin(props){
   }
   var porPagar=0,porDesp=0,porRet=0;
   if(data)data.pedidos.forEach(function(p){var e=mxEtapa(p,data.envs[p.envio_id]);if(e==='pago')porPagar++;else if(e==='despachar')porDesp++;else if(e==='retiro')porRet++;});
-  var tabs=[['resumen','Resumen'],['pedidos','Pedidos',porPagar],['productos','Catálogo'],['rubros','Rubros'],['cupones','Cupones'],['config','Configuración']];
+  var tabs=[['resumen','Resumen'],['pedidos','Pedidos',porPagar],['productos','Catálogo'],['vendedores','Vendedores'],['rubros','Rubros'],['cupones','Cupones'],['config','Configuración']];
   function irPedidos(f){setFiltroIni(f);setTab('pedidos');}
   return E('div',{className:'mx'},
     E('style',null,MX_CSS),
@@ -315,6 +319,7 @@ function PedidosMarketAdmin(props){
     tab==='resumen'&&(data?E(MxResumen,{data:data,irPedidos:irPedidos,abrir:function(p){setSel(p.id);},porPagar:porPagar,porDesp:porDesp,porRet:porRet,setTab:setTab}):E('div',{className:'mx-empty'},'Cargando indicadores…')),
     tab==='pedidos'&&(data?E(MxPedidos,{data:data,nuevos:nuevos,filtroIni:filtroIni,abrir:function(p){setSel(p.id);setNuevos(function(o){var c=Object.assign({},o);delete c[p.id];return c;});},recargar:cargar,toast:toast}):E('div',{className:'mx-empty'},'Cargando pedidos…')),
     tab==='productos'&&React.createElement(TabProductos,{toast:toast}),
+    tab==='vendedores'&&React.createElement(TabVendedoresLazy,{toast:toast}),
     tab==='rubros'&&React.createElement(TabRubros,{toast:toast}),
     tab==='cupones'&&React.createElement(TabCupones,{toast:toast}),
     tab==='config'&&React.createElement(TabConfig,{toast:toast}),
