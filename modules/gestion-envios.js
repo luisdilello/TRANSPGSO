@@ -2206,7 +2206,18 @@ asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.
   ),
   // ── Datos grid ──
   /*#__PURE__*/React.createElement("div",{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:16}},
-    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo))
+    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo)),
+    // 14-12-2026: tamaño del paquete para el cobro. XL = más de 7 kg, XXL = más de 17 kg (cada cliente tiene su precio).
+    // Se guarda en envios.peso como marca (11 = XL, 19 = XXL, 0 = normal), que es lo que lee el cobro.
+    (function(){const kg=parseFloat(detalleEnvio.peso)||0;const act=kg>18?'xxl':kg>10?'xl':'normal';
+      const op=[['normal','Normal',0],['xl','XL · más de 7 kg',11],['xxl','XXL · más de 17 kg',19]];
+      return React.createElement("div",{key:'tamano',style:{gridColumn:'1 / -1',padding:'14px 16px',background:'linear-gradient(145deg,#ffffff,#f5eedc)',borderRadius:12,border:'1px solid rgba(200,168,75,0.25)',boxShadow:'5px 5px 10px rgba(43,46,32,0.12),-2px -2px 6px rgba(255,255,255,1),inset 0 1px 0 rgba(255,255,255,0.9)'}},
+        React.createElement("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,marginBottom:10,flexWrap:'wrap'}},
+          React.createElement("div",{style:{fontSize:13,color:'#C8A84B',letterSpacing:3,textTransform:'uppercase',fontFamily:'Bebas Neue',fontWeight:700}},'Tamaño para el cobro'),
+          React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)'}},'Se cobra con el precio XL o XXL de '+(detalleEnvio.cliente||'el cliente'))),
+        React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},op.map(o=>{const on=act===o[0];return React.createElement("button",{key:o[0],type:'button',
+          onClick:()=>{if(on)return;pedirConfirmacionCambio('Tamaño',op.find(x=>x[0]===act)[1],o[1],async()=>{await guardarCampoDetalle('peso',o[2]);});},
+          style:{flex:'1 1 140px',padding:'10px 12px',borderRadius:12,cursor:on?'default':'pointer',fontWeight:800,fontSize:13.5,border:on?'2px solid #2b2e20':'1px solid rgba(43,46,32,.15)',background:on?(o[0]==='normal'?'#2b2e20':'linear-gradient(135deg,#C8A84B,#a8842e)'):'#fff',color:on?'#fff':'#2b2e20'}},o[1]);})));})()
   ),
   renderCampoLargo('nota_admin','Nota privada (solo vista de administración)','text',true),
   detalleEnvio.estado==='siniestro'&&renderCampoLargo('valor_siniestro','Valor del producto siniestrado ($) — solo administrativos','number',false),
