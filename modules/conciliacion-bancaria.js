@@ -66,11 +66,14 @@ function leerCartola(wb){
   }
   if(!movs.length)throw new Error('El archivo no tiene movimientos.');
   // saldos escritos en el encabezado (cartola histórica): "SALDO INICIAL/ANTERIOR" y "SALDO FINAL/DISPONIBLE/CONTABLE"
-  var sIni=null,sFin=null;
+  var sIni=null,sFin=null,sFinPr=null;
   for(var a=0;a<mejor.hi;a++){var rr=mejor.rows[a]||[];for(var b=0;b<rr.length;b++){var t=norm(rr[b]);if(!t)continue;
     var val=null;for(var z=b+1;z<rr.length;z++){var n=numero(rr[z]);if(!isNaN(n)&&rr[z]!==''){val=n;break;}}
     if(val==null&&mejor.rows[a+1]){var n2=numero(mejor.rows[a+1][b]);if(!isNaN(n2))val=n2;}
-    if(val==null)continue;if(/SALDO (INICIAL|ANTERIOR)/.test(t))sIni=val;else if(/SALDO (FINAL|DISPONIBLE|CONTABLE|ACTUAL)/.test(t))sFin=val;}}
+    // 15-12-2026: "SALDO DISPONIBLE" de la línea de crédito (0) pisaba el SALDO FINAL de la cuenta y ninguna cartola cuadraba.
+    // Ahora manda SALDO FINAL; DISPONIBLE solo si no hay otro.
+    if(val==null)continue;if(/SALDO (INICIAL|ANTERIOR)/.test(t)){if(sIni==null)sIni=val;}
+    else{var pr=/SALDO FINAL/.test(t)?1:/SALDO CONTABLE/.test(t)?2:/SALDO ACTUAL/.test(t)?3:/SALDO DISPONIBLE/.test(t)?4:0;if(pr&&(sFinPr==null||pr<sFinPr)){sFin=val;sFinPr=pr;}}}}
   return {movs:movs,formato:iS>=0?'consulta':'historica',sIni:sIni,sFin:sFin};
 }
 // Valida saldos: con columna SALDO revisa movimiento a movimiento (el archivo puede venir en orden
@@ -126,6 +129,7 @@ function ConciliacionBancaria(props){
   var _m=useState(hoy.slice(0,7)),mes=_m[0],setMes=_m[1];
   var _d=useState(null),dat=_d[0],setDat=_d[1];
   var _c=useState(false),cargando=_c[0],setCargando=_c[1];
+  var _lote=useState([]),lote=_lote[0],setLote=_lote[1]; // 15-12-2026: varias cartolas a la vez, cada una se valida por separado
   var _pend=useState(null),pend=_pend[0],setPend=_pend[1]; // cartola leída esperando validación/confirmación
   var _si=useState(''),sIni=_si[0],setSIni=_si[1];var _sf=useState(''),sFin=_sf[0],setSFin=_sf[1];
   var _busy=useState(false),busy=_busy[0],setBusy=_busy[1];
@@ -248,6 +252,33 @@ function ConciliacionBancaria(props){
 
   // ── carga de archivos ──
   function leerArchivo(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(e){try{res(XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true}));}catch(x){rej(x);}};fr.onerror=rej;fr.readAsArrayBuffer(file);});}
+  async function subirCartolas(files){
+    if(!window.XLSX){toast('No se pudo cargar el lector de Excel');return;}
+    setBusy(true);var nuevos=[];
+    for(var i=0;i<files.length;i++){var f=files[i];
+      try{var wb=await leerArchivo(f);var c=leerCartola(wb);c.archivo=f.name;var fs=c.movs.map(function(m){return m.fecha;}).sort();
+        nuevos.push({key:f.name+'|'+f.size+'|'+i+'|'+Date.now(),archivo:f.name,c:c,sIni:c.sIni!=null?String(c.sIni):'',sFin:c.sFin!=null?String(c.sFin):'',desde:fs[0],hasta:fs[fs.length-1],est:'pendiente'});}
+      catch(e){nuevos.push({key:f.name+'|err|'+i+'|'+Date.now(),archivo:f.name,c:null,est:'error',msg:e.message||String(e)});}}
+    setBusy(false);
+    setLote(function(prev){return prev.filter(function(x){return x.est!=='guardada';}).concat(nuevos).sort(function(a,b){return String(a.desde||'9').localeCompare(String(b.desde||'9'));});});
+  }
+  function setLoteItem(key,patch){setLote(function(prev){return prev.map(function(x){return x.key===key?Object.assign({},x,patch):x;});});}
+  async function guardarCartolaObj(c,v){
+    var hs=huellas(c.movs);var fechas=c.movs.map(function(m){return m.fecha;}).sort();
+    var ca=await db.from('cargas_cartola').insert({archivo:c.archivo,formato:c.formato,cuenta:CUENTA,desde:fechas[0],hasta:fechas[fechas.length-1],saldo_inicial:v.ini,saldo_final:v.fin,abonos:v.ab,cargos:v.ca,n_mov:c.movs.length,usuario:(A.perfil&&A.perfil.nombre)||''}).select('id').single();
+    if(ca.error)throw ca.error;
+    var filas=c.movs.map(function(m,i){return {cuenta:CUENTA,fecha:m.fecha,monto:m.monto,tipo:m.tipo,descripcion:m.descripcion,n_documento:m.n_documento,sucursal:m.sucursal,n_movimiento:m.n_movimiento,saldo:isNaN(m.saldo)?null:m.saldo,huella:hs[i],carga_id:ca.data.id};});
+    var nuevos=0;for(var i=0;i<filas.length;i+=500){var r=await db.from('movimientos_banco').upsert(filas.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
+    await db.from('cargas_cartola').update({n_nuevos:nuevos}).eq('id',ca.data.id);
+    return {nuevos:nuevos,total:filas.length};
+  }
+  async function guardarLote(){
+    var ok=lote.filter(function(x){return x.est==='pendiente'&&x.c&&validar(x.c,x.sIni,x.sFin).ok;});if(!ok.length){toast('No hay cartolas que cuadren para guardar');return;}
+    setBusy(true);var totN=0,totM=0,errs=0;
+    for(var i=0;i<ok.length;i++){var x=ok[i];try{var r=await guardarCartolaObj(x.c,validar(x.c,x.sIni,x.sFin));totN+=r.nuevos;totM+=r.total;setLoteItem(x.key,{est:'guardada',nuevos:r.nuevos,total:r.total});}
+      catch(e){errs++;setLoteItem(x.key,{est:'error',msg:'No se pudo guardar: '+(e.message||e)});}}
+    setBusy(false);toast(ok.length-errs+' cartola'+(ok.length-errs===1?'':'s')+' guardada'+(ok.length-errs===1?'':'s')+': '+totN+' movimientos nuevos de '+totM+(totM-totN?' ('+(totM-totN)+' ya estaban)':''));cargar();
+  }
   async function subirCartola(file){
     if(!window.XLSX){toast('No se pudo cargar el lector de Excel');return;}
     try{var wb=await leerArchivo(file);var c=leerCartola(wb);c.archivo=file.name;setSIni(c.sIni!=null?String(c.sIni):'');setSFin(c.sFin!=null?String(c.sFin):'');setPend(c);}
@@ -326,8 +357,8 @@ function ConciliacionBancaria(props){
     h('div',{style:Object.assign({},caja,{padding:'16px 18px'})},
       h(Titulo,{id:'cb-carga',t:'Carga de archivos',s:'La cartola se valida antes de guardar y nunca duplica movimientos. El archivo de pago semanal se lee de la hoja DETALLE DE PAGO.'}),
       h('div',{className:'cb-2',style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}},
-        h('label',{className:'cb-drop'},h('input',{type:'file',accept:'.xls,.xlsx',style:{display:'none'},onChange:function(e){var f=e.target.files[0];e.target.value='';if(f)subirCartola(f);}}),
-          h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.4,color:ORO}},'Cartola del banco'),h('div',{style:{fontSize:12,color:SUAVE,marginTop:4}},'"Cartola histórica" o "Consulta de movimientos" (.xlsx)')),
+        h('label',{className:'cb-drop'},h('input',{type:'file',accept:'.xls,.xlsx',multiple:true,style:{display:'none'},onChange:function(e){var fs=Array.prototype.slice.call(e.target.files);e.target.value='';if(fs.length)subirCartolas(fs);}}),
+          h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.4,color:ORO}},'Cartolas del banco'),h('div',{style:{fontSize:12,color:SUAVE,marginTop:4}},'"Cartola histórica" o "Consulta de movimientos" (.xlsx) · puedes subir varias juntas')),
         h('label',{className:'cb-drop'},h('input',{type:'file',accept:'.xls,.xlsx',multiple:true,style:{display:'none'},onChange:function(e){var fs=Array.prototype.slice.call(e.target.files);e.target.value='';if(fs.length)subirPago(fs);}}),
           h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.4,color:ORO}},'Archivos de pago semanal'),h('div',{style:{fontSize:12,color:SUAVE,marginTop:4}},'"Semana NN - ARCHIVO DE PAGO dd-mm AL dd-mm" · puedes subir varios'))),
       pend&&h('div',{style:Object.assign({},vid,{padding:'14px 16px',marginTop:12,borderLeft:'4px solid '+(vPend.ok?VERDE:ROJO)})},
@@ -339,6 +370,32 @@ function ConciliacionBancaria(props){
           h('input',{className:'cb-in',placeholder:'Saldo final',value:sFin,onChange:function(e){setSFin(e.target.value);},style:{width:150}})),
         h('div',{style:{marginTop:10,fontSize:13,fontWeight:800,color:vPend.ok?'#7fe3a8':'#ff8a8a'}},vPend.ok?'Cuadra: '+vPend.msg:vPend.msg),
         h('div',{style:{display:'flex',gap:8,marginTop:10}},btnOro(busy?'Guardando…':'Guardar movimientos',confirmarCartola,busy||!vPend.ok),btnVid('Descartar',function(){setPend(null);}))),
+      lote.length>0&&(function(){
+        var filas=lote.map(function(x){return Object.assign({v:x.c?validar(x.c,x.sIni,x.sFin):null},x);});
+        // continuidad: el saldo final de una cartola debe ser el saldo inicial de la siguiente
+        var orden=filas.filter(function(x){return x.v&&x.v.ini!=null&&x.v.fin!=null;}).sort(function(a,b){return String(a.desde).localeCompare(String(b.desde));});
+        var cont={};for(var i=1;i<orden.length;i++){var a0=orden[i-1],b0=orden[i];if(String(b0.desde)<=String(a0.hasta))cont[b0.key]='Se superpone con '+a0.archivo+' (los movimientos repetidos no se duplican)';else if(Math.abs(a0.v.fin-b0.v.ini)>1)cont[b0.key]='No empalma con '+a0.archivo+': saldo final '+money(a0.v.fin)+' y saldo inicial '+money(b0.v.ini)+'. Puede faltar una cartola entre '+dmy(a0.hasta)+' y '+dmy(b0.desde)+'.';}
+        var nOk=filas.filter(function(x){return x.est==='pendiente'&&x.v&&x.v.ok;}).length,nMal=filas.filter(function(x){return x.est==='error'||(x.est==='pendiente'&&x.v&&!x.v.ok);}).length,nG=filas.filter(function(x){return x.est==='guardada';}).length;
+        return h('div',{style:Object.assign({},vid,{padding:'14px 16px',marginTop:12})},
+          h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:8}},
+            h('div',null,h('div',{style:{fontWeight:900,fontSize:14,color:'#fff'}},'Revisión de cartolas ('+filas.length+')'),
+              h('div',{style:{fontSize:12,color:SUAVE,marginTop:2}},nOk+' cuadran'+(nMal?' · '+nMal+' con problemas':'')+(nG?' · '+nG+' guardadas':'')+' · cada una se valida con saldo inicial + abonos − cargos = saldo final')),
+            h('div',{style:{display:'flex',gap:8}},btnOro(busy?'Guardando…':'Guardar las que cuadran ('+nOk+')',guardarLote,busy||!nOk),btnVid('Limpiar',function(){setLote([]);}))),
+          filas.map(function(x){var v=x.v;var col=x.est==='guardada'?VERDE:(x.est==='error'||(v&&!v.ok))?ROJO:VERDE;
+            return h('div',{key:x.key,style:{padding:'10px 12px',marginTop:8,borderRadius:12,background:'rgba(255,255,255,.03)',borderLeft:'4px solid '+col}},
+              h('div',{style:{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}},
+                h('div',{style:{fontWeight:800,color:'#fff',fontSize:13.5}},x.archivo,x.desde?h('span',{style:{fontWeight:600,color:SUAVE,marginLeft:8,fontSize:12}},dmy(x.desde)+' al '+dmy(x.hasta)+' · '+x.c.movs.length+' mov.'):null),
+                h('div',{style:{fontSize:12.5,fontWeight:800,color:x.est==='guardada'?'#7fe3a8':(x.est==='error'||(v&&!v.ok))?'#ff8a8a':'#7fe3a8'}},
+                  x.est==='guardada'?'Guardada · '+x.nuevos+' nuevos'+(x.total-x.nuevos?' · '+(x.total-x.nuevos)+' ya estaban':''):x.est==='error'?'Error':(v.ok?'Cuadra':'No cuadra'))),
+              v&&h('div',{style:{fontSize:12,color:SUAVE,marginTop:3}},'Abonos '+money(v.ab)+' · Cargos '+money(v.ca)+(v.ini!=null?' · Inicial '+money(v.ini)+' · Final '+money(v.fin):'')),
+              x.est==='error'&&h('div',{style:{fontSize:12,color:'#ff8a8a',marginTop:3}},x.msg),
+              x.est==='pendiente'&&v&&!v.ok&&h('div',{style:{fontSize:12,color:'#ff8a8a',marginTop:3}},v.msg),
+              x.est==='pendiente'&&x.c&&(x.c.formato!=='consulta'||v.falta)&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginTop:6}},
+                h('span',{style:{fontSize:11.5,color:SUAVE,fontWeight:700}},'Saldos de la cartola:'),
+                h('input',{className:'cb-in',placeholder:'Saldo inicial',value:x.sIni,onChange:function(e){setLoteItem(x.key,{sIni:e.target.value});},style:{width:140}}),
+                h('input',{className:'cb-in',placeholder:'Saldo final',value:x.sFin,onChange:function(e){setLoteItem(x.key,{sFin:e.target.value});},style:{width:140}})),
+              cont[x.key]&&x.est!=='guardada'&&h('div',{style:{fontSize:12,color:'#f2c46a',marginTop:4,fontWeight:700}},cont[x.key]));}));
+      })(),
       dat.cargas.length>0&&h('div',{style:{marginTop:12,fontSize:12,color:SUAVE}},'Últimas cargas: ',dat.cargas.slice(0,4).map(function(c){return h('span',{key:c.id,style:{marginRight:12}},dmy(c.desde)+' al '+dmy(c.hasta)+' ('+(c.n_nuevos!=null?c.n_nuevos+' nuevos':c.n_mov+' mov.')+')');}))),
 
     // gastos de la empresa (modules/gastos-empresa.js)
