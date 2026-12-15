@@ -1591,31 +1591,110 @@ async function confirmarEdicionCampo(campo,tipo){
 function renderCampoEditable(campo){
   const enEdicion=Object.prototype.hasOwnProperty.call(edicionesCampo,campo.key);
   const valorActual=detalleEnvio[campo.key];
-  return/*#__PURE__*/React.createElement("div",{key:campo.key,style:{padding:'14px 16px',background:'linear-gradient(145deg,#ffffff,#f5eedc)',borderRadius:12,border:'1px solid rgba(200,168,75,0.25)',boxShadow:'5px 5px 10px rgba(43,46,32,0.12),-2px -2px 6px rgba(255,255,255,1),inset 0 1px 0 rgba(255,255,255,0.9)'}},
-    /*#__PURE__*/React.createElement("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,gap:8}},
-      /*#__PURE__*/React.createElement("div",{style:{fontSize:13,color:'#C8A84B',letterSpacing:3,textTransform:'uppercase',fontFamily:'Bebas Neue',fontWeight:700,textShadow:'0 1px 2px rgba(200,168,75,0.3)'}},campo.label),
-      !enEdicion&&/*#__PURE__*/React.createElement("button",{onClick:()=>iniciarEdicionCampo(campo.key,valorActual),title:'Editar '+campo.label,style:{background:'none',border:'none',color:'var(--gold)',cursor:'pointer',fontSize:12,fontWeight:700,padding:0,flexShrink:0}},"✎ Editar")
-    ),
+  const vacio=valorActual==null||valorActual===''||(campo.key==='monto'&&!(valorActual>0));
+  const setE=v=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo.key]:v}));
+  return React.createElement("div",{key:campo.key,className:'edx-f'+(enEdicion?' edx-on':''),onClick:enEdicion?undefined:()=>iniciarEdicionCampo(campo.key,valorActual),title:enEdicion?undefined:'Tocar para editar'},
+    React.createElement("div",{className:'edx-lab'},campo.label,!enEdicion&&React.createElement("span",{className:'edx-pen'},"Editar")),
     enEdicion
-      ?/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:6}},
+      ?React.createElement("div",{style:{display:'flex',gap:6},onClick:e=>e.stopPropagation()},
           campo.tipo==='select'
-            ?/*#__PURE__*/React.createElement("select",{className:'form-input',value:edicionesCampo[campo.key],onChange:e=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo.key]:e.target.value})),autoFocus:true,style:{margin:0}},
-                campo.opciones.map(o=>/*#__PURE__*/React.createElement("option",{key:o,value:o},o))
-              )
-            // FIX 2026-10-03 (Secciones): mismo patrón que Comuna, pero con opciones dinámicas
-            // (seccionesActivas, cargadas desde Administración · Secciones) y una opción vacía
-            // para poder quitarle la sección a un envío.
+            ?React.createElement("select",{className:'form-input',value:edicionesCampo[campo.key],onChange:e=>setE(e.target.value),autoFocus:true,style:{margin:0}},campo.opciones.map(o=>React.createElement("option",{key:o,value:o},o)))
             :campo.tipo==='seccion'
-            ?/*#__PURE__*/React.createElement("select",{className:'form-input',value:edicionesCampo[campo.key],onChange:e=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo.key]:e.target.value})),autoFocus:true,style:{margin:0}},
-                /*#__PURE__*/React.createElement("option",{value:''},"— Sin sección —"),
-                seccionesActivas.map(s=>/*#__PURE__*/React.createElement("option",{key:s,value:s},s))
-              )
-            :/*#__PURE__*/React.createElement("input",{className:'form-input',type:campo.tipo==='number'?'number':campo.tipo==='date'?'date':'text',value:edicionesCampo[campo.key],onChange:e=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo.key]:e.target.value})),autoFocus:true,style:{margin:0,fontSize:14}}),
-          /*#__PURE__*/React.createElement("button",{className:'btn-primary',style:{padding:'6px 10px'},onClick:()=>confirmarEdicionCampo(campo.key,campo.tipo)},"✓"),
-          /*#__PURE__*/React.createElement("button",{className:'btn-secondary',style:{padding:'6px 10px'},onClick:()=>cancelarEdicionCampo(campo.key)},"✕")
-        )
-      :/*#__PURE__*/React.createElement("div",{style:{fontSize:18,fontWeight:500,color:'#1a1d13',lineHeight:1.3,filter:'drop-shadow(0 1px 1px rgba(43,46,32,0.1))'}},valorMostradoCampo(campo.key,valorActual))
+            ?React.createElement("select",{className:'form-input',value:edicionesCampo[campo.key],onChange:e=>setE(e.target.value),autoFocus:true,style:{margin:0}},
+                React.createElement("option",{value:''},"Sin sección"),seccionesActivas.map(x=>React.createElement("option",{key:x,value:x},x)))
+            :React.createElement("input",{className:'form-input',type:campo.tipo==='number'?'number':campo.tipo==='date'?'date':'text',value:edicionesCampo[campo.key],onChange:e=>setE(e.target.value),onKeyDown:e=>{if(e.key==='Enter')confirmarEdicionCampo(campo.key,campo.tipo);if(e.key==='Escape')cancelarEdicionCampo(campo.key);},autoFocus:true,style:{margin:0,fontSize:14}}),
+          React.createElement("button",{className:'edx-ok',onClick:()=>confirmarEdicionCampo(campo.key,campo.tipo)},"Guardar"),
+          React.createElement("button",{className:'edx-no',onClick:()=>cancelarEdicionCampo(campo.key)},"Cancelar"))
+      :React.createElement("div",{className:'edx-val'+(vacio?' edx-vacio':'')},valorMostradoCampo(campo.key,valorActual))
   );
+}
+// 15-12-2026: rediseño de la ficha del envío (Luis: "tiene la información correcta pero se ve antiguo").
+var EDX_CSS='.edx-wrap{font-family:"DM Sans",system-ui,sans-serif;color:#23261a}'
++'.edx-hero{border-radius:18px;padding:18px 20px;background:linear-gradient(135deg,#23261a 0%,#353a26 100%);color:#f3efe2;margin-bottom:14px;position:relative;overflow:hidden}'
++'.edx-hero:after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(200,168,75,.28),transparent 70%)}'
++'.edx-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;position:relative;z-index:1}'
++'.edx-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.2px}'
++'.edx-pill i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}'
++'.edx-cod{font-family:"JetBrains Mono",monospace;font-size:12.5px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);cursor:pointer;color:#e8e2cc}'
++'.edx-cod:hover{background:rgba(255,255,255,.14)}'
++'.edx-tag{font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;background:rgba(200,168,75,.18);color:#e8c766}'
++'.edx-dest{font-size:24px;font-weight:800;letter-spacing:-.3px;line-height:1.15;position:relative;z-index:1}'
++'.edx-dir{font-size:14px;color:rgba(243,239,226,.75);margin-top:4px;position:relative;z-index:1}'
++'.edx-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}'
++'.edx-acc a,.edx-acc span{font-size:12px;font-weight:700;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.08);color:#f3efe2;text-decoration:none;border:1px solid rgba(255,255,255,.1)}'
++'.edx-acc a:hover{background:rgba(255,255,255,.16)}'
++'.edx-cli{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);position:relative;z-index:1}'
++'.edx-cli label{font-size:11px;font-weight:700;color:rgba(243,239,226,.55);text-transform:uppercase;letter-spacing:1px}'
++'.edx-cli select{flex:1;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:700 14px "DM Sans",sans-serif;outline:none;cursor:pointer}'
++'.edx-cli select option{color:#23261a}'
++'.edx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}'
++'.edx-k{background:#fff;border:1px solid rgba(43,46,32,.08);border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(43,46,32,.05)}'
++'.edx-k b{display:block;font-size:10.5px;font-weight:700;color:#8a8672;text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}'
++'.edx-k div{font-size:18px;font-weight:800;color:#23261a;line-height:1.15}'
++'.edx-k small{display:block;font-size:11.5px;color:#8a8672;margin-top:3px}'
++'.edx-sec{font-size:11px;font-weight:800;color:#8a8672;text-transform:uppercase;letter-spacing:1.2px;margin:18px 2px 8px}'
++'.edx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px}'
++'.edx-f{background:#fff;border:1px solid rgba(43,46,32,.08);border-radius:12px;padding:10px 14px;cursor:pointer;transition:border-color .15s,box-shadow .15s;min-width:0}'
++'.edx-f:hover{border-color:rgba(200,168,75,.6);box-shadow:0 2px 10px rgba(43,46,32,.07)}'
++'.edx-f.edx-on{cursor:default;border-color:#C8A84B;box-shadow:0 0 0 3px rgba(200,168,75,.15)}'
++'.edx-lab{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;color:#8a8672;text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px}'
++'.edx-pen{font-size:10.5px;color:#b08f30;text-transform:none;letter-spacing:0;opacity:0;transition:opacity .15s}'
++'.edx-f:hover .edx-pen{opacity:1}'
++'.edx-val{font-size:15px;font-weight:600;color:#23261a;overflow-wrap:anywhere}'
++'.edx-vacio{color:#b5b19e;font-weight:500}'
++'.edx-ok,.edx-no{border:none;border-radius:9px;padding:6px 12px;font:700 12px "DM Sans",sans-serif;cursor:pointer;white-space:nowrap}'
++'.edx-ok{background:#2e7d4f;color:#fff}.edx-no{background:rgba(43,46,32,.08);color:#23261a}'
++'.edx-seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(43,46,32,.06)}'
++'.edx-seg button{flex:1;border:none;border-radius:9px;padding:9px 8px;font:700 13px "DM Sans",sans-serif;cursor:pointer;background:transparent;color:#5d5a48}'
++'.edx-seg button.on{background:#fff;color:#23261a;box-shadow:0 1px 4px rgba(43,46,32,.15)}'
++'.edx-seg button.on.xl{background:linear-gradient(135deg,#C8A84B,#a8842e);color:#fff}'
++'.edx-nota{border-radius:12px;padding:11px 14px;font-size:13.5px;background:rgba(200,168,75,.1);border:1px solid rgba(200,168,75,.3);color:#4a4636;margin-top:8px}'
++'.edx-tl{position:relative;padding-left:22px;max-height:340px;overflow-y:auto;background:#fff;border:1px solid rgba(43,46,32,.08);border-radius:14px;padding-top:6px;padding-bottom:6px}'
++'.edx-tl-it{position:relative;padding:10px 12px 10px 6px;display:flex;gap:10px;align-items:flex-start}'
++'.edx-tl-it:before{content:"";position:absolute;left:-12px;top:0;bottom:0;width:2px;background:rgba(43,46,32,.08)}'
++'.edx-tl-it:after{content:"";position:absolute;left:-17px;top:15px;width:12px;height:12px;border-radius:50%;background:var(--dc);box-shadow:0 0 0 3px #fff,0 0 0 4px rgba(43,46,32,.08)}'
++'.edx-tl-it:first-child:before{top:16px}.edx-tl-it:last-child:before{bottom:calc(100% - 16px)}';
+function edxCss(){if(document.getElementById('edx-css'))return;var st=document.createElement('style');st.id='edx-css';st.textContent=EDX_CSS;document.head.appendChild(st);}
+function edxDur(ms){if(!(ms>0))return '—';var m=Math.round(ms/60000);if(m<60)return m+' min';var h=Math.floor(m/60);if(h<48)return h+' h '+(m%60?(m%60)+' min':'');return Math.round(h/24)+' días';}
+function edxResumen(){
+  const e=detalleEnvio;const cd=clientesActivos.find(c=>c.nombre===e.cliente)||(clientes||[]).find(c=>c.nombre===e.cliente)||{};
+  const kg=parseFloat(e.peso)||0;const com=String(e.comuna||'').toUpperCase();const pc=(parseFloat(e.monto)||0)>0;
+  let tipo='Normal',val=+cd.tarifa||0;
+  if(kg>18&&(+cd.tarifa18kg||+cd.tarifa10kg)){tipo='XXL';val=+cd.tarifa18kg||+cd.tarifa10kg;}
+  else if(kg>10&&+cd.tarifa10kg){tipo='XL';val=+cd.tarifa10kg;}
+  else if(com.includes('COLINA')&&+cd.tarifaColina){tipo='Colina';val=+cd.tarifaColina;}
+  else if(com.includes('HURTADO')&&+cd.tarifaPH){tipo='Padre Hurtado';val=+cd.tarifaPH;}
+  else if(pc){tipo='Por cobrar';val=+window.__tarPorCobrar||3000;}
+  const hist=(historialReal||[]).slice().sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const ini=e.created_at?new Date(e.created_at):(hist[0]?new Date(hist[0].created_at):null);
+  const ent=hist.filter(h=>h.estado==='entregado').pop();
+  const reag=hist.filter(h=>h.estado==='reprogramado'||h.estado==='en_bodega_fecha').length;
+  const tiempo=ini?(ent?edxDur(new Date(ent.created_at)-ini):edxDur(Date.now()-ini)):'—';
+  const fmt=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
+  return React.createElement("div",{className:'edx-kpis'},
+    React.createElement("div",{className:'edx-k'},React.createElement("b",null,'Cobro al cliente'),React.createElement("div",null,val?fmt(val):'—'),React.createElement("small",null,tipo+(cd.pagaIVA?' · + IVA':''))),
+    React.createElement("div",{className:'edx-k'},React.createElement("b",null,ent?'Tiempo de entrega':'Tiempo en curso'),React.createElement("div",null,tiempo),React.createElement("small",null,ini?'desde '+ini.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'})+' '+ini.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}):'sin fecha de ingreso')),
+    React.createElement("div",{className:'edx-k'},React.createElement("b",null,'Reagendas'),React.createElement("div",null,String(reag)),React.createElement("small",null,reag?'intentos antes del cierre':'sin reagendas')),
+    React.createElement("div",{className:'edx-k'},React.createElement("b",null,pc?'Por cobrar':'Tipo de envío'),React.createElement("div",null,pc?fmt(e.monto):fuenteLabel(e.fuente||'')||'—'),React.createElement("small",null,pc?'a cobrar al destinatario':(hist.length+' movimientos en el historial'))));
+}
+function edxHero(){
+  const e=detalleEnvio;const inf=estadoInfo(e.estado);const tel=String(e.telefono||'').replace(/[^0-9+]/g,'');
+  const q=encodeURIComponent([e.direccion,e.comuna,'Chile'].filter(Boolean).join(', '));
+  return React.createElement("div",{className:'edx-hero'},
+    React.createElement("div",{className:'edx-top'},
+      React.createElement("span",{className:'edx-pill',style:{background:'#fff',color:inf.color}},React.createElement("i",null),inf.label),
+      React.createElement("span",{className:'edx-cod',title:'Copiar código',onClick:()=>{try{navigator.clipboard.writeText(e.codigo).then(()=>toast('Código copiado'),()=>{});}catch(_){}}},e.codigo),
+      (parseFloat(e.monto)||0)>0&&React.createElement("span",{className:'edx-tag'},'Por cobrar $'+Number(e.monto).toLocaleString('es-CL')),
+      e.tuvo_siniestro&&React.createElement("span",{className:'edx-tag',style:{background:'rgba(220,70,70,.2)',color:'#ff9b9b'}},'Siniestro')),
+    React.createElement("div",{className:'edx-dest'},e.destinatario||'Sin destinatario'),
+    React.createElement("div",{className:'edx-dir'},[e.direccion,e.comuna].filter(Boolean).join(' · ')||'Sin dirección'),
+    React.createElement("div",{className:'edx-acc'},
+      (e.direccion||e.comuna)&&React.createElement("a",{href:'https://www.google.com/maps/search/?api=1&query='+q,target:'_blank',rel:'noopener noreferrer'},'Ver en mapa'),
+      tel&&React.createElement("a",{href:'https://wa.me/'+(tel.length===9?'56'+tel:tel.replace(/^\+/,'')),target:'_blank',rel:'noopener noreferrer'},'WhatsApp '+e.telefono),
+      React.createElement("span",null,'Mensajero: '+((e.mensajero&&e.mensajero.replace(/,\s*/g,' '))||'Sin asignar'))),
+    React.createElement("div",{className:'edx-cli'},React.createElement("label",null,'Cliente'),
+      React.createElement("select",{value:e.cliente||'',onChange:ev=>{const nc=ev.target.value;if(nc===(e.cliente||''))return;pedirConfirmacionCambio('Cliente',e.cliente||'Sin cliente',nc||'Sin cliente',async()=>{setDetalleEnvio(prev=>({...prev,cliente:nc}));setEnvios(prev=>prev.map(ev2=>ev2.codigo===e.codigo?{...ev2,cliente:nc}:ev2));await db.from('envios').update({cliente:nc}).eq('codigo',e.codigo);toast('Cliente cambiado a '+nc);});}},
+        React.createElement("option",{value:''},'Sin cliente'),clientesActivos.map(c=>React.createElement("option",{key:c.id,value:c.nombre},c.nombre)))));
 }
 // Nota privada (solo admin) y valor del siniestro: antes vivían en el panel separado "Editar
 // Campos del Envío" más abajo del historial -- ahora son parte de la misma ficha unificada, con
@@ -1623,18 +1702,15 @@ function renderCampoEditable(campo){
 function renderCampoLargo(campo,label,tipo,candado){
   const enEdicion=Object.prototype.hasOwnProperty.call(edicionesCampo,campo);
   const valorActual=detalleEnvio[campo];
-  return/*#__PURE__*/React.createElement("div",{key:campo,style:{padding:'12px 16px',background:candado?'rgba(200,168,75,0.06)':'rgba(176,48,48,0.06)',border:'1px solid '+(candado?'var(--gold-border)':'rgba(176,48,48,0.3)'),borderRadius:10,marginBottom:12}},
-    /*#__PURE__*/React.createElement("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8,gap:8}},
-      /*#__PURE__*/React.createElement("div",{className:'form-label',style:{margin:0}},(candado?'🔒 ':'⚠️ ')+label),
-      !enEdicion&&/*#__PURE__*/React.createElement("button",{onClick:()=>iniciarEdicionCampo(campo,valorActual),title:'Editar',style:{background:'none',border:'none',color:'var(--gold)',cursor:'pointer',fontSize:12,fontWeight:700,padding:0,flexShrink:0}},"✎ Editar")
-    ),
+  const txt=tipo==='number'?(valorActual>0?'$'+Number(valorActual).toLocaleString('es-CL'):''):(valorActual||'');
+  return React.createElement("div",{key:campo,className:'edx-f'+(enEdicion?' edx-on':''),style:{marginTop:8,background:candado?'#fffdf6':'#fff7f6',borderColor:candado?'rgba(200,168,75,.35)':'rgba(176,48,48,.3)'},onClick:enEdicion?undefined:()=>iniciarEdicionCampo(campo,valorActual)},
+    React.createElement("div",{className:'edx-lab'},label,!enEdicion&&React.createElement("span",{className:'edx-pen'},"Editar")),
     enEdicion
-      ?/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8}},
-          /*#__PURE__*/React.createElement("input",{className:'form-input',type:tipo,value:edicionesCampo[campo],onChange:e=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo]:e.target.value})),autoFocus:true,style:{margin:0}}),
-          /*#__PURE__*/React.createElement("button",{className:'btn-primary',onClick:()=>confirmarEdicionCampo(campo,tipo)},"✓"),
-          /*#__PURE__*/React.createElement("button",{className:'btn-secondary',onClick:()=>cancelarEdicionCampo(campo)},"✕")
-        )
-      :/*#__PURE__*/React.createElement("div",{style:{fontSize:13,color:'var(--text-mid)'}},tipo==='number'?(valorActual>0?'$'+Number(valorActual).toLocaleString('es-CL'):'—'):(valorActual||'—'))
+      ?React.createElement("div",{style:{display:'flex',gap:6},onClick:e=>e.stopPropagation()},
+          React.createElement("input",{className:'form-input',type:tipo,value:edicionesCampo[campo],onChange:e=>setEdicionesCampo(prev=>Object.assign({},prev,{[campo]:e.target.value})),onKeyDown:e=>{if(e.key==='Enter')confirmarEdicionCampo(campo,tipo);if(e.key==='Escape')cancelarEdicionCampo(campo);},autoFocus:true,style:{margin:0}}),
+          React.createElement("button",{className:'edx-ok',onClick:()=>confirmarEdicionCampo(campo,tipo)},"Guardar"),
+          React.createElement("button",{className:'edx-no',onClick:()=>cancelarEdicionCampo(campo)},"Cancelar"))
+      :React.createElement("div",{className:'edx-val'+(txt?'':' edx-vacio'),style:{fontSize:14,fontWeight:500}},txt||'Sin nota')
   );
 }
 return/*#__PURE__*/React.createElement("div",{className:"ge-x sec-cockpit"},/*#__PURE__*/React.createElement("div",{className:"section-head",style:{flexWrap:'wrap',gap:10}},/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:12}},/*#__PURE__*/React.createElement("div",{className:"section-title"},"Gesti\xF3n de ",/*#__PURE__*/React.createElement("span",null,"Env\xEDos")),/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:6,background:'rgba(54,196,127,0.15)',border:'1px solid rgba(54,196,127,0.45)',borderRadius:20,padding:'4px 11px'}},/*#__PURE__*/React.createElement("div",{style:{width:8,height:8,borderRadius:'50%',background:'#36c47f',boxShadow:'0 0 8px #36c47f',animation:'pulse 2s infinite'}}),/*#__PURE__*/React.createElement("span",{style:{fontSize:10,color:'#6fe0a5',fontWeight:800,letterSpacing:1}},"TIEMPO REAL"))),/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},/*#__PURE__*/React.createElement("button",{onClick:sincronizarDesdeSupabase,disabled:sincronizando,className:'btn-futurista btn-f-dark',style:{display:'flex',alignItems:'center',gap:6,opacity:sincronizando?0.7:1}},sincronizando?'↺ Sincronizando...':'↺ Sincronizar Riders'),
@@ -2170,7 +2246,7 @@ asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.
     React.createElement('button',{className:'btn-secondary',onClick:cancelarConfirmCambio},'Cancelar'),
     React.createElement('button',{className:'btn-primary',onClick:aplicarConfirmCambio,autoFocus:true},'✓ Confirmar')
   )
-),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,onClose:()=>setDetalleEnvio(null)},
+),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,wide:true,onClose:()=>setDetalleEnvio(null)},
   // Exportar PDF (28-10-2026): comprobante de entrega / informe de estado (modules/doc-pdf.js).
   React.createElement('div',{style:{display:'flex',justifyContent:'flex-end',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap'}},
     // Reportar (05-11-2026): exactamente el mismo modal de Firmas en Vivo (modules/operaciones.js):
@@ -2179,19 +2255,9 @@ asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.
     React.createElement('button',{type:'button',onClick:function(){loadScriptOnce('operaciones','modules/operaciones.js').then(function(){setReportarDetalle(true);}).catch(function(){toast('No se pudo abrir Reportar');});},style:{padding:'8px 14px',borderRadius:6,border:'1px solid rgba(176,48,48,0.35)',background:'rgba(176,48,48,0.06)',color:'#b03030',fontWeight:700,fontSize:12,cursor:'pointer'}},'⚠ Reportar'),
     React.createElement(window.BotonPDFIdiomas,{codigo:detalleEnvio.codigo,className:'btn-primary',style:{padding:'8px 16px',fontSize:12}})),
   /*#__PURE__*/detalleEnvio.fuente==='etiqueta'&&React.createElement("div",{style:{display:'flex',justifyContent:'center',marginBottom:16}},/*#__PURE__*/React.createElement(EtiquetaPreview,{envio:detalleEnvio,logoSrc:(document.querySelector('.logo-img')||{}).src||''})),
-  // ── Cambiar cliente ──
-  /*#__PURE__*/React.createElement("div",{style:{background:'linear-gradient(145deg,rgba(200,168,75,0.1),rgba(200,168,75,0.04))',border:'1px solid rgba(200,168,75,0.3)',borderRadius:12,padding:'14px 16px',marginBottom:16,display:'flex',alignItems:'center',gap:12,boxShadow:'inset 0 1px 0 rgba(255,255,255,0.5),3px 3px 8px rgba(43,46,32,0.08)'}},
-    /*#__PURE__*/React.createElement("div",{style:{flex:1}},
-      /*#__PURE__*/React.createElement("div",{style:{fontSize:9,color:'rgba(200,168,75,0.8)',letterSpacing:3,textTransform:'uppercase',fontFamily:'Bebas Neue',fontSize:11,marginBottom:6}},'Cliente'),
-      /*#__PURE__*/React.createElement("select",{value:detalleEnvio.cliente||'',
-        onChange:e=>{const nc=e.target.value;if(nc===(detalleEnvio.cliente||''))return;pedirConfirmacionCambio('Cliente',detalleEnvio.cliente||'Sin cliente',nc||'Sin cliente',async()=>{setDetalleEnvio(prev=>({...prev,cliente:nc}));setEnvios(prev=>prev.map(ev=>ev.codigo===detalleEnvio.codigo?{...ev,cliente:nc}:ev));await db.from('envios').update({cliente:nc}).eq('codigo',detalleEnvio.codigo);toast('✓ Cliente → '+nc);});},
-        style:{width:'100%',padding:'10px 14px',borderRadius:10,border:'1px solid rgba(200,168,75,0.35)',background:'linear-gradient(145deg,#fff,#fdf6e8)',color:'var(--dark)',fontSize:14,fontWeight:700,fontFamily:'DM Sans',outline:'none',cursor:'pointer',boxShadow:'inset 2px 2px 4px rgba(43,46,32,0.08)'}},
-        /*#__PURE__*/React.createElement("option",{value:''},'— Sin cliente —'),
-        clientesActivos.map(c=>/*#__PURE__*/React.createElement("option",{key:c.id,value:c.nombre},c.nombre))
-      )
-    ),
-    /*#__PURE__*/React.createElement("div",{style:{fontSize:10,color:'rgba(200,168,75,0.5)',textAlign:'right',maxWidth:100,lineHeight:1.5,fontStyle:'italic'}},'Cambia el cliente de este envío')
-  ),
+  (edxCss(),null),
+  edxHero(),
+  edxResumen(),
   // ── Banner de siniestro ──
   /*#__PURE__*/detalleEnvio.tuvo_siniestro&&React.createElement('div',{style:{marginBottom:16,padding:'10px 14px',background:'rgba(198,40,40,0.08)',border:'1px solid rgba(198,40,40,0.35)',borderRadius:8,color:'#C62828'}},
     React.createElement('div',{style:{fontWeight:700,fontSize:13}},'⚠ Este código tuvo un Siniestro registrado'),
@@ -2204,30 +2270,30 @@ asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.
     );}),
     React.createElement('div',{style:{fontSize:11,marginTop:6,opacity:0.85}},'Para aplicar o deshacer un descuento, ve a la sección "⚠ Siniestros".')
   ),
-  // ── Datos grid ──
-  /*#__PURE__*/React.createElement("div",{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:16}},
-    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo)),
+  // ── Datos ──
+  React.createElement("div",{className:'edx-sec'},'Datos del envío'),
+  React.createElement("div",{className:'edx-grid',style:{marginBottom:8}},
+    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo))),
+  React.createElement("div",{className:'edx-sec'},'Tamaño para el cobro'),
+  React.createElement("div",null,
     // 14-12-2026: tamaño del paquete para el cobro. XL = más de 7 kg, XXL = más de 17 kg (cada cliente tiene su precio).
     // Se guarda en envios.peso como marca (11 = XL, 19 = XXL, 0 = normal), que es lo que lee el cobro.
     (function(){const kg=parseFloat(detalleEnvio.peso)||0;const act=kg>18?'xxl':kg>10?'xl':'normal';
       const op=[['normal','Normal',0],['xl','XL · más de 7 kg',11],['xxl','XXL · más de 17 kg',19]];
-      return React.createElement("div",{key:'tamano',style:{gridColumn:'1 / -1',padding:'14px 16px',background:'linear-gradient(145deg,#ffffff,#f5eedc)',borderRadius:12,border:'1px solid rgba(200,168,75,0.25)',boxShadow:'5px 5px 10px rgba(43,46,32,0.12),-2px -2px 6px rgba(255,255,255,1),inset 0 1px 0 rgba(255,255,255,0.9)'}},
-        React.createElement("div",{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,marginBottom:10,flexWrap:'wrap'}},
-          React.createElement("div",{style:{fontSize:13,color:'#C8A84B',letterSpacing:3,textTransform:'uppercase',fontFamily:'Bebas Neue',fontWeight:700}},'Tamaño para el cobro'),
-          React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)'}},'Se cobra con el precio XL o XXL de '+(detalleEnvio.cliente||'el cliente'))),
-        React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},op.map(o=>{const on=act===o[0];return React.createElement("button",{key:o[0],type:'button',
-          onClick:()=>{if(on)return;pedirConfirmacionCambio('Tamaño',op.find(x=>x[0]===act)[1],o[1],async()=>{await guardarCampoDetalle('peso',o[2]);});},
-          style:{flex:'1 1 140px',padding:'10px 12px',borderRadius:12,cursor:on?'default':'pointer',fontWeight:800,fontSize:13.5,border:on?'2px solid #2b2e20':'1px solid rgba(43,46,32,.15)',background:on?(o[0]==='normal'?'#2b2e20':'linear-gradient(135deg,#C8A84B,#a8842e)'):'#fff',color:on?'#fff':'#2b2e20'}},o[1]);})));})()
+      return React.createElement("div",{key:'tamano',className:'edx-f',style:{cursor:'default'}},
+        React.createElement("div",{className:'edx-seg'},op.map(o=>{const on=act===o[0];return React.createElement("button",{key:o[0],type:'button',className:(on?'on':'')+(on&&o[0]!=='normal'?' xl':''),
+          onClick:()=>{if(on)return;pedirConfirmacionCambio('Tamaño',op.find(x=>x[0]===act)[1],o[1],async()=>{await guardarCampoDetalle('peso',o[2]);});}},o[1]);})),
+        React.createElement("div",{style:{fontSize:11.5,color:'#8a8672',marginTop:8}},'XL y XXL se cobran con el precio especial de '+(detalleEnvio.cliente||'el cliente')+'.'));})()
   ),
-  renderCampoLargo('nota_admin','Nota privada (solo vista de administración)','text',true),
+  React.createElement("div",{className:'edx-sec'},'Notas'),
+  renderCampoLargo('nota_admin','Nota privada · solo administración','text',true),
   detalleEnvio.estado==='siniestro'&&renderCampoLargo('valor_siniestro','Valor del producto siniestrado ($) — solo administrativos','number',false),
-  /*#__PURE__*/React.createElement("div",{style:{marginBottom:16}},estadoBadge(detalleEnvio.estado)),
-  detalleEnvio.nota&&/*#__PURE__*/React.createElement("div",{className:"obs-box",style:{marginBottom:16}},"📌 ",detalleEnvio.nota),
-  /*#__PURE__*/React.createElement("div",{style:{fontFamily:'Bebas Neue',fontSize:14,letterSpacing:1.5,color:'var(--dark)',marginBottom:10}},"Historial"),
-  /*#__PURE__*/React.createElement("div",{style:{maxHeight:260,overflowY:'auto',border:'1px solid var(--border)',borderRadius:8,marginBottom:16}},
+  detalleEnvio.nota&&React.createElement("div",{className:'edx-nota'},React.createElement("b",{style:{display:'block',fontSize:10.5,textTransform:'uppercase',letterSpacing:.8,color:'#8a8672',marginBottom:3}},'Indicación de entrega'),detalleEnvio.nota),
+  React.createElement("div",{className:'edx-sec'},'Historial'),
+  React.createElement("div",{className:'edx-tl',style:{marginBottom:16}},
     cargandoHistorial?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Cargando historial..."):
     historialReal.length===0?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Sin registros de historial detallado para este envío (puede ser un paquete anterior a esta función)."):
-    historialReal.map((h,i)=>/*#__PURE__*/React.createElement("div",{key:h.id||i,style:{padding:'8px 12px',borderBottom:'1px solid var(--border)',display:'flex',gap:10,alignItems:'flex-start'}},
+    historialReal.map((h,i)=>/*#__PURE__*/React.createElement("div",{key:h.id||i,className:'edx-tl-it',style:{'--dc':estadoInfo(h.estado).color}},
       /*#__PURE__*/React.createElement("div",{style:{flex:1}},
         /*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}},
           /*#__PURE__*/React.createElement("span",{style:{fontSize:13,fontWeight:700,color:estadoInfo(h.estado).color}},estadoInfo(h.estado).label),
@@ -2276,7 +2342,8 @@ asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.
     ))
   ),
   /*#__PURE__*/React.createElement(FotosEntregaConRecarga,{key:detalleEnvio.codigo+'_'+fotosReloadKey,codigo:detalleEnvio.codigo,fotoEtiquetaInicial:detalleEnvio.foto_etiqueta,esAdmin:(esAdmin||esSuperAdmin)}),
-  /*#__PURE__*/React.createElement("div",{style:{marginTop:16,display:'flex',gap:8,flexWrap:'wrap'}},estadosEditables.map(est=>/*#__PURE__*/React.createElement("button",{key:est.val,onClick:()=>{if(est.val===detalleEnvio.estado)return;pedirConfirmacionCambio('Estado',estadoInfo(detalleEnvio.estado).label,est.label,async()=>{await cambiarEstado(new Set([detalleEnvio.id]),est.val);const _cod=detalleEnvio.codigo;try{const _r=await db.from('envios').select('estado').eq('codigo',_cod).maybeSingle();const _est=(_r&&_r.data&&_r.data.estado)||est.val;setDetalleEnvio(prev=>prev&&prev.codigo===_cod?({...prev,estado:_est}):prev);}catch(_e){setDetalleEnvio(prev=>({...prev,estado:est.val}));}setFotosReloadKey&&setFotosReloadKey(k=>k+1);setTimeout(()=>cargarHistorialReal(_cod),400);});},style:{padding:'6px 12px',borderRadius:7,border:'1px solid '+est.color,background:detalleEnvio.estado===est.val?est.bg:'transparent',color:est.color,fontSize:11,fontWeight:700,cursor:'pointer',opacity:detalleEnvio.estado===est.val?1:0.7}},detalleEnvio.estado===est.val?'✓ ':'',est.label))),
+  React.createElement("div",{className:'edx-sec'},'Cambiar estado'),
+  /*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},estadosEditables.map(est=>/*#__PURE__*/React.createElement("button",{key:est.val,onClick:()=>{if(est.val===detalleEnvio.estado)return;pedirConfirmacionCambio('Estado',estadoInfo(detalleEnvio.estado).label,est.label,async()=>{await cambiarEstado(new Set([detalleEnvio.id]),est.val);const _cod=detalleEnvio.codigo;try{const _r=await db.from('envios').select('estado').eq('codigo',_cod).maybeSingle();const _est=(_r&&_r.data&&_r.data.estado)||est.val;setDetalleEnvio(prev=>prev&&prev.codigo===_cod?({...prev,estado:_est}):prev);}catch(_e){setDetalleEnvio(prev=>({...prev,estado:est.val}));}setFotosReloadKey&&setFotosReloadKey(k=>k+1);setTimeout(()=>cargarHistorialReal(_cod),400);});},style:{padding:'6px 12px',borderRadius:7,border:'1px solid '+est.color,background:detalleEnvio.estado===est.val?est.bg:'transparent',color:est.color,fontSize:11,fontWeight:700,cursor:'pointer',opacity:detalleEnvio.estado===est.val?1:0.7}},detalleEnvio.estado===est.val?'✓ ':'',est.label))),
   /*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setDetalleEnvio(null)},"Cerrar"))),atrasadosDetalleOpen&&/*#__PURE__*/React.createElement(Modal,{title:'⚠ Piezas No Entregadas — Detalle Completo',wide:true,onClose:()=>setAtrasadosDetalleOpen(false)},
   /*#__PURE__*/React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:14,lineHeight:1.5}},'Todas las piezas no entregadas del período elegido abajo: atrasadas en ruta o reprogramadas (sin importar si van en la 1ra reagenda o en varias), con toda su información y el motivo real de cada una. Respeta los filtros de cliente, mensajero, tipo y búsqueda activos en la pantalla.'),
   /*#__PURE__*/React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',marginBottom:14,flexWrap:'wrap'}},
