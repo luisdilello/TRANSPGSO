@@ -137,8 +137,8 @@ function montar(T,cont,lab,onPick){
       var tl=new T.Mesh(new T.BoxGeometry(0.03,0.05,0.18),emi(0xff2a2a,4));tl.position.set(-0.92,0.82,0);g.add(tl);var gt=glow(0xff3030,0.6,.7);gt.position.set(-0.95,0.82,0);g.add(gt);
       var under=glow(col,2.2,.6);under.position.set(0,0.05,0);under.scale.set(2.2,0.8,1);g.add(under);
     }else{
-      // furgón de reparto TransPgso: carrocería grafito con barniz, logo dorado a los costados y franja del color del mensajero
-      var carro=new T.MeshPhysicalMaterial({color:0xf3f1ea,metalness:.25,roughness:.32,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.1});
+      // furgón de reparto TransPgso: carrocería plomo metalizado con barniz, logo dorado a los costados y franja del color del mensajero
+      var carro=new T.MeshPhysicalMaterial({color:0x8e959c,metalness:.65,roughness:.3,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.2});// plomo metalizado
       var cuerpo=sh(new T.Mesh(extruir([[-1.25,0.2],[-1.27,1.12],[-1.18,1.22],[0.5,1.22],[0.62,1.18],[0.98,0.74],[1.18,0.66,1.24,0.5],[1.25,0.26],[1.15,0.18],[-1.25,0.2]],0.98,0.05),carro));g.add(cuerpo);
       var parab=new T.Mesh(extruir([[0.6,1.13],[0.94,0.75],[0.98,0.74],[0.66,1.15],[0.6,1.13]],1.02,0.015),vidrio);g.add(parab);
       [0.535,-0.535].forEach(function(z){var vl=new T.Mesh(new T.PlaneGeometry(0.5,0.3),vidrio);vl.position.set(0.52,0.92,z);vl.rotation.y=z>0?0:Math.PI;g.add(vl);
