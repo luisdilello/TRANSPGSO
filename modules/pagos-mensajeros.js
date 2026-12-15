@@ -1541,9 +1541,41 @@ function CobrosClientesTab(_ref4){
     var cliData=(clientes||[]).find(function(c){return c.nombre===r.nombre;})||{};
     generarReciboCobro(r.nombre,enviosDeCliente(r),periodo.label,cliData,undefined,undefined,undefined,'Detalle de Cobro',undefined,{desde:periodo.desde,hasta:periodo.hasta});
   }
-  function descargarDetalleCobro(r){
+  // 15-12-2026: Luis pidió que "Descargar" guarde directo en la carpeta de cada cliente
+  // (RECIBOS DE COBROS/<Cliente>/<MES>/). Se usa la API de carpetas del navegador (Chrome/Edge en
+  // computador): la primera vez se elige la carpeta "RECIBOS DE COBROS" y queda recordada. Se busca
+  // la subcarpeta del cliente aunque el nombre no sea idéntico (mayúsculas, tildes, SPA/LTDA);
+  // si no existe se crea. Donde la API no existe (celular, Safari) se descarga como antes.
+  var _cr=React.useState(''); var carpetaNom=_cr[0]; var setCarpetaNom=_cr[1];
+  var MESES_C=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  function idbCarpeta(modo,val){return new Promise(function(ok){try{var rq=indexedDB.open('transpgso_carpetas',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('h');};
+    rq.onsuccess=function(){try{var tx=rq.result.transaction('h',modo==='get'?'readonly':'readwrite');var st=tx.objectStore('h');if(modo==='get'){var g=st.get('recibos');g.onsuccess=function(){ok(g.result||null);};g.onerror=function(){ok(null);};}else{st.put(val,'recibos');tx.oncomplete=function(){ok(true);};tx.onerror=function(){ok(false);};}}catch(e){ok(null);}};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});}
+  React.useEffect(function(){if(!window.showDirectoryPicker)return;idbCarpeta('get').then(function(hd){if(hd&&hd.name)setCarpetaNom(hd.name);});},[]);
+  async function elegirCarpeta(){try{var hd=await window.showDirectoryPicker({id:'recibos-cobro',mode:'readwrite'});await idbCarpeta('put',hd);setCarpetaNom(hd.name);return hd;}catch(e){return null;}}
+  // Pide/valida permiso ANTES de generar el documento (el permiso necesita el clic reciente).
+  async function carpetaLista(){if(!window.showDirectoryPicker)return null;var hd=await idbCarpeta('get');
+    if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted')return hd;}catch(e){}}
+    toast&&toast('Elige la carpeta RECIBOS DE COBROS (solo la primera vez)');return await elegirCarpeta();}
+  function normC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(spa|ltda|limitada|sa|eirl|s\.a)\b/g,'').replace(/[^a-z0-9]/g,'');}
+  function tokC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(function(x){return x.length>=3&&['spa','ltda','limitada','eirl'].indexOf(x)<0;});}
+  async function subcarpeta(raiz,nombre){var n=normC(nombre),mejor=null,dif=1e9;
+    for await(var ent of raiz.values()){if(ent.kind!=='directory')continue;var m=normC(ent.name);if(!m)continue;
+      if(m===n)return ent;var tn=tokC(nombre),tm=tokC(ent.name),porPal=tn.length&&tm.length&&(tn.every(function(x){return tm.indexOf(x)>=0;})||tm.every(function(x){return tn.indexOf(x)>=0;}));if(porPal||n.length>=5&&m.length>=5&&(m.indexOf(n)===0||n.indexOf(m)===0||m.indexOf(n)>=0||n.indexOf(m)>=0)){var d=Math.abs(m.length-n.length);if(d<dif){dif=d;mejor=ent;}}}
+    if(mejor)return mejor;var limpio=String(nombre||'Sin nombre').replace(/[\\/:*?"<>|]/g,' ').trim().toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();});
+    return await raiz.getDirectoryHandle(limpio,{create:true});}
+  function nombreArchivo(nom){var d=periodo.desde,hs=periodo.hasta;var mes=MESES_C[(+hs.slice(5,7))-1];
+    var esMes=d.slice(8)==='01'&&d.slice(0,7)===hs.slice(0,7)&&new Date(+hs.slice(0,4),+hs.slice(5,7),0).getDate()===+hs.slice(8);
+    var tramo=esMes?mes:(d===hs?d.slice(8)+'-'+d.slice(5,7):d.slice(8)+'-'+d.slice(5,7)+' AL '+hs.slice(8)+'-'+hs.slice(5,7));
+    return {mes:mes,archivo:('DETALLE DE COBRO '+String(nom||'').toUpperCase()+' '+tramo).replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()+'.html'};}
+  async function guardarEnCarpeta(raiz,nom,html){var cli=await subcarpeta(raiz,nom);var na=nombreArchivo(nom);var mesD=await cli.getDirectoryHandle(na.mes,{create:true});
+    var fh=await mesD.getFileHandle(na.archivo,{create:true});var w=await fh.createWritable();await w.write(new Blob([html],{type:'text/html'}));await w.close();return cli.name+' / '+na.mes+' / '+na.archivo;}
+  async function descargarDetalleCobro(r){
     var cliData=(clientes||[]).find(function(c){return c.nombre===r.nombre;})||{};
-    generarReciboCobro(r.nombre,enviosDeCliente(r),periodo.label,cliData,undefined,undefined,'descargar','Detalle de Cobro',undefined,{desde:periodo.desde,hasta:periodo.hasta});
+    var raiz=await carpetaLista();
+    if(!raiz){generarReciboCobro(r.nombre,enviosDeCliente(r),periodo.label,cliData,undefined,undefined,'descargar','Detalle de Cobro',undefined,{desde:periodo.desde,hasta:periodo.hasta});return;}
+    try{var res=await generarReciboCobro(r.nombre,enviosDeCliente(r),periodo.label,cliData,undefined,undefined,'html','Detalle de Cobro',undefined,{desde:periodo.desde,hasta:periodo.hasta});
+      if(!res||!res.html)throw new Error('no se generó el documento');var donde=await guardarEnCarpeta(raiz,r.nombre,res.html);toast&&toast('Guardado en '+donde);}
+    catch(e){toast&&toast('No se pudo guardar en la carpeta: '+(e&&e.message?e.message:e));}
   }
 
   // "Descargar todos" -- Luis (02-10-2026): "aquí debería poder descargar todos automáticamente
@@ -1569,6 +1601,15 @@ function CobrosClientesTab(_ref4){
       toast&&toast('No hay clientes con envíos en este período.');
       return;
     }
+    var raizT=await carpetaLista();
+    if(raizT){setDescargandoZip(true);var okN=0,errs=[];
+      try{for(var j=0;j<clientesConDatos.length;j++){var rr=clientesConDatos[j];setZipProgreso((j+1)+' de '+clientesConDatos.length+': '+rr.nombre);
+          var cd=(clientes||[]).find(function(c){return c.nombre===rr.nombre;})||{};
+          try{var rs=await generarReciboCobro(rr.nombre,enviosDeCliente(rr),periodo.label,cd,undefined,undefined,'html','Detalle de Cobro',undefined,{desde:periodo.desde,hasta:periodo.hasta});
+            if(rs&&rs.html){await guardarEnCarpeta(raizT,rr.nombre,rs.html);okN++;}}catch(e2){errs.push(rr.nombre);}}
+        toast&&toast('Guardados '+okN+' detalles en sus carpetas'+(errs.length?' · fallaron: '+errs.join(', '):''));}
+      finally{setDescargandoZip(false);setZipProgreso('');}
+      return;}
     setDescargandoZip(true);
     try{
       var zip=new JSZip();
@@ -1732,7 +1773,8 @@ function CobrosClientesTab(_ref4){
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:function(){setModPes({txt:'',tipo:'18',busy:false,res:null});},style:{padding:'8px 14px'}},'Marcar pesados'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarPDF,style:{padding:'8px 14px'}},'Exportar PDF'),
       h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:exportarHTML,style:{padding:'8px 14px'}},'Exportar HTML'),
-      h('button',{type:'button',className:'btn-futurista btn-f-gold',disabled:descargandoZip||!resumen.length,onClick:descargarTodosZip,style:{padding:'8px 14px'}},descargandoZip?'Generando...':'Descargar todos (ZIP)')),
+      window.showDirectoryPicker?h('button',{type:'button',className:'btn-futurista btn-f-ghost',onClick:elegirCarpeta,title:'Carpeta donde se guardan los detalles (una subcarpeta por cliente y por mes)',style:{padding:'8px 14px'}},carpetaNom?'Carpeta: '+carpetaNom:'Elegir carpeta'):null,
+      h('button',{type:'button',className:'btn-futurista btn-f-gold',disabled:descargandoZip||!resumen.length,onClick:descargarTodosZip,style:{padding:'8px 14px'}},descargandoZip?'Generando...':(window.showDirectoryPicker?'Descargar todos':'Descargar todos (ZIP)'))),
     h('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:14}},'El total de cada tarjeta es el mismo del Detalle de cobro: tarifas por tipo, IVA, siniestros descontados, retiros y cancelados de períodos ya pagados. Se recalcula con el estado actual de cada envío cada vez que abres o actualizas.'),
     // ── clientes ──
     cargando?h('div',{className:'info-banner'},'Cargando envíos del período...'):
