@@ -71,8 +71,9 @@ function montar(T,cont,lab,onPick){
   // pista oscura brillante con grilla, arco holográfico de META animado. Cámara ortográfica inclinada con leve flotación.
   var L=34,GUT=10.5,MR=3.4,LW=3.1,TH=50*Math.PI/180,ESC=1.65;
   if(T.ColorManagement&&'legacyMode' in T.ColorManagement)T.ColorManagement.legacyMode=false;
-  var ren=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});ren.setPixelRatio(Math.min((window.devicePixelRatio||1)*1.25,2.5));
-  ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;var POST=window.THREE_POST,comp=null,bloom=null;
+  var MOVIL=(window.innerWidth<900)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||'');
+  var ren=new T.WebGLRenderer({antialias:!MOVIL,alpha:true,powerPreference:'high-performance'});ren.setPixelRatio(MOVIL?1:Math.min((window.devicePixelRatio||1)*1.25,2));
+  ren.shadowMap.enabled=!MOVIL;ren.shadowMap.type=T.PCFSoftShadowMap;ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;var POST=window.THREE_POST,comp=null,bloom=null;
   cont.appendChild(ren.domElement);ren.domElement.style.display='block';
   var sc=new T.Scene();sc.background=new T.Color(0x15180f);
   // entorno de estudio para reflejos de pintura y vidrio
@@ -81,7 +82,7 @@ function montar(T,cont,lab,onPick){
   panel(0xffffff,3,14,3,0,9,0,0,Math.PI/2);panel(0xffe2a8,1.8,10,4,-10,3,0,Math.PI/2);panel(0x9fd8ff,1.4,10,4,10,3,0,-Math.PI/2);panel(0xffffff,1.2,12,2.5,0,3,-10,0);
   var pm=new T.PMREMGenerator(ren);var envMap=pm.fromScene(envS,0.03).texture;sc.environment=envMap;pm.dispose();
   var cam=new T.OrthographicCamera(-1,1,1,-1,0.1,500);
-  if(POST){try{comp=new POST.EffectComposer(ren);comp.addPass(new POST.RenderPass(sc,cam));bloom=new POST.UnrealBloomPass(new T.Vector2(1024,1024),0.42,0.35,0.9);comp.addPass(bloom);comp.addPass(new POST.ShaderPass(POST.GammaCorrectionShader));ren.toneMapping=T.ACESFilmicToneMapping;}catch(e){comp=null;}}
+  if(POST&&!MOVIL){try{comp=new POST.EffectComposer(ren);comp.addPass(new POST.RenderPass(sc,cam));bloom=new POST.UnrealBloomPass(new T.Vector2(1024,1024),0.42,0.35,0.9);comp.addPass(bloom);comp.addPass(new POST.ShaderPass(POST.GammaCorrectionShader));ren.toneMapping=T.ACESFilmicToneMapping;}catch(e){comp=null;}}
   sc.add(new T.HemisphereLight(0xdfe8ff,0x0c0e08,0.35));
   var sol=new T.DirectionalLight(0xfff1dc,1.6);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.0004;sol.shadow.radius=5;sc.add(sol);sc.add(sol.target);
   var grupo=new T.Group();sc.add(grupo);var fx=new T.Group();sc.add(fx);
@@ -232,7 +233,7 @@ function montar(T,cont,lab,onPick){
   ren.domElement.addEventListener('click',click);
   var sel=null,raf=0,t0=performance.now(),v3=new T.Vector3(),intro=0,lider=null;
   var foco=new T.SpotLight(0xffe9b0,0,30,0.32,0.6,1.2);sc.add(foco);sc.add(foco.target);
-  function loop(t){raf=requestAnimationFrame(loop);var dt=Math.min(0.05,(t-t0)/1000);t0=t;var W=ren.domElement.clientWidth,H=ren.domElement.clientHeight;
+  function loop(t){raf=requestAnimationFrame(loop);if(document.hidden){t0=t;return;}var dt=Math.min(0.05,(t-t0)/1000);t0=t;var W=ren.domElement.clientWidth,H=ren.domElement.clientHeight;
     if(intro<1){intro=Math.min(1,intro+dt/1.6);var e=1-Math.pow(1-intro,3);cam.zoom=0.62+0.38*e;cam.position.set(camBase.x-6*(1-e),camBase.y,camBase.z);cam.lookAt(camLook);cam.updateProjectionMatrix();}
     if(metaBand)metaBand.material.emissiveIntensity=2.6+Math.sin(t/500)*0.8;
     if(lider&&veh[lider]){var lv=veh[lider];foco.position.set(lv.x,9,lv.z+OF(lv.x)+3);foco.target.position.set(lv.x,0,lv.z+OF(lv.x));foco.intensity=2.2;}else foco.intensity=0;
