@@ -771,7 +771,36 @@ function MarketPublico(){
   '@media (max-width:900px){.pm-nav-bus{width:180px}}'+
   '@media (max-width:820px){.pm-lst{grid-template-columns:minmax(0,1fr)}.pm-lst-side{display:none}.pm-lst-mob{display:block;width:100%}.pm-ord-d{display:none}.pm-mob-btns{display:flex;gap:8px;width:100%}.pm-mob-btns button{flex:1;height:42px;border-radius:12px;border:1px solid var(--linea);background:rgba(255,255,255,.05);color:#f1ecda;font:700 13px "DM Sans";cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}.pm-lst .pm-prods{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-fl{display:none}.pm-nav-r .pm-nav-bus{display:none}.pm-nav-in{height:46px;gap:8px}.pm-share{padding:7px 10px}.pm-dd{left:12px;right:12px;min-width:0;top:46px}}'+
   '@media (max-width:480px){.pm-nav{top:calc(56px + env(safe-area-inset-top))}}'+
-  '@media (max-width:820px){.pm-lst-mob .pm-lst-n{margin-bottom:8px}}';
+  '@media (max-width:820px){.pm-lst-mob .pm-lst-n{margin-bottom:8px}}'+
+  // 15-12-2026: paleta híbrida (Luis eligió la B): barra, portada y pie en oliva oscuro; catálogo claro para que luzcan las fotos;
+  // dorado solo en botones, ofertas y detalles.
+  '.pm{--bg:#F5F4F0;--ink:#2B2E20;--suave:#6F725F;--borde:#E4E1D6;--oroT:#8A6D1F;background:var(--bg);color:var(--ink)}'+
+  '.pm-top{background:rgba(43,46,32,.96)}.pm-nav{background:#3A3D2E}'+
+  '.pm-hero{background:#2B2E20;color:#f1ecda;padding-bottom:84px}'+
+  '.pm-tr{background:#fff;border:1px solid var(--borde);box-shadow:0 10px 28px rgba(43,46,32,.12)}.pm-tr b{color:var(--ink)}.pm-tr span{color:var(--suave)}.pm-tr svg path{stroke:#B08F30}'+
+  '.pm-h2{color:var(--ink)}.pm-h2 small{color:var(--suave)}'+
+  '.pm-cat{background:#fff;border:1px solid var(--borde);color:var(--ink);box-shadow:0 2px 10px rgba(43,46,32,.05)}.pm-cat:hover,.pm-cat.on{border-color:#C8A84B;box-shadow:0 14px 34px rgba(43,46,32,.14)}.pm-cat.on{background:#fffdf6}'+
+  '.pm-cat .tx{background:linear-gradient(to top,#fff 58%,rgba(255,255,255,0))}.pm-cat .tx span{color:var(--oroT)}.pm-cat .todo{color:rgba(200,168,75,.35)}.pm-cat .ims img{border-color:#fff;box-shadow:0 8px 18px rgba(43,46,32,.18)}'+
+  '.pm-search{background:#fff;border-color:var(--borde);color:var(--ink)}'+
+  '.pm-card{background:#fff;border:1px solid var(--borde);box-shadow:0 2px 10px rgba(43,46,32,.05)}.pm-card:hover{border-color:#C8A84B;box-shadow:0 18px 40px rgba(43,46,32,.16)}'+
+  '.pm-card .gl{background:radial-gradient(circle at var(--gx,50%) var(--gy,0%),rgba(200,168,75,.16),transparent 55%)}'+
+  '.pm-card .rb{color:var(--oroT)}.pm-card .nm{color:var(--ink)}.pm-card .ps,.pm-card .vend,.pm-card .antes{color:var(--suave)}'+
+  '.pm-card .pr{color:var(--ink)}.pm-card .pr small{color:var(--suave)}.pm-card .pr .off{color:#1f9d55}.pm-card .llega{color:#1a7f45;background:#e6f5ec}'+
+  '.pm-qty{color:var(--ink)}'+
+  '.pm-vermas{color:#2f6fd6}'+
+  '.pm-fl{background:#fff;border-color:var(--borde);color:var(--ink);box-shadow:0 6px 18px rgba(43,46,32,.18)}'+
+  '.pm-lst-t{color:var(--ink)}.pm-lst-n{color:var(--suave)}'+
+  '.pm-sw{background:#fff;border-color:var(--borde);color:var(--ink)}.pm-sw .tx small{color:var(--suave)}.pm-sw .tg{background:#d9d6cb}'+
+  '.pm-fil h4{color:var(--ink)}.pm-fil>button{color:#4d5040}.pm-fil>button:hover,.pm-fil>button.on{color:var(--oroT)}.pm-fil small{color:#9a9c8c}.pm-fil>button.quitar{color:#2f6fd6}'+
+  '.pm-rng input{background:#fff;border-color:var(--borde);color:var(--ink)}.pm-rng span{color:#9a9c8c}.pm-rng button{background:rgba(200,168,75,.18);color:var(--oroT)}'+
+  '.pm-limpiar{border-color:var(--borde);color:var(--oroT)}'+
+  '.pm-chips button{background:#fff8e3;border-color:rgba(200,168,75,.45);color:var(--oroT)}'+
+  '.pm-ord{color:var(--suave)}.pm-ord select{color:#2f6fd6}.pm-ord option{background:#fff;color:var(--ink)}'+
+  '.pm-mob-btns button{background:#fff!important;border-color:var(--borde)!important;color:var(--ink)!important}'+
+  '.pm-hoja{background:#fff}.pm-hoja-h b{color:var(--ink)}.pm-hoja-h button{color:var(--oroT)}.pm-hoja .pm-fil>button{border-bottom-color:#eee}'+
+  '.pm-fila>button{background:#fff!important;border:1px solid var(--borde)!important;color:var(--ink)!important;box-shadow:0 2px 10px rgba(43,46,32,.05)}.pm-fila>button b{color:var(--ink)!important}.pm-fila>button s{color:var(--suave)!important}'+
+  '.pm-fila>button div[style*="5be38f"]{color:#1a7f45!important}'+
+  '.pm-vacio-l{color:var(--suave)!important}';
   // Carrusel: primero los productos destacados (de distintas categorías), después el resto.
   var ringBase=conFoto.filter(function(x){return x.destacado;}).concat(conFoto.filter(function(x){return !x.destacado;}));
   var ringItems=ringBase.slice(0,Math.min(8,ringBase.length));
@@ -1137,7 +1166,7 @@ function MarketPublico(){
             E('div',{className:'pm-mob-btns'},
               E('button',{type:'button',onClick:function(){setHoja('filtros');}},'Filtrar'+(filtrosActivos()?' ('+filtrosActivos()+')':'')),
               E('button',{type:'button',onClick:function(){setHoja('orden');}},'Ordenar: '+ORD.filter(function(o){return o[0]===orden;})[0][1]))),
-          lista.length===0&&E('div',{style:{textAlign:'center',color:'rgba(241,236,218,.6)',padding:'60px 20px',fontSize:14}},'No encontramos productos con estos filtros. ',E('button',{type:'button',onClick:limpiarFiltros,style:{background:'none',border:0,color:'#e8c766',fontWeight:800,cursor:'pointer',fontFamily:'DM Sans',fontSize:14}},'Limpiar filtros')),
+          lista.length===0&&E('div',{className:'pm-vacio-l',style:{textAlign:'center',color:'rgba(241,236,218,.6)',padding:'60px 20px',fontSize:14}},'No encontramos productos con estos filtros. ',E('button',{type:'button',onClick:limpiarFiltros,style:{background:'none',border:0,color:'#e8c766',fontWeight:800,cursor:'pointer',fontFamily:'DM Sans',fontSize:14}},'Limpiar filtros')),
           E('div',{className:'pm-prods'},lista.map(function(p,idx){return tarjetaProducto(p,idx);})))),
       hoja&&E('div',{className:'pm-hoja-bg',onClick:function(e){if(e.target===e.currentTarget)setHoja(null);}},
         E('div',{className:'pm-hoja'},
@@ -1164,7 +1193,7 @@ function MarketPublico(){
         E('div',{className:'pr'},formatoCLP(p.precio),off?E('span',{className:'off'},Math.round((1-p.precio/p.precio_antes)*100)+'% OFF'):E('small',null,unidadLabel(p.unidad_venta))),
         !sinStock&&E('div',{className:'llega'},textoLlega()),
         p.proveedor&&E('div',{className:'vend'},'Vendido por '+p.proveedor),
-        sinStock?E('div',{className:'pm-qty',style:{justifyContent:'center',borderColor:'rgba(255,255,255,.15)',color:'rgba(241,236,218,.5)'}},'Sin stock'):
+        sinStock?E('div',{className:'pm-qty',style:{justifyContent:'center',borderColor:'#E4E1D6',color:'#9a9c8c'}},'Sin stock'):
         enCarro?E('div',{className:'pm-qty'},
           E('button',{onClick:function(){cambiarCantidad(p.id,-pasoCantidad(p.unidad_venta));}},'−'),
           E('span',null,enCarro.cantidad+(p.unidad_venta==='kg'?' kg':'')),
