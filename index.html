@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214214121;
+window.__MODULES_VERSION=20261214221959;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2455,7 +2455,9 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       tituloDoc=tituloDoc||'Recibo de Cobro';
                       ajusteMonto=parseFloat(ajusteMonto)||0;ajusteNota=ajusteNota||'';
                       // 08-12-2026: un paquete pesado en Colina o Padre Hurtado se cobra con la tarifa más alta de las dos (antes ganaba siempre la comuna y se perdía el recargo por peso, ej. ANDES).
-                      function getTipo(e){const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();const loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);const w=kg>18?'18kg':(kg>10?'10kg':null);
+                      // 14-12-2026: envíos Por cobrar (monto>0) se cobran con tarifa propia (configuracion.tarifa_por_cobrar, $3.000 para todos), antes que comuna o tamaño.
+                      const pcSet=new Set();
+                      function getTipo(e){if(pcSet.has(e.codigo))return'porcobrar';const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();const loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);const w=kg>18?'18kg':(kg>10?'10kg':null);
                         if(loc&&w){const cd=cliData||{};const tl=loc==='colina'?(cd.tarifaColina||cd.tarifa||0):(cd.tarifaPH||cd.tarifa||0);const tw=w==='18kg'?(cd.tarifa18kg||cd.tarifa10kg||cd.tarifa||0):(cd.tarifa10kg||cd.tarifa||0);return tw>tl?w:loc;}return loc||w||'normal';}
                       // ============================================================================
                       // REGLA DE FACTURACIÓN (fijada con Luis el 2026-09-07/08, tras el cuadre
@@ -2564,12 +2566,18 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       // automática por comuna/peso para ese envío puntual -- si no hay tarifa configurada
                       // para esa sección en este cliente, el envío sigue cayendo en su clasificación
                       // normal, sin romper nada para quien no usa secciones.
-                      const grupos={normal:[],d10kg:[],d18kg:[],colina:[],ph:[]};
+                      // Por cobrar: los códigos con monto a cobrar al destinatario
+                      try{
+                        if(enviosCli.length&&enviosCli.every(e=>Object.prototype.hasOwnProperty.call(e,'monto'))){enviosCli.forEach(e=>{if((parseFloat(e.monto)||0)>0)pcSet.add(e.codigo);});}
+                        else if(enviosCli.length){const fs=enviosCli.map(e=>e.fecha).filter(Boolean).sort();const{data:pcs}=await db.from('envios').select('codigo').eq('cliente',cli).gt('monto',0).gte('fecha',(rango&&rango.desde)||fs[0]).lte('fecha',(rango&&rango.hasta)||fs[fs.length-1]).limit(5000);(pcs||[]).forEach(x=>pcSet.add(x.codigo));}
+                      }catch(e){console.warn('Error trayendo envíos por cobrar:',e.message);}
+                      if(window.__tarPorCobrar==null){try{const{data:cf}=await db.from('configuracion').select('valor').eq('clave','tarifa_por_cobrar').maybeSingle();window.__tarPorCobrar=cf&&+cf.valor>0?+cf.valor:3000;}catch(e){window.__tarPorCobrar=3000;}}
+                      const grupos={normal:[],d10kg:[],d18kg:[],colina:[],ph:[],porcobrar:[]};
                       const gruposSeccion={};
-                      facturables.forEach(e=>{const sec=seccionPorCodigo[e.codigo];if(sec&&tarifasSeccionCliente[sec]!==undefined){if(!gruposSeccion[sec])gruposSeccion[sec]=[];gruposSeccion[sec].push(e);return;}const t=getTipo(e);if(t==='10kg')grupos.d10kg.push(e);else if(t==='18kg')grupos.d18kg.push(e);else if(t==='colina')grupos.colina.push(e);else if(t==='ph')grupos.ph.push(e);else grupos.normal.push(e);});
-                      const tar={normal:cliData.tarifa||0,d10kg:cliData.tarifa10kg||cliData.tarifa||0,d18kg:cliData.tarifa18kg||cliData.tarifa10kg||cliData.tarifa||0,colina:cliData.tarifaColina||cliData.tarifa||0,ph:cliData.tarifaPH||cliData.tarifa||0};// Colina y Padre Hurtado: si el cliente no tiene tarifa especial cargada para esos tipos, se cobran igual que Flex normal (confirmado por Luis 2026-09-08) -- antes quedaban en $0.
-                      const tipoLabel={normal:'Flex',d10kg:'Flex XL (más de 7 kg)',d18kg:'Flex XXL (más de 17 kg)',colina:'Flex Colina',ph:'Flex Padre Hurtado'};
-                      const servicios=[{tipo:'normal',label:tipoLabel.normal,cant:grupos.normal.length,tarifa:tar.normal},{tipo:'d10kg',label:tipoLabel.d10kg,cant:grupos.d10kg.length,tarifa:tar.d10kg},{tipo:'d18kg',label:tipoLabel.d18kg,cant:grupos.d18kg.length,tarifa:tar.d18kg},{tipo:'colina',label:tipoLabel.colina,cant:grupos.colina.length,tarifa:tar.colina},{tipo:'ph',label:tipoLabel.ph,cant:grupos.ph.length,tarifa:tar.ph}];
+                      facturables.forEach(e=>{const sec=seccionPorCodigo[e.codigo];if(sec&&tarifasSeccionCliente[sec]!==undefined){if(!gruposSeccion[sec])gruposSeccion[sec]=[];gruposSeccion[sec].push(e);return;}const t=getTipo(e);if(t==='10kg')grupos.d10kg.push(e);else if(t==='18kg')grupos.d18kg.push(e);else if(t==='colina')grupos.colina.push(e);else if(t==='ph')grupos.ph.push(e);else if(t==='porcobrar')grupos.porcobrar.push(e);else grupos.normal.push(e);});
+                      const tar={normal:cliData.tarifa||0,d10kg:cliData.tarifa10kg||cliData.tarifa||0,d18kg:cliData.tarifa18kg||cliData.tarifa10kg||cliData.tarifa||0,colina:cliData.tarifaColina||cliData.tarifa||0,ph:cliData.tarifaPH||cliData.tarifa||0,porcobrar:window.__tarPorCobrar||3000};tar['10kg']=tar.d10kg;tar['18kg']=tar.d18kg;// Colina y Padre Hurtado: si el cliente no tiene tarifa especial cargada para esos tipos, se cobran igual que Flex normal (confirmado por Luis 2026-09-08) -- antes quedaban en $0.
+                      const tipoLabel={normal:'Flex',d10kg:'Flex XL (más de 7 kg)',d18kg:'Flex XXL (más de 17 kg)',colina:'Flex Colina',ph:'Flex Padre Hurtado',porcobrar:'Envío por cobrar'};tipoLabel['10kg']=tipoLabel.d10kg;tipoLabel['18kg']=tipoLabel.d18kg;
+                      const servicios=[{tipo:'normal',label:tipoLabel.normal,cant:grupos.normal.length,tarifa:tar.normal},{tipo:'d10kg',label:tipoLabel.d10kg,cant:grupos.d10kg.length,tarifa:tar.d10kg},{tipo:'d18kg',label:tipoLabel.d18kg,cant:grupos.d18kg.length,tarifa:tar.d18kg},{tipo:'colina',label:tipoLabel.colina,cant:grupos.colina.length,tarifa:tar.colina},{tipo:'ph',label:tipoLabel.ph,cant:grupos.ph.length,tarifa:tar.ph},{tipo:'porcobrar',label:tipoLabel.porcobrar,cant:grupos.porcobrar.length,tarifa:tar.porcobrar}];
                       // Un servicio más por cada sección efectivamente usada en este recibo (ver
                       // gruposSeccion arriba) -- etiquetado con el nombre tal cual de la sección para que
                       // el cliente vea exactamente qué se le está cobrando distinto (ej. "XXL").
@@ -2673,7 +2681,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       const fmtCLP=n=>('$'+Math.round(n).toLocaleString('es-CL'));
                       const filasDet=enviosCli.map((e,i)=>{
                         const t=getTipo(e);
-                        const secc=t==='colina'?'COLINA':t==='ph'?'PADRE HURTADO':(t==='d10kg'||t==='d18kg')?'XL':(e.estado||'').toUpperCase();
+                        const secc=t==='colina'?'COLINA':t==='ph'?'PADRE HURTADO':t==='10kg'?'XL':t==='18kg'?'XXL':t==='porcobrar'?'POR COBRAR':(e.estado||'').toUpperCase();
                         const estColor=e.estado==='entregado'?'#2E7D32':(e.estado==='cancelado'||e.estado==='en_bodega_cancelado'||e.estado==='siniestro')?'#C62828':e.estado==='retorno'?'#7a5c1a':e.estado==='reprogramado'?'#E65100':'#7A7D6A';
                         const estBg=e.estado==='entregado'?'#E8F5E9':(e.estado==='cancelado'||e.estado==='en_bodega_cancelado'||e.estado==='siniestro')?'#FFEBEE':e.estado==='retorno'?'rgba(122,92,26,0.12)':e.estado==='reprogramado'?'#FFF3E0':'#F0F0EC';
                         const estLabel={'entregado':'Entregado','cancelado':'Cancelado','en_bodega_cancelado':'En Bodega Cancelado','siniestro':'Siniestro','retorno':'Retorno','reprogramado':'Reprogramado','en_ruta':'En Ruta','en_bodega':'En Bodega','pendiente_cierre':'Pendiente al cierre','pendiente_retorno':'Cancelado en bodega, por devolver'}[e.estado]||e.estado;

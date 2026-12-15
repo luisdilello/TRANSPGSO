@@ -1047,6 +1047,7 @@ function AdelantosTab(_ref2){
 function colorEfectividadCobro(v){return v>=0.95?'#2e7d4f':'#b03030';}
 
 function getTipoEnvioCobro(e,cd){
+  if((parseFloat(e.monto)||0)>0)return 'porcobrar';// 14-12-2026: Por cobrar, tarifa única (configuracion.tarifa_por_cobrar)
   var kg=parseFloat(e.peso)||0;
   var com=(e.comuna||'').toUpperCase();
   var loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);
@@ -1075,7 +1076,7 @@ function calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente)
   var porCliente={};
   (envios||[]).forEach(function(e){
     var c=e.cliente||'Sin cliente';
-    if(!porCliente[c])porCliente[c]={nombre:c,total:0,entregados:0,cancelados:0,siniestros:0,grupos:{normal:0,d10kg:0,d18kg:0,colina:0,ph:0},gruposSeccion:{}};
+    if(!porCliente[c])porCliente[c]={nombre:c,total:0,entregados:0,cancelados:0,siniestros:0,grupos:{normal:0,d10kg:0,d18kg:0,colina:0,ph:0,porcobrar:0},gruposSeccion:{}};
     var g=porCliente[c];
     g.total++;
     if(e.estado==='entregado')g.entregados++;// KPI de efectividad real (entrega física), no de facturación
@@ -1088,7 +1089,7 @@ function calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente)
         g.gruposSeccion[e.seccion]=(g.gruposSeccion[e.seccion]||0)+1;
       }else{
         var t=getTipoEnvioCobro(e,(clientes||[]).find(function(x){return x.nombre===c;}));
-        if(t==='10kg')g.grupos.d10kg++;else if(t==='18kg')g.grupos.d18kg++;else if(t==='colina')g.grupos.colina++;else if(t==='ph')g.grupos.ph++;else g.grupos.normal++;
+        if(t==='10kg')g.grupos.d10kg++;else if(t==='18kg')g.grupos.d18kg++;else if(t==='colina')g.grupos.colina++;else if(t==='ph')g.grupos.ph++;else if(t==='porcobrar')g.grupos.porcobrar++;else g.grupos.normal++;
       }
     }
     if(ESTADOS_NO_FACTURABLE_RESUMEN.indexOf(e.estado)!==-1)g.cancelados++;
@@ -1101,7 +1102,7 @@ function calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente)
     // se cobran igual que Flex normal (mismo criterio que en generarReciboCobro, index.html) --
     // antes quedaban en $0 en este resumen rápido.
     var tar={normal:cliData.tarifa||0,d10kg:cliData.tarifa10kg||cliData.tarifa||0,d18kg:cliData.tarifa18kg||cliData.tarifa10kg||cliData.tarifa||0,colina:cliData.tarifaColina||cliData.tarifa||0,ph:cliData.tarifaPH||cliData.tarifa||0};
-    var montoNeto=g.grupos.normal*tar.normal+g.grupos.d10kg*tar.d10kg+g.grupos.d18kg*tar.d18kg+g.grupos.colina*tar.colina+g.grupos.ph*tar.ph;
+    var montoNeto=g.grupos.normal*tar.normal+g.grupos.d10kg*tar.d10kg+g.grupos.d18kg*tar.d18kg+g.grupos.colina*tar.colina+g.grupos.ph*tar.ph+g.grupos.porcobrar*(window.__tarPorCobrar||3000);
     // Secciones: se suman aparte, ya con su propia tarifa de cliente (ya reemplazaron la
     // clasificación normal arriba, así que acá solo se agregan, nunca se duplican).
     var tarsSecCli=tarifasSeccionPorCliente[nombre]||{};
@@ -1164,15 +1165,15 @@ function construirHTMLResumenCobros(periodoLabel,resumen,totales){
 // Cobros (que sigue siendo, sin cambios, donde se emite el Recibo de Cobro oficial).
 // 08-11-2026: Calendario Cobros (antes entrada aparte del menú) vive ahora como vista dentro de Cobros a Clientes (solo Super Admin).
 function cacheDB(){if(cacheDB.p)return cacheDB.p;cacheDB.p=new Promise(function(ok){try{var rq=indexedDB.open('transpgso_cobros',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('kv');};rq.onsuccess=function(){ok(rq.result);};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});return cacheDB.p;}
-function cacheLeer(k){return cacheDB().then(function(d){if(!d)return null;return new Promise(function(ok){try{var r=d.transaction('kv','readonly').objectStore('kv').get(k);r.onsuccess=function(){ok(r.result||null);};r.onerror=function(){ok(null);};}catch(e){ok(null);}});});}
-function cacheGuardar(k,v){return cacheDB().then(function(d){if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k);}catch(e){}});}
-function huellaEnvios(lista){var hsh=5381,str;(lista||[]).slice().sort(function(a,b){return a.codigo<b.codigo?-1:a.codigo>b.codigo?1:0;}).forEach(function(e){str=e.codigo+':'+e.estado+':'+(e.comuna||'')+':'+(e.peso||0)+':'+(e.seccion||'')+':'+(e.tuvo_siniestro?1:0)+';';for(var i=0;i<str.length;i++)hsh=((hsh<<5)+hsh+str.charCodeAt(i))|0;});return (lista||[]).length+'#'+hsh;}
+function cacheLeer(k){k='v2:'+k;return cacheDB().then(function(d){if(!d)return null;return new Promise(function(ok){try{var r=d.transaction('kv','readonly').objectStore('kv').get(k);r.onsuccess=function(){ok(r.result||null);};r.onerror=function(){ok(null);};}catch(e){ok(null);}});});}
+function cacheGuardar(k,v){k='v2:'+k;return cacheDB().then(function(d){if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k);}catch(e){}});}
+function huellaEnvios(lista){var hsh=5381,str;(lista||[]).slice().sort(function(a,b){return a.codigo<b.codigo?-1:a.codigo>b.codigo?1:0;}).forEach(function(e){str=e.codigo+':'+e.estado+':'+(e.comuna||'')+':'+(e.peso||0)+':'+(e.seccion||'')+':'+(e.tuvo_siniestro?1:0)+':'+(+e.monto>0?1:0)+';';for(var i=0;i<str.length;i++)hsh=((hsh<<5)+hsh+str.charCodeAt(i))|0;});return (lista||[]).length+'#'+hsh;}
 // 14-12-2026: MOTOR ÚNICO DE COBRO. Lo usan Cobros a Clientes y el Cierre de Mes: mismos envíos (caché persistente +
 // solo cambios), misma huella y el mismo generarReciboCobro en modo 'calculo'. Así el cierre del mes no tiene un cálculo propio.
 function huellaCobro(desde,hasta,cd,sec,sinList,lista){cd=cd||{};var cr=!(cd.cobra_retiros===false||cd.cobraRetiros===false);
   var sinH=(sinList||[]).filter(function(x){return x.descontado_cliente;}).map(function(x){return x.codigo+':'+(+x.descontado_cliente_valor||0);}).sort().join(',');
-  return 'r2|'+desde+'|'+hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA,cr].join(',')+'|'+JSON.stringify(sec||{})+'|'+sinH+'|'+huellaEnvios(lista);}
-var CAMPOS_ENV_COBRO='id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion,updated_at';
+  return 'r3|'+desde+'|'+hasta+'|'+[cd.tarifa,cd.tarifa10kg,cd.tarifa18kg,cd.tarifaColina,cd.tarifaPH,cd.pagaIVA,cr].join(',')+'|'+JSON.stringify(sec||{})+'|'+sinH+'|'+huellaEnvios(lista);}
+var CAMPOS_ENV_COBRO='id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion,monto,updated_at';
 function cargarEnviosPeriodo(desde,hasta,forzar){
   var CC=window.__cobrosCache=window.__cobrosCache||{env:{},of:{}};var kE=desde+'|'+hasta;
   function maxUpd(L){var m='';(L||[]).forEach(function(x){if(x.updated_at&&x.updated_at>m)m=x.updated_at;});return m;}
@@ -1185,7 +1186,7 @@ function cargarEnviosPeriodo(desde,hasta,forzar){
     return pag(0).then(function(L){if(L===null)return completo();
       var mapa={};base.data.forEach(function(e){mapa[e.codigo]=e;});var cambio=false;
       L.forEach(function(e){var dentro=e.fecha>=desde&&e.fecha<=hasta&&e.estado!=='eliminado';var ant=mapa[e.codigo];
-        if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
+        if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.monto!==e.monto||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
         else if(ant){delete mapa[e.codigo];cambio=true;}});
       var data=cambio?Object.keys(mapa).map(function(k){return mapa[k];}):base.data;
       CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);return data;});}
@@ -1299,7 +1300,7 @@ function CobrosClientesTab(_ref4){
   // guardados; al recargar la página se muestran al instante y solo se piden a la base los envíos que CAMBIARON desde la
   // última vez (updated_at). Solo se recalculan los clientes cuyos datos cambiaron. "Actualizar" fuerza todo de nuevo.
   var CC=window.__cobrosCache=window.__cobrosCache||{env:{},of:{}};
-  var CAMPOS_ENV='id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion,updated_at';
+  var CAMPOS_ENV='id,codigo,cliente,fecha,estado,comuna,peso,tuvo_siniestro,seccion,monto,updated_at';
   React.useEffect(function(){
     var cancelado=false;var kE=periodo.desde+'|'+periodo.hasta;var mem=CC.env[kE];var forzar=!!(mem&&mem.forzar);
     function maxUpd(L){var m='';(L||[]).forEach(function(x){if(x.updated_at&&x.updated_at>m)m=x.updated_at;});return m;}
@@ -1315,7 +1316,7 @@ function CobrosClientesTab(_ref4){
       return pag(0).then(function(L){if(L===null)return completo();
         var mapa={};base.data.forEach(function(e){mapa[e.codigo]=e;});var cambio=false;
         L.forEach(function(e){var dentro=e.fecha>=periodo.desde&&e.fecha<=periodo.hasta&&e.estado!=='eliminado';var ant=mapa[e.codigo];
-          if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
+          if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.monto!==e.monto||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
           else if(ant){delete mapa[e.codigo];cambio=true;}});
         var data=cambio?Object.keys(mapa).map(function(k){return mapa[k];}):base.data;
         CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);
@@ -1631,7 +1632,7 @@ function CobrosClientesTab(_ref4){
   var maxMonto=Math.max.apply(null,resumen.map(function(r){return r.montoTotal;}).concat([1]));
   var top=resumen.slice().sort(function(a,b){return b.montoTotal-a.montoTotal;}).slice(0,8);
   var colEf=function(x){return x>=0.97?'#2e7d4f':x>=0.9?'#c8a84b':'#b03030';};
-  var TIPOS=[['normal','Normal','tarifa'],['colina','Colina','tarifaColina'],['ph','Padre Hurtado','tarifaPH'],['d10kg','XL (más de 7 kg)','tarifa10kg'],['d18kg','XXL (más de 17 kg)','tarifa18kg']];
+  var TIPOS=[['normal','Normal','tarifa'],['colina','Colina','tarifaColina'],['ph','Padre Hurtado','tarifaPH'],['d10kg','XL (más de 7 kg)','tarifa10kg'],['d18kg','XXL (más de 17 kg)','tarifa18kg'],['porcobrar','Por cobrar','tarifaPorCobrar']];
   var anillo=function(v,size,col){var r=size/2-5,c=2*Math.PI*r;return h('svg',{width:size,height:size,viewBox:'0 0 '+size+' '+size,style:{flex:'none'}},
     h('circle',{cx:size/2,cy:size/2,r:r,fill:'none',stroke:'rgba(43,46,32,.1)',strokeWidth:6}),
     h('circle',{cx:size/2,cy:size/2,r:r,fill:'none',stroke:col,strokeWidth:6,strokeLinecap:'round',strokeDasharray:c,strokeDashoffset:c*(1-Math.max(0,Math.min(1,v))),transform:'rotate(-90 '+size/2+' '+size/2+')'}),
@@ -1738,7 +1739,7 @@ function CobrosClientesTab(_ref4){
       lista.map(function(r,idx){var cd=cliPor[r.nombre]||{};var v=cuentaCli(r);var rank=resumen.indexOf(r)+1;
         // 14-12-2026: el tarifario del cliente siempre a la vista. Si el cliente tiene un precio especial (distinto del normal)
         // para XL, XXL, Colina o Padre Hurtado, la línea aparece aunque no haya paquetes, para que no se pase por alto marcarlos.
-        var tarEsp=function(t){var v=+cd[t[2]]||0;return t[0]!=='normal'&&v>0&&Math.abs(v-(+cd.tarifa||0))>0.5;};
+        var tarEsp=function(t){var v=+cd[t[2]]||0;return t[0]!=='normal'&&t[0]!=='porcobrar'&&v>0&&Math.abs(v-(+cd.tarifa||0))>0.5;};
         var tipos=TIPOS.filter(function(t){return r.grupos[t[0]]||tarEsp(t);});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
         var esP=(estados[r.nombre]||{}).pagado;return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:esP?'radial-gradient(130% 90% at 0% 0%,#f4fff8,#dff5e7 60%,#c6ebd3)':'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:esP?'2px solid #2e9d5f':'1px solid rgba(200,168,75,.35)',borderTop:esP?'2px solid #2e9d5f':'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(esP?'#2e9d5f':(r.montoNeto?'#c8a84b':'#b03030'))+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
           esP&&h('div',{style:{position:'absolute',top:-11,right:16,background:'#2e9d5f',color:'#fff',fontSize:10.5,fontWeight:900,letterSpacing:1.2,padding:'4px 10px',borderRadius:999,boxShadow:'0 4px 10px rgba(46,157,95,.35)'}},'PAGADO'),
@@ -1752,7 +1753,7 @@ function CobrosClientesTab(_ref4){
               h('div',{style:{fontSize:9.5,fontWeight:800,letterSpacing:1,textTransform:'uppercase',color:'var(--text-soft)'}},x[0]),h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,color:x[2],lineHeight:1.1}},(+x[1]||0).toLocaleString('es-CL')));})),
           (tipos.length||secs.length)?h('div',{style:{marginBottom:10}},
             h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'var(--text-soft)',marginBottom:5}},'Detalle facturable'),
-            tipos.map(function(t){var n=r.grupos[t[0]]||0;var tar=t[0]==='colina'?(cd.tarifaColina||cd.tarifa||0):t[0]==='ph'?(cd.tarifaPH||cd.tarifa||0):(cd[t[2]]||0);
+            tipos.map(function(t){var n=r.grupos[t[0]]||0;var tar=t[0]==='porcobrar'?(window.__tarPorCobrar||3000):t[0]==='colina'?(cd.tarifaColina||cd.tarifa||0):t[0]==='ph'?(cd.tarifaPH||cd.tarifa||0):(cd[t[2]]||0);
               if(!n){var pesado=t[0]==='d10kg'||t[0]==='d18kg';
                 return h('div',{key:t[0],style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,fontSize:12.5,padding:'5px 8px',margin:'3px 0',borderRadius:8,background:'rgba(183,121,31,.08)',border:'1px dashed rgba(183,121,31,.35)'}},
                   h('span',{style:{color:'#7a5a10'}},t[1],h('span',{style:{marginLeft:6}},'0 × '+fmt(tar)),h('div',{style:{fontSize:11,opacity:.85}},pesado?'Tiene precio especial y no hay ninguno marcado':'Tiene precio especial y no hay envíos en esa comuna')),
