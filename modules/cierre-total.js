@@ -105,12 +105,13 @@ function CierreTotal(p){
       db.from('conciliacion_meses').select('estado').eq('mes',mes).maybeSingle(),
       db.from('movimientos_banco').select('fecha,monto,cliente_nombre').eq('tipo','abono').not('cliente_nombre','is',null).gte('fecha',desde).lte('fecha',finMes(mesSig(mes))),
       db.rpc('cierre_entregas_por_dia',{p_desde:ini0,p_hasta:fin0}),
+      lunes.length?db.from('incidencias').select('id,comision_monto,descontado_semana').eq('estado','multa').eq('descontado',true).not('comision_operador','is',null).in('descontado_semana',sems.map(function(x){return x.desde;})):Promise.resolve({data:[]}),
       db.from('cierre_mes').select('mes,cfg,snapshot').lt('mes',mes).order('mes',{ascending:false}).limit(4)
     ]).then(function(r){if(!vivo)return;
       if(r[0].error)throw r[0].error;
       var base={cobros:r[0].data||[],sinCli:r[1]||[],retiros:r[2]||[],arch:r[3].data||[],pub:r[4].data||[],ant:r[5].data||[],oper:r[6].data||[],gastos:r[7].data||[],banco:r[8]||[],
         estCob:r[9].data||[],ruleta:r[10].data||[],incid:r[11].data||[],sinAll:r[12].data||[],conc:(r[13]&&r[13].data)||null,abonosCli:r[14].data||[],
-        epd:(function(){var m={};((r[15]&&r[15].data)||[]).forEach(function(x){m[x.fecha]=+x.entregas||0;});return m;})(),previos:(r[16]&&r[16].data)||[]};
+        epd:(function(){var m={};((r[15]&&r[15].data)||[]).forEach(function(x){m[x.fecha]=+x.entregas||0;});return m;})(),previos:(r[17]&&r[17].data)||[],incidDesc:(r[16]&&r[16].data)||[]};
       setProg('Calculando cobro a clientes…');
       return cargarMotor().then(function(motor){
         var cl=p.clientes||[];
@@ -167,7 +168,7 @@ function CierreTotal(p){
     var entregasMes=devRows.reduce(function(a,x){return a+x.entMes;},0);
     var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0},exConDetalle=0;devRows.forEach(function(x){if(x.ex){Object.keys(ex).forEach(function(k){ex[k]+=Math.round((x.ex[k]||0)*x.parte);});exConDetalle+=x.extra*x.parte;}});
     // operadores, gastos
-    var oper=(D.incid||[]).filter(function(x){return x.estado==='multa'&&x.comision_operador;}).reduce(function(a,x){return a+(+x.comision_monto||0);},0);// 14-12-2026: operadores ganan por incidencia con multa (ya no por firma)
+    var oper=(D.incidDesc||[]).reduce(function(a,x){return a+(+x.comision_monto||0);},0);// 14-12-2026: operadores ganan por incidencia con multa (ya no por firma)
     var gEmp=D.gastos.filter(function(x){return x.imputacion!=='socio'&&x.categoria!=='Adelanto a mensajero';});
     var gSocio=D.gastos.filter(function(x){return x.imputacion==='socio';}).reduce(function(a,x){return a+(+x.monto||0);},0);
     var excl=cfg.exclGastos?true:false;
