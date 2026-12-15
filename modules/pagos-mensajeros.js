@@ -1551,10 +1551,17 @@ function CobrosClientesTab(_ref4){
   function idbCarpeta(modo,val){return new Promise(function(ok){try{var rq=indexedDB.open('transpgso_carpetas',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('h');};
     rq.onsuccess=function(){try{var tx=rq.result.transaction('h',modo==='get'?'readonly':'readwrite');var st=tx.objectStore('h');if(modo==='get'){var g=st.get('recibos');g.onsuccess=function(){ok(g.result||null);};g.onerror=function(){ok(null);};}else{st.put(val,'recibos');tx.oncomplete=function(){ok(true);};tx.onerror=function(){ok(false);};}}catch(e){ok(null);}};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});}
   React.useEffect(function(){if(!window.showDirectoryPicker)return;idbCarpeta('get').then(function(hd){if(hd&&hd.name)setCarpetaNom(hd.name);});},[]);
-  async function elegirCarpeta(){try{var hd=await window.showDirectoryPicker({id:'recibos-cobro',mode:'readwrite'});await idbCarpeta('put',hd);setCarpetaNom(hd.name);return hd;}catch(e){return null;}}
+  // La carpeta elegida debe ser la que contiene las carpetas de TODOS los clientes (RECIBOS DE COBROS).
+  // Si eligen una carpeta de un cliente (ej. SUPER XIYU) se rechaza: antes eso creaba subcarpetas
+  // de otros clientes adentro de ese cliente.
+  async function carpetaValida(hd){try{if(normC(hd.name)==='recibosdecobros')return true;var n=0;for await(var e of hd.values()){if(e.kind==='directory'&&!/^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)$/i.test(e.name))n++;if(n>=8)return true;}
+      return false;}catch(e){return false;}}
+  async function elegirCarpeta(){try{var hd=await window.showDirectoryPicker({id:'recibos-cobro',mode:'readwrite'});
+      if(!(await carpetaValida(hd))){toast&&toast('Esa carpeta no es RECIBOS DE COBROS (la que tiene una carpeta por cliente). Elige esa.');return null;}
+      await idbCarpeta('put',hd);setCarpetaNom(hd.name);return hd;}catch(e){return null;}}
   // Pide/valida permiso ANTES de generar el documento (el permiso necesita el clic reciente).
   async function carpetaLista(){if(!window.showDirectoryPicker)return null;var hd=await idbCarpeta('get');
-    if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted')return hd;}catch(e){}}
+    if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted'&&(await carpetaValida(hd)))return hd;}catch(e){}}
     toast&&toast('Elige la carpeta RECIBOS DE COBROS (solo la primera vez)');return await elegirCarpeta();}
   function normC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(spa|ltda|limitada|sa|eirl|s\.a)\b/g,'').replace(/[^a-z0-9]/g,'');}
   function tokC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(function(x){return x.length>=3&&['spa','ltda','limitada','eirl'].indexOf(x)<0;});}
@@ -1567,8 +1574,8 @@ function CobrosClientesTab(_ref4){
     var esMes=d.slice(8)==='01'&&d.slice(0,7)===hs.slice(0,7)&&new Date(+hs.slice(0,4),+hs.slice(5,7),0).getDate()===+hs.slice(8);
     var tramo=esMes?mes:(d===hs?d.slice(8)+'-'+d.slice(5,7):d.slice(8)+'-'+d.slice(5,7)+' AL '+hs.slice(8)+'-'+hs.slice(5,7));
     return {mes:mes,archivo:('DETALLE DE COBRO '+String(nom||'').toUpperCase()+' '+tramo).replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()+'.html'};}
-  async function guardarEnCarpeta(raiz,nom,html){var cli=await subcarpeta(raiz,nom);var na=nombreArchivo(nom);var mesD=await cli.getDirectoryHandle(na.mes,{create:true});
-    var fh=await mesD.getFileHandle(na.archivo,{create:true});var w=await fh.createWritable();await w.write(new Blob([html],{type:'text/html'}));await w.close();return cli.name+' / '+na.mes+' / '+na.archivo;}
+  async function guardarEnCarpeta(raiz,nom,html){var cli=await subcarpeta(raiz,nom);var na=nombreArchivo(nom);var mesD=null;for await(var em of cli.values()){if(em.kind==='directory'&&tokC(em.name).indexOf(na.mes.toLowerCase())>=0){mesD=em;break;}}if(!mesD)mesD=await cli.getDirectoryHandle(na.mes,{create:true});
+    var fh=await mesD.getFileHandle(na.archivo,{create:true});var w=await fh.createWritable();await w.write(new Blob([html],{type:'text/html'}));await w.close();return cli.name+' / '+mesD.name+' / '+na.archivo;}
   async function descargarDetalleCobro(r){
     var cliData=(clientes||[]).find(function(c){return c.nombre===r.nombre;})||{};
     var raiz=await carpetaLista();
