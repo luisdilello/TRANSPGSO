@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261215135121;
+window.__MODULES_VERSION=20261215143454;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -6401,6 +6401,11 @@ function ImportarPDFColecta(_ref_ipdf){
                     comuna:env.comuna,referencia:env.referencia||'',fecha:env.fecha,estado:'en_bodega',mensajero:'',
                     monto:env.monto,nota:env.nota,fuente:env.fuente};
                   if(env.foto_etiqueta)upd.foto_etiqueta=env.foto_etiqueta;
+                }else if(curData.fuente==='flex'){
+                  // 15-12-2026 (regla de Luis, caso MR SHENG turno AM/PM): una pieza que ya entró por PDF no se pisa
+                  // ni se modifica al volver a cargar un PDF que la repite. Solo se completa lo que esté vacío.
+                  ['comuna','destinatario','direccion','referencia','cliente','telefono'].forEach(function(k){if(env[k]&&!curData[k])upd[k]=env[k];});
+                  if(env.foto_etiqueta&&!curData.foto_etiqueta)upd.foto_etiqueta=env.foto_etiqueta;
                 }else{
                   // 18-11-2026 (regla de Luis): EL PDF SIEMPRE PREVALECE en los datos. Si el paquete ya
                   // existía (colecta, retiro masivo, escaneo o carga manual), el PDF sobrescribe

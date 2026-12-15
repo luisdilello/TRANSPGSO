@@ -819,17 +819,22 @@ function confirmarImportPDF(){
       // 04-12-2026: si el código ya existe en la base (aunque no esté cargado en pantalla), recargar el PDF
       // solo actualiza los datos de la etiqueta: nunca el estado, el mensajero ni la fecha (caso MR SHENG).
       const yaEnBase=new Set();
-      try{const cods=procesados.map(x=>x.codigo);for(let k=0;k<cods.length;k+=200){const r=await db.from('envios').select('codigo').in('codigo',cods.slice(k,k+200));(r.data||[]).forEach(x=>yaEnBase.add(x.codigo));}}catch(_e){}
+      // 15-12-2026: si no se puede verificar qué códigos ya existen, NO se guarda nada (antes seguía y el upsert
+      // podía devolver a En Bodega piezas ya entregadas).
+      try{const cods=procesados.map(x=>x.codigo);for(let k=0;k<cods.length;k+=200){const r=await db.from('envios').select('codigo,fuente').in('codigo',cods.slice(k,k+200));if(r.error)throw r.error;(r.data||[]).forEach(x=>yaEnBase.add(x.codigo));}}
+      catch(_e){toast('No se pudo verificar el PDF contra la base. No se guardó nada; vuelve a cargarlo.');return;}
       for(const e of procesados){
         try{
           if(yaEnBase.has(e.codigo)){
-            const datos={};['destinatario','direccion','comuna','referencia','cliente'].forEach(k=>{if(e[k])datos[k]=e[k];});if(e.foto_etiqueta)datos.foto_etiqueta=e.foto_etiqueta;
+            // 15-12-2026: pieza ya recibida -> no se pisa; solo se completan campos vacíos.
+            const cur=(await db.from('envios').select('destinatario,direccion,comuna,referencia,cliente,foto_etiqueta').eq('codigo',e.codigo).maybeSingle()).data||{};
+            const datos={};['destinatario','direccion','comuna','referencia','cliente'].forEach(k=>{if(e[k]&&!cur[k])datos[k]=e[k];});if(e.foto_etiqueta&&!cur.foto_etiqueta)datos.foto_etiqueta=e.foto_etiqueta;
             if(Object.keys(datos).length){const _u=await db.from('envios').update(datos).eq('codigo',e.codigo);if(_u&&_u.error)throw _u.error;}
             continue;
           }
           const upsertData={codigo:e.codigo,cliente:e.cliente||'',destinatario:e.destinatario||'',telefono:e.telefono||'',direccion:e.direccion||'',comuna:e.comuna||'',referencia:e.referencia||'',fecha:e.fecha||fechaHoyCL(),estado:e.estado||'en_bodega',mensajero:e.mensajero||'',monto:0,en_un_cambio:false,nota:e.nota||'',fuente:'externo'};
           if(e.foto_etiqueta)upsertData.foto_etiqueta=e.foto_etiqueta;
-          const _up=await db.from('envios').upsert(upsertData,{onConflict:'codigo'});if(_up&&_up.error)throw _up.error;
+          const _up=await db.from('envios').upsert(upsertData,{onConflict:'codigo',ignoreDuplicates:true});if(_up&&_up.error)throw _up.error;
           sbRegistrarHistorial(e.codigo,upsertData.estado,'Importado por PDF (admin)',usuario?.nombre||'Admin','panel_admin');
         }catch(err){
           codigosFallidos.push(e.codigo);
