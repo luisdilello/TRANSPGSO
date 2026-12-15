@@ -1631,7 +1631,7 @@ function CobrosClientesTab(_ref4){
   var maxMonto=Math.max.apply(null,resumen.map(function(r){return r.montoTotal;}).concat([1]));
   var top=resumen.slice().sort(function(a,b){return b.montoTotal-a.montoTotal;}).slice(0,8);
   var colEf=function(x){return x>=0.97?'#2e7d4f':x>=0.9?'#c8a84b':'#b03030';};
-  var TIPOS=[['normal','Normal','tarifa'],['colina','Colina','tarifaColina'],['ph','Padre Hurtado','tarifaPH'],['d10kg','Más de 10 kg','tarifa10kg'],['d18kg','Más de 18 kg','tarifa18kg']];
+  var TIPOS=[['normal','Normal','tarifa'],['colina','Colina','tarifaColina'],['ph','Padre Hurtado','tarifaPH'],['d10kg','XL (más de 10 kg)','tarifa10kg'],['d18kg','XXL (más de 18 kg)','tarifa18kg']];
   var anillo=function(v,size,col){var r=size/2-5,c=2*Math.PI*r;return h('svg',{width:size,height:size,viewBox:'0 0 '+size+' '+size,style:{flex:'none'}},
     h('circle',{cx:size/2,cy:size/2,r:r,fill:'none',stroke:'rgba(43,46,32,.1)',strokeWidth:6}),
     h('circle',{cx:size/2,cy:size/2,r:r,fill:'none',stroke:col,strokeWidth:6,strokeLinecap:'round',strokeDasharray:c,strokeDashoffset:c*(1-Math.max(0,Math.min(1,v))),transform:'rotate(-90 '+size/2+' '+size/2+')'}),
@@ -1736,7 +1736,10 @@ function CobrosClientesTab(_ref4){
     !lista.length?h('div',{className:'info-banner'},resumen.length?'Ningún cliente coincide con la búsqueda.':'No hay envíos registrados en este período.'):
     vistaC==='tarjetas'?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(min(100%,380px),1fr))',gap:16,marginBottom:22}},
       lista.map(function(r,idx){var cd=cliPor[r.nombre]||{};var v=cuentaCli(r);var rank=resumen.indexOf(r)+1;
-        var tipos=TIPOS.filter(function(t){return r.grupos[t[0]];});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
+        // 14-12-2026: el tarifario del cliente siempre a la vista. Si el cliente tiene un precio especial (distinto del normal)
+        // para XL, XXL, Colina o Padre Hurtado, la línea aparece aunque no haya paquetes, para que no se pase por alto marcarlos.
+        var tarEsp=function(t){var v=+cd[t[2]]||0;return t[0]!=='normal'&&v>0&&Math.abs(v-(+cd.tarifa||0))>0.5;};
+        var tipos=TIPOS.filter(function(t){return r.grupos[t[0]]||tarEsp(t);});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
         var esP=(estados[r.nombre]||{}).pagado;return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:esP?'radial-gradient(130% 90% at 0% 0%,#f4fff8,#dff5e7 60%,#c6ebd3)':'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:esP?'2px solid #2e9d5f':'1px solid rgba(200,168,75,.35)',borderTop:esP?'2px solid #2e9d5f':'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(esP?'#2e9d5f':(r.montoNeto?'#c8a84b':'#b03030'))+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
           esP&&h('div',{style:{position:'absolute',top:-11,right:16,background:'#2e9d5f',color:'#fff',fontSize:10.5,fontWeight:900,letterSpacing:1.2,padding:'4px 10px',borderRadius:999,boxShadow:'0 4px 10px rgba(46,157,95,.35)'}},'PAGADO'),
           h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:12}},
@@ -1749,7 +1752,12 @@ function CobrosClientesTab(_ref4){
               h('div',{style:{fontSize:9.5,fontWeight:800,letterSpacing:1,textTransform:'uppercase',color:'var(--text-soft)'}},x[0]),h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,color:x[2],lineHeight:1.1}},(+x[1]||0).toLocaleString('es-CL')));})),
           (tipos.length||secs.length)?h('div',{style:{marginBottom:10}},
             h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'var(--text-soft)',marginBottom:5}},'Detalle facturable'),
-            tipos.map(function(t){var n=r.grupos[t[0]];var tar=t[0]==='colina'?(cd.tarifaColina||cd.tarifa||0):t[0]==='ph'?(cd.tarifaPH||cd.tarifa||0):(cd[t[2]]||0);return h('div',{key:t[0],style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12.5,padding:'4px 0',borderBottom:'1px dashed rgba(200,168,75,.22)'}},
+            tipos.map(function(t){var n=r.grupos[t[0]]||0;var tar=t[0]==='colina'?(cd.tarifaColina||cd.tarifa||0):t[0]==='ph'?(cd.tarifaPH||cd.tarifa||0):(cd[t[2]]||0);
+              if(!n){var pesado=t[0]==='d10kg'||t[0]==='d18kg';
+                return h('div',{key:t[0],style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,fontSize:12.5,padding:'5px 8px',margin:'3px 0',borderRadius:8,background:'rgba(183,121,31,.08)',border:'1px dashed rgba(183,121,31,.35)'}},
+                  h('span',{style:{color:'#7a5a10'}},t[1],h('span',{style:{marginLeft:6}},'0 × '+fmt(tar)),h('div',{style:{fontSize:11,opacity:.85}},pesado?'Tiene precio especial y no hay ninguno marcado':'Tiene precio especial y no hay envíos en esa comuna')),
+                  pesado&&!esP?h('button',{type:'button',onClick:function(){setModPes({txt:'',tipo:t[0]==='d18kg'?'18':'10',busy:false,res:null});},style:{border:'1px solid rgba(183,121,31,.45)',background:'#fff',color:'#7a5a10',borderRadius:999,padding:'4px 10px',fontSize:11.5,fontWeight:700,cursor:'pointer',whiteSpace:'nowrap'}},'Marcar '+(t[0]==='d18kg'?'XXL':'XL')):null);}
+              return h('div',{key:t[0],style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12.5,padding:'4px 0',borderBottom:'1px dashed rgba(200,168,75,.22)'}},
               h('span',null,t[1],h('span',{style:{color:'var(--text-soft)',marginLeft:6}},n+' × '+fmt(tar))),h('b',{className:'mono',style:{color:tar?'var(--dark)':'#b03030'}},tar?fmt(n*tar):'sin tarifa'));}),
             secs.map(function(s){var n=r.gruposSeccion[s];return h('div',{key:s,style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:12.5,padding:'4px 0',borderBottom:'1px dashed rgba(200,168,75,.22)'}},h('span',null,'Sección '+s,h('span',{style:{color:'var(--text-soft)',marginLeft:6}},n+' × '+fmt(tsc[s]||0))),h('b',{className:'mono'},fmt(n*(tsc[s]||0))));})):null,
           (function(){var cliK=String(r.nombre||'').trim().toUpperCase();var ss=sinPorCliente[cliK]||[];if(!ss.length)return null;
