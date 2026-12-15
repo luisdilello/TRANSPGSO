@@ -19,7 +19,7 @@ function titulo(s){return String(s||'').toLowerCase().replace(/(^|\s)\S/g,functi
 function hhmm(d){if(!d)return '—';var x=new Date(d);return x.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});}
 var PALETA=['#c8102e','#0a4fd6','#9aa3ad','#e9ecef','#d4a72c','#ff6a00','#12805a','#5c6673','#a3121f','#00a3e0','#ffcc00','#c0c6cf','#e02020','#2a5bd7','#00b386','#e35205'];// colores de carrera: rojo, azul, negro, blanco perla, oro, naranja, verde inglés, grafito, burdeo, celeste, amarillo
 function colorDe(n){var s=0;for(var i=0;i<n.length;i++)s=(s*31+n.charCodeAt(i))>>>0;return PALETA[s%PALETA.length];}
-var VEH={auto:'Auto',moto:'Moto',bici:'Bicicleta'};
+var VEH={auto:'Furgón',moto:'Moto',bici:'Bicicleta'};
 var ESTADOS_FIN=['entregado','reprogramado','cancelado','en_bodega_cancelado','retorno','siniestro'];
 
 // ---------- datos ----------
@@ -90,7 +90,7 @@ function montar(T,cont,lab,onPick){
   function texGlow(){var c=document.createElement('canvas');c.width=c.height=128;var x=c.getContext('2d');var g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t;}
   function texTrail(){var c=document.createElement('canvas');c.width=256;c.height=32;var x=c.getContext('2d');var g=x.createLinearGradient(0,0,256,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.85,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,.95)');x.fillStyle=g;x.fillRect(0,0,256,32);
     var v=x.createLinearGradient(0,0,0,32);v.addColorStop(0,'rgba(0,0,0,1)');v.addColorStop(.5,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,1)');x.globalCompositeOperation='destination-out';x.fillStyle=v;x.fillRect(0,0,256,32);return new T.CanvasTexture(c);}
-  var GLOW=texGlow(),TRAIL=texTrail();
+  var GLOW=texGlow(),TRAIL=texTrail();var LOGO=null;try{LOGO=new T.TextureLoader().load('vendor/logo-transparente.png');LOGO.encoding=T.sRGBEncoding;LOGO.anisotropy=4;}catch(e){}
   var glow=function(color,s,op){var m=new T.Sprite(new T.SpriteMaterial({map:GLOW,color:color,transparent:true,opacity:op==null?.9:op,blending:T.AdditiveBlending,depthWrite:false}));m.scale.set(s,s,1);return m;};
   var pintura=function(c){return new T.MeshPhysicalMaterial({color:c,metalness:.55,roughness:.28,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.25});};
   var negro=new T.MeshStandardMaterial({color:0x0f1012,roughness:.55,metalness:.3});
@@ -127,8 +127,8 @@ function montar(T,cont,lab,onPick){
       var carenado=sh(new T.Mesh(extruir([[-0.5,0.45],[-0.2,0.5],[0.1,0.62],[0.5,0.85,0.72,0.72],[0.8,0.5],[0.55,0.38],[0.0,0.36],[-0.5,0.45]],0.3,0.05),paint));g.add(carenado);
       var asiento=sh(new T.Mesh(extruir([[-0.62,0.62],[-0.1,0.66],[0.05,0.72],[-0.1,0.6],[-0.62,0.56]],0.26,0.03),negro));g.add(asiento);
       var escape=sh(new T.Mesh(new T.CylinderGeometry(0.05,0.06,0.5,12),cromo));escape.rotation.z=Math.PI/2+0.2;escape.position.set(-0.42,0.38,0.17);g.add(escape);
-      var caja=sh(new T.Mesh(new T.BoxGeometry(0.5,0.46,0.56),oroM));caja.position.set(-0.66,1.0,0);g.add(caja);
-      var franja=new T.Mesh(new T.BoxGeometry(0.51,0.035,0.57),emi(col,3));franja.position.set(-0.66,0.98,0);g.add(franja);
+      var caja=sh(new T.Mesh(new T.BoxGeometry(0.5,0.46,0.56),new T.MeshPhysicalMaterial({color:0x1f221b,metalness:.5,roughness:.3,clearcoat:1})));caja.position.set(-0.66,1.0,0);g.add(caja);
+      var franja=new T.Mesh(new T.BoxGeometry(0.51,0.035,0.57),emi(col,3));franja.position.set(-0.66,0.98,0);g.add(franja);if(LOGO){var lgm=new T.Mesh(new T.PlaneGeometry(0.46,0.27),new T.MeshStandardMaterial({map:LOGO,transparent:true,emissive:0xc8a84b,emissiveMap:LOGO,emissiveIntensity:.5,depthWrite:false}));lgm.position.set(-0.66,1.1,0.29);g.add(lgm);}
       var tor=sh(new T.Mesh(new T.CapsuleGeometry?new T.CapsuleGeometry(0.17,0.4,6,12):new T.CylinderGeometry(0.18,0.21,0.6,12),new T.MeshStandardMaterial({color:0x1d2018,roughness:.7})));tor.position.set(-0.05,1.08,0);tor.rotation.z=-0.95;g.add(tor);
       var brazo=sh(new T.Mesh(new T.CapsuleGeometry?new T.CapsuleGeometry(0.06,0.34,4,8):new T.CylinderGeometry(0.06,0.06,0.4,8),new T.MeshStandardMaterial({color:0x1d2018})));brazo.position.set(0.3,0.95,0);brazo.rotation.z=-1.35;g.add(brazo);
       var casco=sh(new T.Mesh(new T.SphereGeometry(0.21,24,18),paint));casco.position.set(0.22,1.36,0);g.add(casco);
@@ -137,23 +137,28 @@ function montar(T,cont,lab,onPick){
       var tl=new T.Mesh(new T.BoxGeometry(0.03,0.05,0.18),emi(0xff2a2a,4));tl.position.set(-0.92,0.82,0);g.add(tl);var gt=glow(0xff3030,0.6,.7);gt.position.set(-0.95,0.82,0);g.add(gt);
       var under=glow(col,2.2,.6);under.position.set(0,0.05,0);under.scale.set(2.2,0.8,1);g.add(under);
     }else{
-      var cuerpo=sh(new T.Mesh(extruir([[-1.0,0.2],[-1.02,0.5],[-0.9,0.56],[-0.55,0.6],[-0.32,0.86,0.0,0.9],[0.2,0.88],[0.55,0.62],[0.92,0.55,1.04,0.44],[1.04,0.24],[0.95,0.16],[-0.9,0.16],[-1.0,0.2]],0.86,0.045),paint));g.add(cuerpo);
-      var vid=new T.Mesh(extruir([[-0.5,0.61],[-0.3,0.8,0.0,0.83],[0.17,0.82],[0.5,0.62],[-0.5,0.61]],0.94,0.02),vidrio);vid.position.y=0.01;g.add(vid);var techo=sh(new T.Mesh(extruir([[-0.42,0.84],[-0.2,0.93,0.0,0.94],[0.12,0.93],[0.2,0.85],[-0.42,0.84]],0.8,0.03),paint));g.add(techo);
-      var spoiler=sh(new T.Mesh(new T.BoxGeometry(0.16,0.04,0.96),negro));spoiler.position.set(-0.98,0.64,0);g.add(spoiler);
-      var falda=sh(new T.Mesh(new T.BoxGeometry(1.9,0.08,0.98),negro));falda.position.set(0,0.16,0);g.add(falda);
-      [[-0.62,0.47],[0.62,0.47],[-0.62,-0.47],[0.62,-0.47]].forEach(function(p){var w=ruedaAuto(0.27,0.2,col);w.position.set(p[0],0.27,p[1]);g.add(w);ruedas.push(w);});
-      var barra=new T.Mesh(new T.BoxGeometry(0.03,0.045,0.8),emi(0xfff4d0,5));barra.position.set(1.07,0.43,0);g.add(barra);
-      [0.3,-0.3].forEach(function(z){var gf=glow(0xfff1c8,0.65,.75);gf.position.set(1.12,0.43,z);g.add(gf);});
-      var tl=new T.Mesh(new T.BoxGeometry(0.03,0.05,0.82),emi(0xff2020,4));tl.position.set(-1.05,0.46,0);g.add(tl);
-      [0.3,-0.3].forEach(function(z){var gt=glow(0xff3030,0.7,.7);gt.position.set(-1.09,0.46,z);g.add(gt);});
-      var under=glow(col,3.0,.65);under.position.set(0,0.04,0);under.scale.set(3.0,1.25,1);g.add(under);
+      // furgón de reparto TransPgso: carrocería grafito con barniz, logo dorado a los costados y franja del color del mensajero
+      var carro=new T.MeshPhysicalMaterial({color:0xf3f1ea,metalness:.25,roughness:.32,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.1});
+      var cuerpo=sh(new T.Mesh(extruir([[-1.25,0.2],[-1.27,1.12],[-1.18,1.22],[0.5,1.22],[0.62,1.18],[0.98,0.74],[1.18,0.66,1.24,0.5],[1.25,0.26],[1.15,0.18],[-1.25,0.2]],0.98,0.05),carro));g.add(cuerpo);
+      var parab=new T.Mesh(extruir([[0.6,1.13],[0.94,0.75],[0.98,0.74],[0.66,1.15],[0.6,1.13]],1.02,0.015),vidrio);g.add(parab);
+      [0.535,-0.535].forEach(function(z){var vl=new T.Mesh(new T.PlaneGeometry(0.5,0.3),vidrio);vl.position.set(0.52,0.92,z);vl.rotation.y=z>0?0:Math.PI;g.add(vl);
+        var fr=new T.Mesh(new T.PlaneGeometry(2.3,0.1),emi(col,1.8));fr.position.set(-0.1,0.36,z*1.002);fr.rotation.y=z>0?0:Math.PI;g.add(fr);
+        if(LOGO){var lg=new T.Mesh(new T.PlaneGeometry(1.25,0.74),new T.MeshStandardMaterial({map:LOGO,transparent:true,roughness:.35,metalness:.3,emissive:0xc8a84b,emissiveMap:LOGO,emissiveIntensity:.15,depthWrite:false}));lg.position.set(-0.45,0.78,z*1.004);lg.rotation.y=z>0?0:Math.PI;g.add(lg);}});
+      if(LOGO){var lr=new T.Mesh(new T.PlaneGeometry(1.5,0.89),new T.MeshStandardMaterial({map:LOGO,transparent:true,roughness:.35,metalness:.3,emissive:0xc8a84b,emissiveMap:LOGO,emissiveIntensity:.15,depthWrite:false}));lr.rotation.x=-Math.PI/2;lr.position.set(-0.35,1.285,0);g.add(lr);}
+      var franjaT=new T.Mesh(new T.PlaneGeometry(1.74,0.12),emi(col,1.6));franjaT.rotation.x=-Math.PI/2;franjaT.position.set(-0.3,1.282,0.4);g.add(franjaT);var franjaT2=franjaT.clone();franjaT2.position.z=-0.4;g.add(franjaT2);
+      var base=sh(new T.Mesh(new T.BoxGeometry(2.52,0.16,1.0),new T.MeshPhysicalMaterial({color:0x22251c,metalness:.5,roughness:.35,clearcoat:.8})));base.position.set(0,0.27,0);g.add(base);
+      var defD=sh(new T.Mesh(new T.BoxGeometry(0.12,0.16,1.0),negro));defD.position.set(1.24,0.26,0);g.add(defD);var defT=sh(new T.Mesh(new T.BoxGeometry(0.1,0.14,1.0),negro));defT.position.set(-1.29,0.26,0);g.add(defT);
+      [[-0.78,0.5],[0.78,0.5],[-0.78,-0.5],[0.78,-0.5]].forEach(function(p){var w=ruedaAuto(0.28,0.2,col);w.position.set(p[0],0.28,p[1]);g.add(w);ruedas.push(w);});
+      [0.34,-0.34].forEach(function(z){var lz=new T.Mesh(new T.BoxGeometry(0.03,0.08,0.24),emi(0xfff4d0,5));lz.position.set(1.25,0.6,z);g.add(lz);var gf=glow(0xfff1c8,0.6,.7);gf.position.set(1.3,0.6,z);g.add(gf);
+        var lt=new T.Mesh(new T.BoxGeometry(0.03,0.32,0.1),emi(0xff2020,4));lt.position.set(-1.3,0.72,z*1.25);g.add(lt);});
+      var under=glow(col,3.4,.5);under.position.set(0,0.04,0);under.scale.set(3.4,1.4,1);g.add(under);
     }
     g.scale.setScalar(ESC);g.traverse(function(o){o.userData.k=null;});
     return {g:g,ruedas:ruedas};}
   // pista
   var checkerTex=null,metaBand=null,lineas=[];
   // pista en S: todos los carriles siguen la misma curva (paralelos), recta al partir y en la META
-  var AMP=2.4;function OF(x){return x<=0||x>=L?0:AMP*Math.sin(2*Math.PI*x/L);}function SL(x){return x<=0||x>=L?0:AMP*2*Math.PI/L*Math.cos(2*Math.PI*x/L);}
+  var AMP=0;function OF(x){return x<=0||x>=L?0:AMP*Math.sin(2*Math.PI*x/L);}function SL(x){return x<=0||x>=L?0:AMP*2*Math.PI/L*Math.cos(2*Math.PI*x/L);}
   function llenarCinta(geo,x0,x1,zc,ancho,y){var pos=geo.attributes.position,seg=pos.count/2-1;for(var i=0;i<=seg;i++){var x=x0+(x1-x0)*i/seg,sl=SL(x),nl=Math.sqrt(1+sl*sl),nx=-sl/nl,nz=1/nl,z=zc+OF(x);
       pos.setXYZ(i*2,x-nx*ancho/2,y,z-nz*ancho/2);pos.setXYZ(i*2+1,x+nx*ancho/2,y,z+nz*ancho/2);}pos.needsUpdate=true;geo.computeBoundingSphere();}
   function cinta(x0,x1,zc,ancho,material,y,seg,rep){seg=seg||90;var geo=new T.BufferGeometry();var pos=new Float32Array((seg+1)*6),uv=new Float32Array((seg+1)*4),idx=[];
