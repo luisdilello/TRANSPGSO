@@ -775,7 +775,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261214221959;
+window.__MODULES_VERSION=20261214222356;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2455,9 +2455,10 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       tituloDoc=tituloDoc||'Recibo de Cobro';
                       ajusteMonto=parseFloat(ajusteMonto)||0;ajusteNota=ajusteNota||'';
                       // 08-12-2026: un paquete pesado en Colina o Padre Hurtado se cobra con la tarifa más alta de las dos (antes ganaba siempre la comuna y se perdía el recargo por peso, ej. ANDES).
-                      // 14-12-2026: envíos Por cobrar (monto>0) se cobran con tarifa propia (configuracion.tarifa_por_cobrar, $3.000 para todos), antes que comuna o tamaño.
+                      // 14-12-2026: envíos Por cobrar (monto>0) se cobran con tarifa propia (configuracion.tarifa_por_cobrar, $3.000 para todos) en vez de la normal; si además son XL/XXL o de Colina/Padre Hurtado, manda la tarifa de tamaño o comuna.
                       const pcSet=new Set();
-                      function getTipo(e){if(pcSet.has(e.codigo))return'porcobrar';const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();const loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);const w=kg>18?'18kg':(kg>10?'10kg':null);
+                      function getTipo(e){const t0=getTipoBase(e);if(!pcSet.has(e.codigo))return t0;const cd=cliData||{},n=+cd.tarifa||0;const te=t0==='colina'?+cd.tarifaColina||0:t0==='ph'?+cd.tarifaPH||0:t0==='18kg'?(+cd.tarifa18kg||+cd.tarifa10kg||0):t0==='10kg'?+cd.tarifa10kg||0:0;return(te>0&&te!==n)?t0:'porcobrar';}
+                      function getTipoBase(e){const kg=parseFloat(e.peso)||0;const com=(e.comuna||'').toUpperCase();const loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);const w=kg>18?'18kg':(kg>10?'10kg':null);
                         if(loc&&w){const cd=cliData||{};const tl=loc==='colina'?(cd.tarifaColina||cd.tarifa||0):(cd.tarifaPH||cd.tarifa||0);const tw=w==='18kg'?(cd.tarifa18kg||cd.tarifa10kg||cd.tarifa||0):(cd.tarifa10kg||cd.tarifa||0);return tw>tl?w:loc;}return loc||w||'normal';}
                       // ============================================================================
                       // REGLA DE FACTURACIÓN (fijada con Luis el 2026-09-07/08, tras el cuadre

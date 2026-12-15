@@ -1047,14 +1047,16 @@ function AdelantosTab(_ref2){
 function colorEfectividadCobro(v){return v>=0.95?'#2e7d4f':'#b03030';}
 
 function getTipoEnvioCobro(e,cd){
-  if((parseFloat(e.monto)||0)>0)return 'porcobrar';// 14-12-2026: Por cobrar, tarifa única (configuracion.tarifa_por_cobrar)
+  var esPC=(parseFloat(e.monto)||0)>0;// 14-12-2026: Por cobrar = tarifa única en vez de la normal; XL/XXL/Colina/PH mandan
   var kg=parseFloat(e.peso)||0;
   var com=(e.comuna||'').toUpperCase();
   var loc=com.includes('COLINA')?'colina':((com.includes('PADRE HURTADO')||com.includes('HURTADO'))?'ph':null);
   var w=kg>18?'18kg':(kg>10?'10kg':null);
   // 08-12-2026: pesado en Colina/PH -> la tarifa más alta de las dos (mismo criterio que generarReciboCobro)
   if(loc&&w){cd=cd||{};var tl=loc==='colina'?(cd.tarifaColina||cd.tarifa||0):(cd.tarifaPH||cd.tarifa||0);var tw=w==='18kg'?(cd.tarifa18kg||cd.tarifa10kg||cd.tarifa||0):(cd.tarifa10kg||cd.tarifa||0);return tw>tl?w:loc;}
-  return loc||w||'normal';
+  var t0=loc||w||'normal';if(!esPC)return t0;
+  cd=cd||{};var n=+cd.tarifa||0;var te=t0==='colina'?+cd.tarifaColina||0:t0==='ph'?+cd.tarifaPH||0:t0==='18kg'?(+cd.tarifa18kg||+cd.tarifa10kg||0):t0==='10kg'?+cd.tarifa10kg||0:0;
+  return (te>0&&te!==n)?t0:'porcobrar';// sin precio especial de tamaño/comuna, el por cobrar va a su tarifa única
 }
 
 // Agrupa envíos de un período por cliente y calcula cuánto habría que cobrarle a cada uno,
