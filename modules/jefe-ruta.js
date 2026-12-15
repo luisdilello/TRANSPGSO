@@ -62,6 +62,39 @@ function PorCobrar(p){var d=usePorCobrar();var _f=useState(''),fil=_f[0],setFil=
         h('b',{style:{fontSize:15}},tit(m)),h('span',{style:{fontWeight:900,color:C.rojo,fontSize:13}},'Debe entregar '+$$(sm)+(s>sm?' · + '+$$(s-sm)+' transf.':''))),l.map(function(x){return fila(x,true);}));}),
     er.length?h(Caja,null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.1,color:'#fff'}},'Por cobrar en ruta ('+er.length+')'),h('div',{style:{fontSize:12,color:C.sub,marginBottom:4}},'Paquetes con cobro que todavía no se entregan'),er.map(function(x){return fila(x,false);})):null);}
 
+// ── CARGA DE RUTAS FIJAS (15-12-2026): cuánto hay para las comunas que hace el equipo, para planificar AM y PM ──
+function Carga(p){var _d=useState(null),d=_d[0],setD=_d[1];var _e=useState(''),err=_e[0],setErr=_e[1];var _f=useState(''),fil=_f[0],setFil=_f[1];
+  useIntervalo(function(){db.rpc('jefe_carga').then(function(r){if(r.error)setErr(r.error.message);else{setErr('');setD(r.data);}});},60000,[]);
+  if(err)return h(Caja,null,h('div',{style:{color:C.rojo,fontWeight:800}},'No se pudo cargar: '+err));
+  if(!d)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
+  var rutas=d.rutas||[],coms=d.comunas||[];var byC={};coms.forEach(function(c){byC[c.comuna]=c;});
+  if(!rutas.length)return h(Caja,null,h('div',{style:{color:C.ambar,fontWeight:800}},'Tu equipo no tiene rutas fijas para hoy. La administración las asigna en Planificar salida.'));
+  var T={ps:0,er:0,am:0,pm:0};coms.forEach(function(c){T.ps+=+c.por_salir||0;T.er+=+c.en_ruta||0;T.am+=+c.hoy_am||0;T.pm+=+c.hoy_pm||0;});
+  var sinRuta=(p.equipo||[]).filter(function(m){return !rutas.some(function(r){return r.m===String(m).toUpperCase().trim();});});
+  function tag(t,n,col){return n?h('span',{style:{fontSize:11,fontWeight:800,padding:'3px 8px',borderRadius:999,background:col+'22',color:col,border:'1px solid '+col+'55',whiteSpace:'nowrap'}},t+' '+n):null;}
+  function filaC(cn,yo){var c=byC[cn]||{comuna:cn};var otros=(c.mensajeros||[]).filter(function(x){return x!==yo;});
+    return h('div',{key:cn,style:{display:'flex',gap:12,alignItems:'center',padding:'11px 0',borderTop:'1px solid '+C.bd,flexWrap:'wrap'}},
+      h('div',{style:{flex:'1 1 180px',minWidth:0}},
+        h('div',{style:{fontWeight:900,fontSize:15}},tit(cn)),
+        otros.length?h('div',{style:{fontSize:11.5,color:C.dim,marginTop:1}},'Compartida con '+otros.map(corto).join(', ')):null,
+        h('div',{style:{display:'flex',gap:5,flexWrap:'wrap',marginTop:6}},
+          tag('Atrasados',+c.atrasados,C.rojo),tag('Reprogramados',+c.reprog,C.morado),tag('Por fecha',+c.por_fecha,C.ambar),tag('Periferia',+c.periferia,C.azul),tag('Por cobrar',+c.por_cobrar,C.oro))),
+      h('div',{style:{display:'flex',gap:6}},Num(+c.por_salir||0,'Por salir',(+c.por_salir)?C.oro:C.dim),Num(+c.en_ruta||0,'En ruta',C.azul),Num((+c.hoy_am||0)+' / '+(+c.hoy_pm||0),'Hoy AM / PM',C.txt)));}
+  var lista=rutas.filter(function(r){return !fil||r.m===fil;});
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h('div',{style:{display:'flex',gap:6,overflowX:'auto',paddingBottom:2}},Chip('Todos',!fil,function(){setFil('');}),rutas.map(function(r){return Chip(corto(r.m),fil===r.m,function(){setFil(r.m);});})),
+    h(Caja,{style:{display:'flex',gap:10,flexWrap:'wrap',justifyContent:'space-between',alignItems:'center'}},
+      h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Carga de rutas fijas'),
+        h('div',{style:{fontSize:12,color:C.sub}},'Solo las comunas que hace tu equipo · se actualiza cada minuto')),
+      h('div',{style:{display:'flex',gap:8}},Num(T.ps,'Por salir',C.oro),Num(T.er,'En ruta',C.azul),Num(T.am,'Ingreso AM',C.txt),Num(T.pm,'Ingreso PM',C.txt))),
+    lista.map(function(r){var tot=0;(r.comunas||[]).forEach(function(cn){tot+=+((byC[cn]||{}).por_salir)||0;});
+      return h(Caja,{key:r.m},
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:2}},
+          h('b',{style:{fontSize:16}},tit(r.m)),h('span',{style:{fontWeight:900,color:C.oro,fontSize:13}},tot+' por salir en '+(r.comunas||[]).length+' comuna'+((r.comunas||[]).length===1?'':'s'))),
+        (r.comunas||[]).slice().sort(function(a,b){return (+((byC[b]||{}).por_salir)||0)-(+((byC[a]||{}).por_salir)||0);}).map(function(cn){return filaC(cn,r.m);}));}),
+    sinRuta.length&&!fil?h('div',{style:{fontSize:12,color:C.dim}},'Sin ruta fija hoy: '+sinRuta.map(tit).join(', ')):null,
+    h('div',{style:{fontSize:11.5,color:C.dim}},'Por salir: en bodega + reprogramados + los de fecha programada que vencen hoy. Hoy AM / PM: paquetes que entraron hoy antes y después de las 13:00. Periferia ya va incluida en Por salir.'));}
+
 // ── INICIO: resumen del día por mensajero ──
 function Inicio(p){var _r=useState(null),res=_r[0],setRes=_r[1];var hoy=hoyCL();var cob=usePorCobrar();
   useIntervalo(function(){db.rpc('jefe_resumen',{p_desde:hoy,p_hasta:hoy}).then(function(r){if(r.data)setRes(r.data);});},30000,[]);
@@ -242,7 +275,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
   useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
   function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
   var eq=(infoE&&infoE.equipo)||[];
-  var TABS=[['inicio','Inicio'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar'],['pagos','Pagos']];
+  var TABS=[['inicio','Inicio'],['carga','Carga de rutas'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar'],['pagos','Pagos']];
   return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
     h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
       h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -255,6 +288,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
       !infoE?h('div',{style:{color:C.sub}},'Cargando…'):
       eq.length===0?h(Caja,null,h('div',{style:{color:C.ambar,fontWeight:800}},'Todavía no tienes mensajeros asignados. Pide a la administración que te asigne tu equipo.')):
       tab==='inicio'?h(Inicio,{equipo:eq,irCobros:function(){ir('cobros');},ver:function(m){setFilVivo(m);ir('vivo');}}):
+      tab==='carga'?h(Carga,{equipo:eq}):
       tab==='cobros'?h(PorCobrar,{equipo:eq}):
       tab==='vivo'?h(Vivo,{equipo:eq,filtro:filVivo}):
       tab==='entregas'?h(Entregas,{equipo:eq}):
