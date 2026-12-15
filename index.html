@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261215161012;
+window.__MODULES_VERSION=20261215170526;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -2526,21 +2526,24 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                       // desaparecía del cobro sin que nadie se diera cuenta). El monto que se resta es
                       // el que quedó congelado al momento de marcar "descontar a cliente", no el valor
                       // actual (que puede seguir editándose después sin alterar cobros ya aplicados).
-                      let totalSiniestro=0;
+                      let totalSiniestro=0;let sinDetalleRecibo=[];const escHtml=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                       const codigosCliRecibo=enviosCli.map(e=>e.codigo).filter(Boolean);
                       if(codigosCliRecibo.length>0){
                         try{
                           let descSinData=null;
                           if(rango&&rango.desde&&rango.hasta){
                             const cliU=String(cli||'').trim().toUpperCase();
-                            const{data:sinR}=await db.from('siniestros').select('codigo,cliente,descontado_cliente_valor,descartado').eq('descontado_cliente',true).gte('fecha_siniestro',rango.desde).lte('fecha_siniestro',rango.hasta);
+                            const{data:sinR}=await db.from('siniestros').select('codigo,cliente,descontado_cliente_valor,descartado,fecha_siniestro,mensajero,pago_cliente').eq('descontado_cliente',true).gte('fecha_siniestro',rango.desde).lte('fecha_siniestro',rango.hasta);
                             const sinL=(sinR||[]).filter(x=>!x.descartado);const cs=sinL.map(x=>x.codigo).filter(Boolean);const cliDe={};
                             for(let i=0;i<cs.length;i+=150){const{data:eC}=await db.from('envios').select('codigo,cliente').in('codigo',cs.slice(i,i+150));(eC||[]).forEach(e=>{cliDe[e.codigo]=e.cliente;});}
                             descSinData=sinL.filter(x=>String(cliDe[x.codigo]||x.cliente||'').trim().toUpperCase()===cliU);
                           }else{
-                            descSinData=[];for(let i=0;i<codigosCliRecibo.length;i+=150){const r0=await db.from('siniestros').select('codigo,descontado_cliente_valor').eq('descontado_cliente',true).in('codigo',codigosCliRecibo.slice(i,i+150));descSinData=descSinData.concat(r0.data||[]);}
+                            descSinData=[];for(let i=0;i<codigosCliRecibo.length;i+=150){const r0=await db.from('siniestros').select('codigo,descontado_cliente_valor,fecha_siniestro,mensajero,pago_cliente').eq('descontado_cliente',true).in('codigo',codigosCliRecibo.slice(i,i+150));descSinData=descSinData.concat(r0.data||[]);}
                           }
                           totalSiniestro=(descSinData||[]).reduce((a,s)=>a+(parseFloat(s.descontado_cliente_valor)||0),0);
+                          // 15-12-2026: detalle de los siniestros descontados para mostrarlo en el recibo (Luis lo pidió)
+                          sinDetalleRecibo=(descSinData||[]).slice().sort((a,b)=>String(a.fecha_siniestro||'').localeCompare(String(b.fecha_siniestro||'')));
+                          try{const cs2=sinDetalleRecibo.map(x=>x.codigo).filter(Boolean);const dd={};for(let i=0;i<cs2.length;i+=150){const{data:eD}=await db.from('envios').select('codigo,destinatario,comuna').in('codigo',cs2.slice(i,i+150));(eD||[]).forEach(e=>{dd[e.codigo]=e;});}sinDetalleRecibo.forEach(x=>{x._env=dd[x.codigo]||{};});}catch(_e){}
                         }catch(e){console.warn('Error trayendo descuentos de siniestro para el recibo:',e.message);}
                       }
                       // FIX 2026-10-03 (Secciones): se trae directo de Supabase el campo 'seccion' de
@@ -2730,6 +2733,7 @@ const n=nuevosEnSistema.length;const msgNuevos=n>0?` · ${n} mensajero${n>1?'s':
                         +'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#FDF8EC;border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:#444"><span>Total Neto</span><span style="font-weight:600;min-width:90px;text-align:right">'+fmtCLP(totalNeto)+'</span></div>'
                         +(cliData.pagaIVA?'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#FAFAFA;border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:#888"><span>IVA 19%</span><span style="font-weight:600;min-width:90px;text-align:right">'+fmtCLP(iva)+'</span></div>':'')
                         +'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#F1F8F1;border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:#2E7D32"><span>Descuento por Siniestro</span><span style="font-weight:600;min-width:90px;text-align:right">'+(totalSiniestro>0?'-'+fmtCLP(totalSiniestro):'–')+'</span></div>'
+                        +(sinDetalleRecibo.length?'<div style="margin:-2px 0 8px;padding:8px 12px;border:1px solid #D7E9D7;border-radius:8px;background:#FAFDFA;font-size:12px;color:#333"><div style="font-weight:700;color:#2E7D32;margin-bottom:4px">Siniestros descontados ('+sinDetalleRecibo.length+')</div>'+sinDetalleRecibo.map(x=>{const f=String(x.fecha_siniestro||'').slice(0,10).split('-').reverse().join('-');const d=[x._env&&x._env.destinatario,x._env&&x._env.comuna].filter(Boolean).join(' · ');return '<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px dashed #E3EFE3"><span><b style="font-family:monospace">'+escHtml(x.codigo)+'</b> <span style="color:#777">'+escHtml(f)+(d?' · '+escHtml(d):'')+'</span></span><span style="font-weight:600;white-space:nowrap">-'+fmtCLP(parseFloat(x.descontado_cliente_valor)||0)+'</span></div>';}).join('')+'</div>':'')
                         +'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#FFF5F5;border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:#C62828"><span>Pago por Retiros (envíos ≤5 piezas)</span><span style="font-weight:600;min-width:90px;text-align:right">'+(totalCobroRetiros>0?'+'+fmtCLP(totalCobroRetiros):'–')+'</span></div>'
                         +(ajusteAutoMonto!==0?'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#F1F8F1;border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:#2E7D32"><span>Cancelados de períodos anteriores ('+ajusteAutoDetalle.length+' código'+(ajusteAutoDetalle.length!==1?'s':'')+')</span><span style="font-weight:600;min-width:90px;text-align:right">'+fmtCLP(ajusteAutoMonto)+'</span></div>':'')
                         +(ajusteMonto!==0?'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:'+(ajusteMonto<0?'#F1F8F1':'#FFF5F5')+';border-radius:8px;margin-bottom:5px;font-size:13px;border:1px solid #EDE3C8;color:'+(ajusteMonto<0?'#2E7D32':'#C62828')+'"><span>Ajuste'+(ajusteNota?' — '+ajusteNota:'')+'</span><span style="font-weight:600;min-width:90px;text-align:right">'+(ajusteMonto<0?'-':'+')+fmtCLP(Math.abs(ajusteMonto))+'</span></div>':'')
