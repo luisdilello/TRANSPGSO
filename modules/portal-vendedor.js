@@ -204,8 +204,8 @@ function Editor(p){var vend=p.vend||{};var _f=useState(function(){var b=Object.a
           !bloqueado&&f.fotos.length<10?h('button',{type:'button',className:'pv-foto-add',onClick:function(){fileRef.current&&fileRef.current.click();},disabled:busy},busy?'Subiendo…':'+ Subir fotos'):null,
           h('input',{ref:fileRef,type:'file',accept:'image/*',multiple:true,style:{display:'none'},onChange:onFotos})),
         !bloqueado?h('div',{className:'pv-ia'},
-          h('div',{className:'pv-ia-h'},h('b',null,'Estudio de imagen con IA'),iaUso?h('small',null,(iaUso.limite-iaUso.usadas)+' de '+iaUso.limite+' imágenes disponibles hoy'):null),
-          h('p',null,'Sube una foto real con el celular y conviértela en foto de catálogo. La IA mantiene tu producto, cambia fondo y luz.'),
+          h('div',{className:'pv-ia-h'},h('b',null,'Estudio de imagen'),iaUso?h('small',null,(iaUso.limite-iaUso.usadas)+' de '+iaUso.limite+' imágenes disponibles hoy'):null),
+          h('p',null,'Sube una foto real con el celular y conviértela en foto de catálogo. El sistema mantiene tu producto y cambia fondo y luz.'),
           h('div',{className:'pv-ia-b'},ESTILOS_IA.map(function(e){return h('button',{key:e[0],type:'button',disabled:!!iaBusy||!f.fotos.length,onClick:function(){mejorar(e[0]);}},iaBusy===e[0]?'Creando…':e[1]);})),
           h('div',{className:'pv-row',style:{marginTop:8}},h('input',{className:'pv-in',placeholder:'O describe una imagen nueva (opcional)',value:iaPrompt,onChange:function(e){setIaPrompt(e.target.value);}}),
             h('button',{type:'button',className:'pv-btn',disabled:!!iaBusy,onClick:crearDesdeTexto},iaBusy==='generar'?'Creando…':'Crear imagen')),
@@ -218,7 +218,7 @@ function Editor(p){var vend=p.vend||{};var _f=useState(function(){var b=Object.a
           lab('Marca',inp('marca','Ej. Thomas')),lab('Modelo / SKU',inp('sku','Tu código interno')),
           lab('Descripción',h('textarea',{className:'pv-in',rows:5,value:f.descripcion||'',disabled:bloqueado,onChange:function(e){set('descripcion',e.target.value);},placeholder:'Qué es, para qué sirve, qué incluye la caja, materiales, cuidados.'}),String(f.descripcion||'').length+' letras','s2'),
           lab('Características (una por línea)',h('textarea',{className:'pv-in',rows:4,value:f.caracteristicas||'',disabled:bloqueado,onChange:function(e){set('caracteristicas',e.target.value);},placeholder:'Capacidad: 1,7 L\nPotencia: 2200 W\nMaterial: acero inoxidable'}),null,'s2'),
-          h('div',{className:'s2 pv-row'},h('button',{type:'button',className:'pv-btn ia',disabled:!!iaBusy||bloqueado||!String(f.nombre).trim(),onClick:redactar},iaBusy==='texto'?'Redactando…':'Redactar ficha con IA'),h('small',{className:'pv-dim'},'Escribe el nombre y lo que sepas; la IA ordena la ficha y te avisa qué falta.')),
+          h('div',{className:'s2 pv-row'},h('button',{type:'button',className:'pv-btn ia',disabled:!!iaBusy||bloqueado||!String(f.nombre).trim(),onClick:redactar},iaBusy==='texto'?'Redactando…':'Redactar ficha automática'),h('small',{className:'pv-dim'},'Escribe el nombre y lo que sepas; el sistema ordena la ficha y te avisa qué falta.')),
           ia?h('div',{className:'s2 pv-ia-res'},h('b',null,ia.titulo),h('p',null,ia.descripcion),Array.isArray(ia.caracteristicas)?h('ul',null,ia.caracteristicas.map(function(c,i){return h('li',{key:i},c);})):null,
             (ia.alertas||[]).length?h('div',{className:'pv-aviso'},'Alertas: '+ia.alertas.join(' · ')):null,(ia.faltantes||[]).length?h('div',{className:'pv-aviso azul'},'Te falta indicar: '+ia.faltantes.join(' · ')):null,
             h('div',{className:'pv-row'},h('button',{type:'button',className:'pv-btn p',onClick:aplicarFicha},'Usar esta ficha'),h('button',{type:'button',className:'pv-btn',onClick:function(){setIa(null);}},'Descartar'))):null,
@@ -267,7 +267,7 @@ function Productos(p){var _l=useState(null),lista=_l[0],setLista=_l[1];var _f=us
         h('div',{className:'pv-card-img'},okUrl(x.foto_url)?h('img',{src:x.foto_url,alt:''}):h('div',{className:'pv-noimg big'},'Sin foto'),h('div',{className:'pv-card-pill'},Pill(x.estado_publicacion))),
         h('div',{className:'pv-card-b'},h('b',null,x.nombre),h('div',{className:'pv-row-between'},h('span',{className:'pv-precio'},$$(x.precio)),h('small',{style:{color:(+x.stock_disponible||0)<=(+x.stock_minimo||2)?C.ambar:C.sub}},num(x.stock_disponible)+' en stock')),
           h('div',{className:'pv-row-between'},h('small',{className:'pv-dim'},num(x.vistas)+' visitas'),h('small',{style:{color:cal.score>=80?C.verde:cal.score>=70?C.ambar:C.rojo}},'Ficha '+cal.score)),
-          x.estado_publicacion==='rechazado'&&x.motivo_rechazo?h('small',{style:{color:C.rojo}},x.motivo_rechazo):null));})):h(Caja,null,h('div',{className:'pv-vacio'},lista.length?'No hay productos con ese filtro.':'Todavía no tienes productos. Crea el primero: sube fotos con tu celular y deja que la IA te ayude con la ficha.')),
+          x.estado_publicacion==='rechazado'&&x.motivo_rechazo?h('small',{style:{color:C.rojo}},x.motivo_rechazo):null));})):h(Caja,null,h('div',{className:'pv-vacio'},lista.length?'No hay productos con ese filtro.':'Todavía no tienes productos. Crea el primero: sube fotos con tu celular y el estudio de imagen te ayuda con la ficha.')),
     ed?h(Editor,{prod:ed.id?ed:null,vend:p.vend,rubros:p.rubros,cfg:p.cfg,aceptoNormas:!!p.vend.acepto_normas_at,toast:p.toast,onClose:function(){setEd(null);},onSaved:function(){setEd(null);setRec(rec+1);p.recargar();}}):null);}
 
 // ── PEDIDOS ──
@@ -352,13 +352,13 @@ function MiTienda(p){var vend=p.vend;var _f=useState(Object.assign({},vend)),f=_
 // ── NORMAS ──
 var NORMAS=[
   ['Precio y publicación','El precio publicado es el precio final con IVA incluido, en pesos chilenos. El costo del envío lo calcula TransPgso y se muestra antes de pagar. No se pueden publicar precios "antes" que nunca existieron.'],
-  ['Información veraz','La ficha debe describir el producto tal como es: marca, modelo, estado (nuevo, usado o reacondicionado), medidas, contenido de la caja. Las fotos, incluidas las mejoradas con IA, deben mostrar fielmente el producto que se entrega.'],
+  ['Información veraz','La ficha debe describir el producto tal como es: marca, modelo, estado (nuevo, usado o reacondicionado), medidas, contenido de la caja. Las fotos, incluidas las mejoradas en el estudio de imagen, deben mostrar fielmente el producto que se entrega.'],
   ['Garantía legal de 6 meses','Todo producto nuevo tiene garantía legal de 6 meses desde que se recibe. Si falla, el comprador elige entre cambio, reparación o devolución del dinero. El vendedor responde por esa garantía.'],
   ['Derecho a retracto de 10 días','En compras por internet el comprador puede arrepentirse dentro de 10 días desde que recibe el producto, salvo excepciones (perecibles, productos personalizados o de uso personal). El producto debe volver sin uso y con su embalaje.'],
   ['Boleta o factura','El vendedor emite la boleta o factura de su producto al comprador. TransPgso factura solo su comisión y el servicio de envío.'],
   ['Productos prohibidos','No se pueden vender: armas, municiones y réplicas; fuegos artificiales; medicamentos y productos con promesas de curación; tabaco y vapeadores; bebidas alcohólicas; drogas; animales vivos; falsificaciones o réplicas de marca; inhibidores de señal; artículos de espionaje; frutas y hortalizas; cualquier producto ilegal o robado.'],
   ['Productos que requieren certificación','Artículos eléctricos, a gas y juguetes eléctricos deben tener la certificación de la SEC y su etiquetado. Se indica el código del sello en la ficha.'],
-  ['Propiedad intelectual','Solo se publican marcas originales y fotos propias o creadas con la IA del portal. No se usan fotos de otras tiendas ni logos de marcas que no se venden.'],
+  ['Propiedad intelectual','Solo se publican marcas originales y fotos propias o creadas en el estudio de imagen del portal. No se usan fotos de otras tiendas ni logos de marcas que no se venden.'],
   ['Preparación y retiro','Cada venta debe quedar lista para retiro el mismo día hábil o el siguiente, embalada y rotulada con el número de pedido. El stock publicado debe ser real: vender sin stock afecta la salud de la tienda.'],
   ['Pagos y liquidaciones','El comprador paga a TransPgso. El dinero se libera 7 días después de la entrega y se liquida cada semana, descontando la comisión del plan. Los reclamos y devoluciones del período se descuentan de la liquidación.'],
   ['Revisión y suspensión','TransPgso revisa cada producto antes de publicarlo y puede rechazarlo o pausarlo. Incumplir estas normas, tener muchas cancelaciones o reclamos puede suspender la tienda.']];

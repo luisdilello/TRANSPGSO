@@ -37,7 +37,7 @@ function Tiendas(p){var _l=useState(null),l=_l[0],setL=_l[1];var _f=useState(nul
         E('label',null,'Plan',E('select',{className:'mv-in',value:f.plan||'comision',onChange:function(e){set('plan',e.target.value);}},E('option',{value:'comision'},'Comisión por venta'),E('option',{value:'pro'},'Pro: cuota mensual + % menor'))),
         inp('comision_pct','Comisión % (plan Comisión)','number'),inp('cuota_mensual','Cuota mensual (plan Pro)','number'),
         E('label',null,'Estado',E('select',{className:'mv-in',value:f.estado||'activo',onChange:function(e){set('estado',e.target.value);}},E('option',{value:'activo'},'Activa'),E('option',{value:'pausado'},'Pausada'),E('option',{value:'suspendido'},'Suspendida (no entra al portal)'))),
-        inp('ia_limite_dia','Imágenes IA por día','number')),
+        inp('ia_limite_dia','Imágenes generadas por día','number')),
       E('div',{style:{display:'flex',justifyContent:'flex-end',marginTop:10}},E('button',{className:'mv-b p',onClick:guardar},'Guardar'))):null,
     E('div',{className:'mv-card'},E('div',{className:'mv-h'},E('h3',null,'Tiendas del marketplace'),!f?E('button',{className:'mv-b p',onClick:function(){setF({plan:'comision',comision_pct:(p.cfg&&p.cfg.pct_comision)||12,cuota_mensual:(p.cfg&&p.cfg.cuota_pro)||29990,estado:'activo',ia_limite_dia:15});}},'+ Nueva tienda'):null),
       !l?E('div',{className:'mv-empty'},'Cargando…'):!l.length?E('div',{className:'mv-empty'},'Aún no hay tiendas.'):
