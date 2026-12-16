@@ -118,10 +118,17 @@ function idbPC(modo,val){return new Promise(function(ok){try{var rq=indexedDB.op
 function normPC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(spa|ltda|limitada|sa|eirl)\b/g,'').replace(/[^a-z0-9]/g,'');}
 function tokPC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(function(x){return x.length>=3&&['spa','ltda','limitada','eirl'].indexOf(x)<0;});}
 async function carpetaPCValida(hd){try{if(normPC(hd.name)==='liquidacionespaquetesporcobrar')return true;for await(var e of hd.values()){if(e.kind==='directory'&&/^(clientes|mensajeros)$/.test(normPC(e.name)))return true;}return false;}catch(e){return false;}}
-async function carpetaPC(pedir,toast){if(!window.showDirectoryPicker)return null;var hd=await idbPC('get');
+// El acceso guardado se lee al cargar el módulo, para que al hacer clic el selector de carpeta se abra
+// sin esperas (Chrome exige que se abra justo después del clic; si no, falla en silencio).
+var HPC=null;try{idbPC('get').then(function(h){HPC=h||null;});}catch(e){}
+async function carpetaPC(pedir,toast){if(!window.showDirectoryPicker)return null;var hd=HPC;
   if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted'&&pedir)pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted')return hd;}catch(e){}if(!pedir)return null;}
-  if(!pedir)return null;if(toast)toast('Elige la carpeta LIQUIDACIONES PAQUETES POR COBRAR (solo la primera vez)');
-  try{var n=await window.showDirectoryPicker({id:'por-cobrar',mode:'readwrite'});if(!(await carpetaPCValida(n))){if(toast)toast('Esa no es la carpeta LIQUIDACIONES PAQUETES POR COBRAR. Elige esa.');return null;}await idbPC('put',n);return n;}catch(e){return null;}}
+  if(!pedir)return null;
+  try{var n=await window.showDirectoryPicker({id:'porcobrar',mode:'readwrite'});
+    if(!(await carpetaPCValida(n))){if(toast)toast('Esa no es la carpeta LIQUIDACIONES PAQUETES POR COBRAR. Vuelve a apretar Descargar y elige esa.');return null;}
+    HPC=n;await idbPC('put',n);return n;}
+  catch(e){if(e&&e.name==='AbortError')return null;if(toast)toast('No se pudo abrir la carpeta ('+(e&&(e.message||e.name))+'). Se descarga en Descargas.');return 'descargas';}}
+function bajarHtml(nombre,html){var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));var el=document.createElement('a');el.href=u;el.download=nombre+'.html';document.body.appendChild(el);el.click();el.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);}
 async function subcarpetaPC(raiz,nombre){var n=normPC(nombre),mejor=null,dif=1e9;
   for await(var ent of raiz.values()){if(ent.kind!=='directory')continue;var m=normPC(ent.name);if(!m)continue;if(m===n)return ent;
     var tn=tokPC(nombre),tm=tokPC(ent.name),porPal=tn.length>1&&tm.length>1&&(tn.every(function(x){return tm.indexOf(x)>=0;})||tm.every(function(x){return tn.indexOf(x)>=0;}));
@@ -130,12 +137,13 @@ async function subcarpetaPC(raiz,nombre){var n=normPC(nombre),mejor=null,dif=1e9
 async function guardarActaPC(raiz,tipo,a){var ren=tipo==='ren';var base=await raiz.getDirectoryHandle(ren?'MENSAJEROS':'CLIENTES',{create:true});
   var quien=await subcarpetaPC(base,ren?a.mensajero:a.cliente);var html=await construirActa(tipo,a);var arch=nombreActa(tipo,a)+'.html';
   var fh=await quien.getFileHandle(arch,{create:true});var w=await fh.createWritable();await w.write(new Blob([html],{type:'text/html'}));await w.close();return base.name+' / '+quien.name+' / '+arch;}
-async function descargarActas(L,toast){var raiz=await carpetaPC(true,toast);
-  if(!raiz){if(!window.showDirectoryPicker&&L.length===1){var html=await construirActa(L[0].tipo,L[0].a);var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));var el=document.createElement('a');el.href=u;el.download=nombreActa(L[0].tipo,L[0].a)+'.html';document.body.appendChild(el);el.click();el.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);}return;}
-  var ok=0,ult='',err=0;for(var i=0;i<L.length;i++){try{ult=await guardarActaPC(raiz,L[i].tipo,L[i].a);ok++;}catch(e){err++;}}
-  toast(L.length===1&&ok?'Guardado en '+ult:ok+' acta'+(ok!==1?'s':'')+' guardada'+(ok!==1?'s':'')+' en la carpeta'+(err?' · '+err+' con error':''));}
+async function descargarActas(L,toast){var raiz=await carpetaPC(true,toast);if(!raiz)return;
+  if(raiz==='descargas'||!window.showDirectoryPicker){for(var k=0;k<L.length;k++){try{bajarHtml(nombreActa(L[k].tipo,L[k].a),await construirActa(L[k].tipo,L[k].a));}catch(e){}}return;}
+  toast('Guardando '+L.length+' acta'+(L.length!==1?'s':'')+'…');
+  var ok=0,ult='',err=0,msg='';for(var i=0;i<L.length;i++){try{ult=await guardarActaPC(raiz,L[i].tipo,L[i].a);ok++;}catch(e){err++;msg=e&&(e.message||e.name);}}
+  toast(L.length===1&&ok?'Guardado en '+ult:ok+' acta'+(ok!==1?'s':'')+' guardada'+(ok!==1?'s':'')+' en la carpeta'+(err?' · '+err+' con error: '+msg:''));}
 // Al emitir: si la carpeta ya tiene permiso, se guarda sola (sin preguntar).
-async function autoGuardarActa(tipo,a){try{var raiz=await carpetaPC(false);if(raiz)await guardarActaPC(raiz,tipo,a);}catch(e){}}
+async function autoGuardarActa(tipo,a){try{var raiz=await carpetaPC(false);if(raiz&&raiz!=='descargas')await guardarActaPC(raiz,tipo,a);}catch(e){}}
 function excelActa(tipo,a){var ex=A.exportToExcel;if(!ex)return;var F=a.detalle||[];ex(nombreActa(tipo,a),[{name:'Detalle',headers:['Código','Fecha','Cliente','Mensajero','Destinatario','Forma','Destino del pago','Monto'],rows:F.map(function(x){return [x.codigo,dmy(x.fecha),x.cliente||'',x.mensajero||'',x.destinatario||'',formaTxt(x),(DEST[destinoDe(x)]||[''])[0],valor(x)];})}]);}
 
 // ── UI (v2, 18-11-2026): misma línea visual del sistema (caja oscura oliva/oro), flujo en 3 pasos
