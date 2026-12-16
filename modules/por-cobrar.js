@@ -142,6 +142,12 @@ async function descargarActas(L,toast){var raiz=await carpetaPC(true,toast);if(!
   toast('Guardando '+L.length+' acta'+(L.length!==1?'s':'')+'…');
   var ok=0,ult='',err=0,msg='';for(var i=0;i<L.length;i++){try{ult=await guardarActaPC(raiz,L[i].tipo,L[i].a);ok++;}catch(e){err++;msg=e&&(e.message||e.name);}}
   toast(L.length===1&&ok?'Guardado en '+ult:ok+' acta'+(ok!==1?'s':'')+' guardada'+(ok!==1?'s':'')+' en la carpeta'+(err?' · '+err+' con error: '+msg:''));}
+// 16-12-2026: al emitir, el acta se guarda sí o sí en su carpeta. Si ya hay permiso no pregunta;
+// si no, pide la carpeta en ese mismo clic (y entonces el acta no se abre en otra pestaña: queda en la carpeta).
+async function carpetaParaEmitir(toast){if(!window.showDirectoryPicker)return {raiz:null,pidio:false};var hd=HPC;if(!hd){try{hd=await idbPC('get');HPC=hd;}catch(e){}}
+  if(hd){try{if((await hd.queryPermission({mode:'readwrite'}))==='granted')return {raiz:hd,pidio:false};}catch(e){}}
+  var r=await carpetaPC(true,toast);return {raiz:(r&&r!=='descargas')?r:null,pidio:true};}
+async function guardarSeguro(raiz,tipo,a){try{return ' · guardada en '+(await guardarActaPC(raiz,tipo,a));}catch(e){return ' · no se pudo guardar en la carpeta: '+(e&&(e.message||e.name));}}
 // Al emitir: si la carpeta ya tiene permiso, se guarda sola (sin preguntar).
 async function autoGuardarActa(tipo,a){try{var raiz=await carpetaPC(false);if(raiz&&raiz!=='descargas')await guardarActaPC(raiz,tipo,a);}catch(e){}}
 function excelActa(tipo,a){var ex=A.exportToExcel;if(!ex)return;var F=a.detalle||[];ex(nombreActa(tipo,a),[{name:'Detalle',headers:['Código','Fecha','Cliente','Mensajero','Destinatario','Forma','Destino del pago','Monto'],rows:F.map(function(x){return [x.codigo,dmy(x.fecha),x.cliente||'',x.mensajero||'',x.destinatario||'',formaTxt(x),(DEST[destinoDe(x)]||[''])[0],valor(x)];})}]);}
@@ -602,22 +608,22 @@ function PorCobrar(props){
   async function rendir(){var items=porRendir.filter(function(x){return x.mensajero===selMen&&sel[x.codigo];});if(!items.length){toast('Marca los paquetes que está rindiendo');return;}
     if(!formaRec){toast('Indica cómo lo entrega: efectivo o transferencia');return;}
     if(formaRec!==FORMA_SIN_RESPALDO&&!archivos.length){toast(formaRec==='Efectivo'?'Adjunta la foto del efectivo recibido':'Adjunta el comprobante de la transferencia');return;}
-    var esp=totMano(items),rec=recibido===''?esp:+String(recibido).replace(/\D/g,'');setBusy(true);var w=window.open('','_blank');
+    var esp=totMano(items),rec=recibido===''?esp:+String(recibido).replace(/\D/g,'');setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
     var r=await db.rpc('crear_rendicion_cobro',{p:{mensajero:selMen,codigos:items.map(function(x){return x.codigo;}),total_esperado:esp,monto_recibido:rec,forma_recibo:formaRec,nota:nota,detalle:items}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo registrar: '+r.error.message);return;}
     var g=await db.from('rendiciones_cobro').select('*').eq('id',r.data).single();
     if(g.data&&archivos.length){try{var cp=await subirComprobantes('ren',g.data,archivos);if(cp)g.data.comprobantes=cp;}catch(e){toast(e.message);}}
-    if(g.data){await verActa('ren',g.data,w);autoGuardarActa('ren',g.data);}
-    toast('Rendición '+(g.data&&g.data.numero)+' registrada');setSel({});setRecibido('');setNota('');setArchivos([]);setFormaRec('');setSelMen('');cargar();}
+    var dn='';if(g.data){if(w)await verActa('ren',g.data,w);dn=cf.raiz?await guardarSeguro(cf.raiz,'ren',g.data):' · no se guardó en la carpeta (puedes usar Descargar)';}
+    toast('Rendición '+(g.data&&g.data.numero)+' registrada'+dn);setSel({});setRecibido('');setNota('');setArchivos([]);setFormaRec('');setSelMen('');cargar();}
   async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo]&&!bloqueadoLiq(x);});if(!items.length){toast('Marca los paquetes a liquidar');return;}
     var total=tot(items),directo=tot(items.filter(function(x){return destinoDe(x)==='cliente';}));var dsc=+String(descM||'').replace(/\D/g,'')||0;
-    if(dsc>total-directo){toast('El descuento no puede ser mayor a lo que se le transfiere ('+money(total-directo)+')');return;}if(dsc&&!descC.trim()){toast('Escribe el concepto de la deuda que descuentas');return;}setBusy(true);var w=window.open('','_blank');
+    if(dsc>total-directo){toast('El descuento no puede ser mayor a lo que se le transfiere ('+money(total-directo)+')');return;}if(dsc&&!descC.trim()){toast('Escribe el concepto de la deuda que descuentas');return;}setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
     var r=await db.rpc('crear_liquidacion_cobro',{p:{cliente:selCli,desde:rg[0],hasta:rg[1],codigos:items.map(function(x){return x.codigo;}),total_cobrado:total,directo_cliente:directo,a_transferir:total-directo-dsc,nota:nota,detalle:items,descuento:dsc,descuento_concepto:descC.trim(),descuento_desde:dsc?descMes+'-01':'',descuento_hasta:dsc?finMes(descMes):''}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo emitir: '+r.error.message);return;}
     var g=await db.from('liquidaciones_cobro').select('*').eq('id',r.data).single();
     if(g.data&&archL.length){try{var cpl=await subirComprobantes('liq',g.data,archL);if(cpl)g.data.comprobantes=cpl;}catch(e){toast(e.message);}}setArchL([]);
-    if(g.data){await verActa('liq',g.data,w);autoGuardarActa('liq',g.data);}
-    toast('Liquidación '+(g.data&&g.data.numero)+' emitida');setSel({});setNota('');setDescM('');setDescC('');cargar();}
+    var dn='';if(g.data){if(w)await verActa('liq',g.data,w);dn=cf.raiz?await guardarSeguro(cf.raiz,'liq',g.data):' · no se guardó en la carpeta (puedes usar Descargar)';}
+    toast('Liquidación '+(g.data&&g.data.numero)+' emitida'+dn);setSel({});setNota('');setDescM('');setDescC('');cargar();}
   function pagar(l){setModal({tipo:'liq',a:l,pagar:true});}
   function eliminar(tipo,a){if(!window.confirm('Eliminar '+a.numero+'? Los paquetes vuelven a quedar pendientes.'))return;db.rpc('eliminar_acta_cobro',{p_tipo:tipo,p_id:a.id}).then(function(r){if(r.error){toast(r.error.message);return;}toast(a.numero+' eliminada');cargar();});}
   function toggle(c){var o=Object.assign({},sel);o[c]=!sel[c];setSel(o);}
