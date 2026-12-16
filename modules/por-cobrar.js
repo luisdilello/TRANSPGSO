@@ -203,6 +203,10 @@ function ModalEvidencia(p){var toast=p.toast;var _t=useState(p.tipo||'cobro'),ti
   var _n=useState(null),notas=_n[0],setNotas=_n[1];var _tx=useState(''),txt=_tx[0],setTxt=_tx[1];
   function recargarNotas(){cargarNotas([p.codigo]).then(function(o){setNotas(o[p.codigo]||[]);}).catch(function(){setNotas([]);});}
   useEffect(recargarNotas,[]);
+  var _rc=useState(null),rastro=_rc[0],setRastro=_rc[1];
+  useEffect(function(){Promise.all([db.from('rendiciones_cobro').select('numero,fecha,mensajero,forma_recibo,monto_recibido,total_esperado').contains('codigos',[p.codigo]).order('id'),
+    db.from('liquidaciones_cobro').select('numero,fecha,cliente,estado,pagada_fecha,desde,hasta').contains('codigos',[p.codigo]).order('id')]).then(function(rs){setRastro({ren:rs[0].data||[],liq:rs[1].data||[]});}).catch(function(){setRastro({ren:[],liq:[]});});},[]);
+  function fdm(s){return s?String(s).slice(8,10)+'-'+String(s).slice(5,7):'';}
   var yo=String((A.perfil&&A.perfil.nombre)||'').trim().toUpperCase();
   async function guardarNota(){var t=txt.trim();if(!t)return;setBusy(true);var r=await db.from('notas_cobro').insert({codigo:p.codigo,texto:t.slice(0,2000)});setBusy(false);
     if(r.error){toast('No se pudo guardar la nota: '+r.error.message);return;}setTxt('');toast('Nota guardada');recargarNotas();if(p.onCambio)p.onCambio();}
@@ -223,6 +227,15 @@ function ModalEvidencia(p){var toast=p.toast;var _t=useState(p.tipo||'cobro'),ti
         h('div',{style:{flex:1}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:1.3,lineHeight:1}},'Evidencia del paquete'),
           h('div',{style:{fontSize:12.5,fontWeight:700,color:K.sub,marginTop:4,fontFamily:'JetBrains Mono, monospace'}},p.codigo+(p.info?' · '+p.info:''))),
         h('button',{type:'button',onClick:function(){if(!busy)p.onClose();},style:{border:'none',background:'rgba(255,255,255,.08)',color:K.txt,width:32,height:32,borderRadius:10,cursor:'pointer',fontSize:18,fontWeight:900}},'×')),
+      rastro&&h('div',{style:{marginBottom:14,padding:'10px 12px',borderRadius:12,background:'rgba(0,0,0,.22)',border:'1px solid '+K.bd}},eti('Estado del cobro'),
+        rastro.ren.length===0?h('div',{style:{fontSize:12.5,fontWeight:700,color:K.ambar,marginTop:6}},'El mensajero aún no lo rinde.'):
+        rastro.ren.map(function(r){var desc=/descuento/i.test(r.forma_recibo||'');var l=lunes(String(r.fecha||'').slice(0,10));
+          return h('div',{key:r.numero,style:{marginTop:6,fontSize:12.5,fontWeight:700,lineHeight:1.5}},
+            h('span',{style:{fontFamily:'JetBrains Mono, monospace',color:K.oro}},r.numero),' · rendido el '+fdm(r.fecha)+' por '+tit(r.mensajero)+' · ',
+            h('b',{style:{color:desc?'#f7dd8c':K.txt}},r.forma_recibo||'Sin forma'),
+            desc&&h('div',{style:{marginTop:4,padding:'6px 10px',borderRadius:8,background:'rgba(232,199,102,.14)',color:'#f7dd8c',fontWeight:800}},'Descuento en su pago: se descuenta '+money(r.monto_recibido)+' en la semana del '+fdm(l)+' al '+fdm(addD(l,6))+'.'));}),
+        rastro.liq.map(function(q){return h('div',{key:q.numero,style:{marginTop:6,fontSize:12.5,fontWeight:700}},h('span',{style:{fontFamily:'JetBrains Mono, monospace',color:K.oro}},q.numero),' · liquidado a '+q.cliente+' ('+fdm(q.desde)+' al '+fdm(q.hasta)+') · ',
+          h('b',{style:{color:q.estado==='pagada'?K.verde:K.ambar}},q.estado==='pagada'?'Pagado al cliente '+fdm(q.pagada_fecha):'Pendiente de pago al cliente'));})),
       eti('¿Qué vas a adjuntar?'),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,margin:'8px 0 12px'}},Object.keys(TIPO_EV).map(function(k){var on=tipo===k;
         return h('button',{key:k,type:'button',onClick:function(){setTipo(k);},style:{textAlign:'left',padding:'10px 12px',borderRadius:12,cursor:'pointer',fontFamily:'inherit',border:'1px solid '+(on?'#e8c766':'rgba(255,255,255,.14)'),background:on?'rgba(232,199,102,.16)':'rgba(0,0,0,.2)',color:K.txt}},
