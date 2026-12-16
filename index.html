@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261215231943;
+window.__MODULES_VERSION=20261216094243;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -7488,14 +7488,11 @@ function RetiroMasivoRider(_ref_rm){
     try{
       if('BarcodeDetector' in window){
         var stream=await obtenerStreamCamara(1920,1080);
-        if(videoRef.current){
-          videoRef.current.srcObject=stream;
-          await videoRef.current.play();
-        }
+        stream=await adjuntarCamara(videoRef.current,stream,1920,1080);
         var det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf','data_matrix','pdf417']});
         var canvas=document.createElement('canvas');
         var timer=setInterval(async function(){
-          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState!==4) return;
+          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState<2) return;
           canvas.width=videoRef.current.videoWidth;
           canvas.height=videoRef.current.videoHeight;
           canvas.getContext('2d').drawImage(videoRef.current,0,0);
@@ -7561,7 +7558,7 @@ function RetiroMasivoRider(_ref_rm){
 
   function capturarFoto(){
     try{
-      if(!videoRef.current||videoRef.current.readyState!==4) return null;
+      if(!videoRef.current||videoRef.current.readyState<2) return null;
       var canvas=document.createElement('canvas');
       var MAXDIM=1280;
       var vw=videoRef.current.videoWidth,vh=videoRef.current.videoHeight;
@@ -8571,12 +8568,12 @@ function ColectaRider(_ref_cr){
   async function iniciarScannerColecta(){
     try{
       if('BarcodeDetector' in window){
-        const stream=await obtenerStreamCamara(1280,720);
-        if(videoRef.current){ videoRef.current.srcObject=stream; await videoRef.current.play(); }
+        let stream=await obtenerStreamCamara(1280,720);
+        stream=await adjuntarCamara(videoRef.current,stream,1280,720);
         const det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','data_matrix','pdf417']});
         const canvas=document.createElement('canvas');
         const timer=setInterval(async()=>{
-          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState!==4)return;
+          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState<2)return;
           canvas.width=videoRef.current.videoWidth; canvas.height=videoRef.current.videoHeight;
           canvas.getContext('2d').drawImage(videoRef.current,0,0);
           try{
@@ -9600,12 +9597,12 @@ function AsignacionRider(_ref_ar){
   async function iniciarScannerAsig(){
     try{
       if('BarcodeDetector' in window){
-        const stream=await obtenerStreamCamara(1280,720);
-        if(videoRef.current){ videoRef.current.srcObject=stream; await videoRef.current.play(); }
+        let stream=await obtenerStreamCamara(1280,720);
+        stream=await adjuntarCamara(videoRef.current,stream,1280,720);
         const det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','data_matrix','pdf417']});
         const canvas=document.createElement('canvas');
         const timer=setInterval(async()=>{
-          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState!==4)return;
+          if(procesandoRef.current||!videoRef.current||videoRef.current.readyState<2)return;
           canvas.width=videoRef.current.videoWidth; canvas.height=videoRef.current.videoHeight;
           canvas.getContext('2d').drawImage(videoRef.current,0,0);
           try{
@@ -10008,13 +10005,12 @@ async function iniciarScanner(){
   try{
     if('BarcodeDetector' in window){
       // Flujo nativo: manejamos stream manualmente
-      const stream = await obtenerStreamCamara(1280,720);
+      let stream = await obtenerStreamCamara(1280,720);
       if(videoRef.current){
-        videoRef.current.srcObject=stream;
-        await videoRef.current.play();
+        stream=await adjuntarCamara(videoRef.current,stream,1280,720);
         setScannerListo(true);
         iniciarNativo(stream);
-      }
+      } else { try{stream.getTracks().forEach(t=>t.stop());}catch(e){} }
     } else {
       // ZXing maneja el stream internamente
       setScannerListo(true);
@@ -10030,7 +10026,7 @@ function iniciarNativo(stream){
   const det = new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e','code_93','itf','data_matrix','pdf417']});
   const canvas = document.createElement('canvas');
   const timer = setInterval(async()=>{
-    if(procesandoRef.current||!videoRef.current||videoRef.current.readyState!==4)return;
+    if(procesandoRef.current||!videoRef.current||videoRef.current.readyState<2)return;
     canvas.width=videoRef.current.videoWidth;
     canvas.height=videoRef.current.videoHeight;
     canvas.getContext('2d').drawImage(videoRef.current,0,0);
@@ -11550,7 +11546,40 @@ function RetirosRider(_ref_rr){
 //     que de verdad quedó prendida.
 var __CAM_LINTERNA_KEY='transpgso_cam_linterna';
 function __esIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+// 16-12-2026: la cámara del escáner a veces no "agarraba" a la primera y había que cerrar y abrir.
+// Causas: (1) un stream anterior seguía vivo (efecto que se re-ejecuta antes de que llegue la cámara) y el
+// celular la daba por ocupada; (2) el video quedaba negro sin frames hasta reabrir. Ahora: se libera
+// cualquier cámara anterior antes de pedir otra, se reintenta si el celular dice que está ocupada, y si
+// en 2,5 s no llegan imágenes se reabre sola (lo que antes hacía el mensajero a mano).
+var __camActiva=null;
+function __liberarCamara(){try{if(__camActiva)__camActiva.getTracks().forEach(function(t){t.stop();});}catch(e){}__camActiva=null;}
 async function obtenerStreamCamara(ancho,alto,conAudio){
+  __liberarCamara();
+  var s=null;
+  try{s=await __obtenerStreamCamaraBase(ancho,alto,conAudio);}
+  catch(e){__liberarCamara();await new Promise(function(r){setTimeout(r,450);});
+    var base={};if(ancho)base.width={ideal:ancho};if(alto)base.height={ideal:alto};
+    s=await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:'environment'},base),audio:!!conAudio});}
+  var t=s&&s.getVideoTracks()[0];
+  if(t&&t.readyState==='ended'){try{s.getTracks().forEach(function(x){x.stop();});}catch(e){}s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:!!conAudio});}
+  __camActiva=s;return s;
+}
+// Conecta el stream al <video> y confirma que llegan imágenes; si no, reabre la cámara una vez.
+async function adjuntarCamara(video,stream,ancho,alto){
+  if(!video||!video.isConnected){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}return stream;}
+  async function conectar(st){video.muted=true;video.setAttribute('muted','');video.setAttribute('playsinline','');video.playsInline=true;video.autoplay=true;video.srcObject=st;
+    await new Promise(function(ok){if(video.readyState>=1)return ok();var t=setTimeout(ok,2500);video.onloadedmetadata=function(){clearTimeout(t);ok();};});
+    try{await video.play();}catch(e){await new Promise(function(r){setTimeout(r,250);});try{await video.play();}catch(e2){}}
+    var t0=Date.now();while(Date.now()-t0<2500){if(video.videoWidth>0&&video.readyState>=2)return true;await new Promise(function(r){setTimeout(r,120);});}
+    return false;}
+  if(await conectar(stream))return stream;
+  try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}
+  __camActiva=null;await new Promise(function(r){setTimeout(r,350);});
+  var base={};if(ancho)base.width={ideal:ancho};if(alto)base.height={ideal:alto};
+  var s2=await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:'environment'},base),audio:false});
+  __camActiva=s2;await conectar(s2);return s2;
+}
+async function __obtenerStreamCamaraBase(ancho,alto,conAudio){
   var base={};if(ancho)base.width={ideal:ancho};if(alto)base.height={ideal:alto};
   var id=null;try{id=localStorage.getItem(__CAM_LINTERNA_KEY);}catch(e){}
   // Si la última vez la cámara abierta no tenía flash, se busca la que sí tiene ANTES de abrir

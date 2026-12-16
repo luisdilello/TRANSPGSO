@@ -1413,6 +1413,32 @@ function CobrosClientesTab(_ref4){
     return db.from('cobros_cliente_estado').upsert(fila,{onConflict:'cliente,desde,hasta'}).select().single().then(function(r){
       if(r.error)throw r.error;setEstados(function(m){var x=Object.assign({},m);x[nombre]=r.data;return x;});return r.data;});
   }
+  // 16-12-2026: comprobante de pago del cliente en su tarjeta (subir, arrastrar o pegar con Ctrl+V). Bucket privado comprobantes-cobro.
+  var _cpb=React.useState({}),compBusy=_cpb[0],setCompBusy=_cpb[1];
+  function subirComprobantes(nombre,files){files=Array.prototype.filter.call(files||[],function(f){return f&&(/^image\//.test(f.type)||f.type==='application/pdf');});
+    if(!files.length){toast&&toast('Pega o elige una imagen o PDF del comprobante');return;}
+    setCompBusy(function(b){var x=Object.assign({},b);x[nombre]=true;return x;});
+    var base='cobro-cliente/'+String(nombre).replace(/[^A-Za-z0-9]+/g,'_')+'/'+periodo.desde+'_'+periodo.hasta+'/';
+    Promise.all(files.map(function(f,i){var ext=f.type==='application/pdf'?'pdf':(f.type.split('/')[1]||'png').replace('jpeg','jpg');var path=base+Date.now()+'_'+i+'.'+ext;
+      return db.storage.from('comprobantes-cobro').upload(path,f,{contentType:f.type,upsert:false}).then(function(r){if(r.error)throw r.error;return {path:path,tipo:f.type,nombre:f.name||('comprobante.'+ext),at:new Date().toISOString(),por:quienSoy()};});}))
+    .then(function(nuevos){var prev=((estados[nombre]||{}).comprobantes)||[];return guardarEstado(nombre,{comprobantes:prev.concat(nuevos)});})
+    .then(function(){toast&&toast('Comprobante guardado: '+nombre);},function(e){toast&&toast('No se pudo guardar el comprobante: '+(e.message||e));})
+    .then(function(){setCompBusy(function(b){var x=Object.assign({},b);delete x[nombre];return x;});});}
+  function verComprobante(c){var w=window.open('','_blank');db.storage.from('comprobantes-cobro').createSignedUrl(c.path,600).then(function(r){if(r.error||!r.data){if(w)w.close();toast&&toast('No se pudo abrir el comprobante');return;}if(w)w.location.href=r.data.signedUrl;else window.location.href=r.data.signedUrl;});}
+  function quitarComprobante(nombre,i){var prev=(((estados[nombre]||{}).comprobantes)||[]).slice();prev.splice(i,1);guardarEstado(nombre,{comprobantes:prev}).then(function(){toast&&toast('Comprobante quitado');},function(e){toast&&toast('Error: '+(e.message||e));});}
+  function slotComprobante(r){var lst=((estados[r.nombre]||{}).comprobantes)||[];var busy=!!compBusy[r.nombre];var idIn='cmpin-'+r.nombre.replace(/[^A-Za-z0-9]/g,'_');
+    return h('div',{tabIndex:0,title:'Haz clic aquí y pega con Ctrl+V, arrastra el archivo o elígelo',
+      onPaste:function(e){var it=(e.clipboardData&&e.clipboardData.files)||[];if(it.length){e.preventDefault();subirComprobantes(r.nombre,it);}},
+      onDragOver:function(e){e.preventDefault();},onDrop:function(e){e.preventDefault();subirComprobantes(r.nombre,e.dataTransfer.files);},
+      style:{border:'1.5px dashed '+(lst.length?'#2e9d5f':'rgba(200,168,75,.6)'),borderRadius:12,padding:'8px 10px',background:lst.length?'rgba(46,157,95,.06)':'rgba(200,168,75,.05)',outline:'none',display:'flex',flexDirection:'column',gap:6}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}},
+        h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:.8,textTransform:'uppercase',color:lst.length?'#2e7d4f':'var(--text-soft)'}},busy?'Subiendo…':(lst.length?'Comprobante de pago ('+lst.length+')':'Comprobante de pago')),
+        h('label',{htmlFor:idIn,style:{fontSize:11.5,fontWeight:800,color:'#8a6d1f',cursor:'pointer'}},'Cargar'),
+        h('input',{id:idIn,type:'file',accept:'image/*,application/pdf',multiple:true,style:{display:'none'},onChange:function(e){var f=e.target.files;subirComprobantes(r.nombre,f);e.target.value='';}})),
+      lst.length?lst.map(function(c,i){return h('div',{key:c.path,style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,fontSize:11.5}},
+          h('button',{type:'button',onClick:function(){verComprobante(c);},style:{background:'none',border:0,padding:0,color:'#2b5c8c',fontWeight:700,cursor:'pointer',textAlign:'left',fontFamily:'inherit',fontSize:11.5}},(c.tipo==='application/pdf'?'PDF':'Imagen')+' · '+new Date(c.at).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · '+(c.por||'')),
+          h('button',{type:'button',onClick:function(){quitarComprobante(r.nombre,i);},style:{background:'none',border:0,color:'#b03030',fontWeight:800,cursor:'pointer',fontSize:11,fontFamily:'inherit'}},'Quitar'));}):
+        h('div',{style:{fontSize:11.5,color:'var(--text-soft)'}},'Haz clic aquí y pega con Ctrl+V, arrastra la imagen o PDF, o usa Cargar.'));}
   function marcarPagado(nombre){
     var of=oficial[nombre];if(!of||of.error){toast&&toast('Espera a que termine el cálculo del cobro');return;}
     var es=estados[nombre]||{};setBusyCli(function(b){var x=Object.assign({},b);x[nombre]=true;return x;});
@@ -1838,6 +1864,7 @@ function CobrosClientesTab(_ref4){
               h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:11.5,fontWeight:800,marginTop:6,color:desc?'#2e7d4f':'var(--text-soft)'}},h('span',null,'A descontar en el cobro ('+nDesc+')'),h('span',{className:'mono'},desc?'−'+fmt(desc):'$0')));})(),
           h('div',{style:{flex:1}}),
           cajaTotal(r),
+          slotComprobante(r),
           h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
             h('button',{type:'button',className:'btn-futurista btn-f-gold',onClick:function(){abrirDetalleCobro(r);},style:{flex:'1 1 120px',padding:'9px 12px'}},'Detalle de cobro'),
             h('button',{type:'button',className:'btn-futurista btn-f-ghost',disabled:!!busyCli[r.nombre],onClick:function(){enviarWhatsApp(r.nombre);},style:{flex:'1 1 100px',padding:'9px 12px'}},(estados[r.nombre]||{}).enviado_at?'Reenviar WhatsApp':'WhatsApp'),
