@@ -95,11 +95,39 @@ async function estadosActuales(cods){var o={},liqs={};if(!cods||!cods.length)ret
   if(ids.length){var q=await db.from('liquidaciones_cobro').select('id,numero,estado,pagada_fecha').in('id',ids);(q.data||[]).forEach(function(l){liqs[l.id]=l;});}
   return {env:o,liqs:liqs};}
 async function verActa(tipo,a,w){w=w||window.open('','_blank');if(w){try{w.document.write('<p style="font-family:sans-serif;padding:30px;color:#555">Preparando acta…</p>');}catch(e){}}
+  var html=await construirActa(tipo,a);if(w&&!w.closed){w.document.open();w.document.write(html);w.document.close();}}
+async function construirActa(tipo,a){
   var c=[];try{c=await urlsComprobantes(a);}catch(e){}
   try{var evs=await cargarEvidencias(a.codigos||(a.detalle||[]).map(function(x){return x.codigo;}));var fl=[];Object.keys(evs).forEach(function(k){evs[k].forEach(function(e){fl.push(e);});});
-    if(tipo!=='ren')fl=fl.filter(function(e){return e.tipo==='pago';});var yaP={};c.forEach(function(x){yaP[x.path]=1;});fl=fl.filter(function(e){return e.tipo!=='rendicion'&&!yaP[e.path];});var fs=await firmarEvidencias(fl);c=c.concat(fs.map(function(e){return {path:e.path,url:e.url,tipo:e.mime,nombre:(TIPO_EV[e.tipo]?TIPO_EV[e.tipo][0]:'Evidencia')+' · '+e.codigo+' · '+(e.nombre||''),subido_por:e.subido_por,subido_at:e.created_at};}));}catch(e){}try{var ea=await estadosActuales(a.codigos||(a.detalle||[]).map(function(x){return x.codigo;}));a=Object.assign({},a,{_est:ea});}catch(e){}var html=htmlActa(tipo,a,c);if(w&&!w.closed){w.document.open();w.document.write(html);w.document.close();}}
+    if(tipo!=='ren')fl=fl.filter(function(e){return e.tipo==='pago';});var yaP={};c.forEach(function(x){yaP[x.path]=1;});fl=fl.filter(function(e){return e.tipo!=='rendicion'&&!yaP[e.path];});var fs=await firmarEvidencias(fl);c=c.concat(fs.map(function(e){return {path:e.path,url:e.url,tipo:e.mime,nombre:(TIPO_EV[e.tipo]?TIPO_EV[e.tipo][0]:'Evidencia')+' · '+e.codigo+' · '+(e.nombre||''),subido_por:e.subido_por,subido_at:e.created_at};}));}catch(e){}try{var ea=await estadosActuales(a.codigos||(a.detalle||[]).map(function(x){return x.codigo;}));a=Object.assign({},a,{_est:ea});}catch(e){}var html=htmlActa(tipo,a,c);return html;}
 // 24-11-2026: nombre del archivo con el cliente (liquidación) o el mensajero (rendición).
 function nombreActa(tipo,a){var quien=String((tipo==='ren'?a.mensajero:a.cliente)||'').trim().replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'_');return (tipo==='ren'?'Rendicion_':'Liquidacion_')+a.numero+(quien?'_'+quien:'');}
+// 16-12-2026: las actas se guardan en la carpeta LIQUIDACIONES PAQUETES POR COBRAR del PC:
+// liquidaciones (pago al cliente) en CLIENTES/<cliente>/ y rendiciones (cobro al mensajero) en MENSAJEROS/<mensajero>/.
+// El acceso a la carpeta se guarda en IndexedDB (transpgso_carpetas, clave 'porcobrar').
+function idbPC(modo,val){return new Promise(function(ok){try{var rq=indexedDB.open('transpgso_carpetas',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('h');};
+  rq.onsuccess=function(){try{var tx=rq.result.transaction('h',modo==='get'?'readonly':'readwrite');var st=tx.objectStore('h');if(modo==='get'){var g=st.get('porcobrar');g.onsuccess=function(){ok(g.result||null);};g.onerror=function(){ok(null);};}else{st.put(val,'porcobrar');tx.oncomplete=function(){ok(true);};tx.onerror=function(){ok(false);};}}catch(e){ok(null);}};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});}
+function normPC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(spa|ltda|limitada|sa|eirl)\b/g,'').replace(/[^a-z0-9]/g,'');}
+function tokPC(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(function(x){return x.length>=3&&['spa','ltda','limitada','eirl'].indexOf(x)<0;});}
+async function carpetaPCValida(hd){try{if(normPC(hd.name)==='liquidacionespaquetesporcobrar')return true;for await(var e of hd.values()){if(e.kind==='directory'&&/^(clientes|mensajeros)$/.test(normPC(e.name)))return true;}return false;}catch(e){return false;}}
+async function carpetaPC(pedir,toast){if(!window.showDirectoryPicker)return null;var hd=await idbPC('get');
+  if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted'&&pedir)pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted')return hd;}catch(e){}if(!pedir)return null;}
+  if(!pedir)return null;if(toast)toast('Elige la carpeta LIQUIDACIONES PAQUETES POR COBRAR (solo la primera vez)');
+  try{var n=await window.showDirectoryPicker({id:'por-cobrar',mode:'readwrite'});if(!(await carpetaPCValida(n))){if(toast)toast('Esa no es la carpeta LIQUIDACIONES PAQUETES POR COBRAR. Elige esa.');return null;}await idbPC('put',n);return n;}catch(e){return null;}}
+async function subcarpetaPC(raiz,nombre){var n=normPC(nombre),mejor=null,dif=1e9;
+  for await(var ent of raiz.values()){if(ent.kind!=='directory')continue;var m=normPC(ent.name);if(!m)continue;if(m===n)return ent;
+    var tn=tokPC(nombre),tm=tokPC(ent.name),porPal=tn.length>1&&tm.length>1&&(tn.every(function(x){return tm.indexOf(x)>=0;})||tm.every(function(x){return tn.indexOf(x)>=0;}));
+    if(porPal||(n.length>=6&&m.length>=6&&(m.indexOf(n)>=0||n.indexOf(m)>=0))){var d=Math.abs(m.length-n.length);if(d<dif){dif=d;mejor=ent;}}}
+  if(mejor)return mejor;var limpio=String(nombre||'Sin nombre').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim().toUpperCase();return await raiz.getDirectoryHandle(limpio,{create:true});}
+async function guardarActaPC(raiz,tipo,a){var ren=tipo==='ren';var base=await raiz.getDirectoryHandle(ren?'MENSAJEROS':'CLIENTES',{create:true});
+  var quien=await subcarpetaPC(base,ren?a.mensajero:a.cliente);var html=await construirActa(tipo,a);var arch=nombreActa(tipo,a)+'.html';
+  var fh=await quien.getFileHandle(arch,{create:true});var w=await fh.createWritable();await w.write(new Blob([html],{type:'text/html'}));await w.close();return base.name+' / '+quien.name+' / '+arch;}
+async function descargarActas(L,toast){var raiz=await carpetaPC(true,toast);
+  if(!raiz){if(!window.showDirectoryPicker&&L.length===1){var html=await construirActa(L[0].tipo,L[0].a);var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));var el=document.createElement('a');el.href=u;el.download=nombreActa(L[0].tipo,L[0].a)+'.html';document.body.appendChild(el);el.click();el.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);}return;}
+  var ok=0,ult='',err=0;for(var i=0;i<L.length;i++){try{ult=await guardarActaPC(raiz,L[i].tipo,L[i].a);ok++;}catch(e){err++;}}
+  toast(L.length===1&&ok?'Guardado en '+ult:ok+' acta'+(ok!==1?'s':'')+' guardada'+(ok!==1?'s':'')+' en la carpeta'+(err?' · '+err+' con error':''));}
+// Al emitir: si la carpeta ya tiene permiso, se guarda sola (sin preguntar).
+async function autoGuardarActa(tipo,a){try{var raiz=await carpetaPC(false);if(raiz)await guardarActaPC(raiz,tipo,a);}catch(e){}}
 function excelActa(tipo,a){var ex=A.exportToExcel;if(!ex)return;var F=a.detalle||[];ex(nombreActa(tipo,a),[{name:'Detalle',headers:['Código','Fecha','Cliente','Mensajero','Destinatario','Forma','Destino del pago','Monto'],rows:F.map(function(x){return [x.codigo,dmy(x.fecha),x.cliente||'',x.mensajero||'',x.destinatario||'',formaTxt(x),(DEST[destinoDe(x)]||[''])[0],valor(x)];})}]);}
 
 // ── UI (v2, 18-11-2026): misma línea visual del sistema (caja oscura oliva/oro), flujo en 3 pasos
@@ -561,7 +589,7 @@ function PorCobrar(props){
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo registrar: '+r.error.message);return;}
     var g=await db.from('rendiciones_cobro').select('*').eq('id',r.data).single();
     if(g.data&&archivos.length){try{var cp=await subirComprobantes('ren',g.data,archivos);if(cp)g.data.comprobantes=cp;}catch(e){toast(e.message);}}
-    if(g.data)await verActa('ren',g.data,w);
+    if(g.data){await verActa('ren',g.data,w);autoGuardarActa('ren',g.data);}
     toast('Rendición '+(g.data&&g.data.numero)+' registrada');setSel({});setRecibido('');setNota('');setArchivos([]);setSelMen('');cargar();}
   async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo];});if(!items.length){toast('Marca los paquetes a liquidar');return;}
     var total=tot(items),directo=tot(items.filter(function(x){return destinoDe(x)==='cliente';}));setBusy(true);var w=window.open('','_blank');
@@ -569,7 +597,7 @@ function PorCobrar(props){
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo emitir: '+r.error.message);return;}
     var g=await db.from('liquidaciones_cobro').select('*').eq('id',r.data).single();
     if(g.data&&archL.length){try{var cpl=await subirComprobantes('liq',g.data,archL);if(cpl)g.data.comprobantes=cpl;}catch(e){toast(e.message);}}setArchL([]);
-    if(g.data)await verActa('liq',g.data,w);
+    if(g.data){await verActa('liq',g.data,w);autoGuardarActa('liq',g.data);}
     toast('Liquidación '+(g.data&&g.data.numero)+' emitida');setSel({});setNota('');cargar();}
   function pagar(l){setModal({tipo:'liq',a:l,pagar:true});}
   function eliminar(tipo,a){if(!window.confirm('Eliminar '+a.numero+'? Los paquetes vuelven a quedar pendientes.'))return;db.rpc('eliminar_acta_cobro',{p_tipo:tipo,p_id:a.id}).then(function(r){if(r.error){toast(r.error.message);return;}toast(a.numero+' eliminada');cargar();});}
@@ -723,7 +751,7 @@ function PorCobrar(props){
       h('div',{style:{flex:1,minWidth:200}},h('div',{style:{fontWeight:800,fontSize:13.5}},liq?a.cliente:tit(a.mensajero)),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},plural((a.codigos||[]).length,'paquete')+' · '+dmy(a.fecha)+(liq?' · período '+dmy(a.desde)+' al '+dmy(a.hasta):(a.forma_recibo?' · '+a.forma_recibo:'')))),
       h('div',{style:{fontFamily:'Bebas Neue',fontSize:22}},money(liq?a.a_transferir:a.monto_recibido)),
       liq&&(a.estado==='pagada'?pill('Pagada '+dmy(a.pagada_fecha),K.verde):pill('Por pagar',K.ambar)),
-      boton('Ver / PDF',function(){verActa(liq?'liq':'ren',a);},'prim'),boton('Comprobantes'+((a.comprobantes||[]).length?' ('+a.comprobantes.length+')':''),function(){setModal({tipo:liq?'liq':'ren',a:a});}),boton('Excel',function(){excelActa(liq?'liq':'ren',a);}),
+      boton('Ver / PDF',function(){verActa(liq?'liq':'ren',a);},'prim'),boton('Comprobantes'+((a.comprobantes||[]).length?' ('+a.comprobantes.length+')':''),function(){setModal({tipo:liq?'liq':'ren',a:a});}),boton('Excel',function(){excelActa(liq?'liq':'ren',a);}),boton('Descargar',function(){descargarActas([{tipo:liq?'liq':'ren',a:a}],toast);}),
       liq&&a.estado!=='pagada'&&boton('Registrar pago',function(){pagar(a);}),
       esLuis()&&!(liq&&a.estado==='pagada')&&boton('Eliminar',function(){eliminar(liq?'liquidacion':'rendicion',a);},'peligro'));};
     cuerpo=h('div',{style:{display:'flex',flexDirection:'column',gap:14}},
@@ -731,7 +759,8 @@ function PorCobrar(props){
           h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1.3,flex:1}},'Informe de ',h('span',{style:{color:K.oro}},MESES[+mes.slice(5,7)-1]+' '+mes.slice(0,4))),
           h('input',{type:'month',value:mes,onChange:function(e){setMes(e.target.value);},style:Object.assign({},inp,{width:170,padding:'8px 10px',colorScheme:'dark'})}),
           boton('Descargar Excel del mes',function(){var ex=A.exportToExcel;if(!ex)return;ex('Por_cobrar_'+mes,[{name:'Rendiciones',headers:['Número','Fecha','Mensajero','Paquetes','A rendir','Recibido','Diferencia','Forma','Recibió'],rows:rensMes.map(function(r){return [r.numero,dmy(r.fecha),r.mensajero,(r.codigos||[]).length,+r.total_esperado,+r.monto_recibido,(+r.monto_recibido)-(+r.total_esperado),r.forma_recibo||'',r.recibido_por||''];})},
-            {name:'Liquidaciones',headers:['Número','Fecha','Cliente','Desde','Hasta','Paquetes','Cobrado','Directo al cliente','A transferir','Estado','Pagada','Referencia'],rows:liqMes.map(function(l){return [l.numero,dmy(l.fecha),l.cliente,dmy(l.desde),dmy(l.hasta),(l.codigos||[]).length,+l.total_cobrado,+l.directo_cliente,+l.a_transferir,l.estado,l.pagada_fecha?dmy(l.pagada_fecha):'',l.pagada_ref||''];})}]);},'prim')),
+            {name:'Liquidaciones',headers:['Número','Fecha','Cliente','Desde','Hasta','Paquetes','Cobrado','Directo al cliente','A transferir','Estado','Pagada','Referencia'],rows:liqMes.map(function(l){return [l.numero,dmy(l.fecha),l.cliente,dmy(l.desde),dmy(l.hasta),(l.codigos||[]).length,+l.total_cobrado,+l.directo_cliente,+l.a_transferir,l.estado,l.pagada_fecha?dmy(l.pagada_fecha):'',l.pagada_ref||''];})}]);},'prim'),
+          boton('Descargar actas del mes',function(){var L=rensMes.map(function(r){return {tipo:'ren',a:r};}).concat(liqMes.map(function(l){return {tipo:'liq',a:l};}));if(!L.length){toast('No hay actas en este mes');return;}descargarActas(L,toast);},null,!(rensMes.length+liqMes.length))),
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:10}},
           kpi('Rendido por mensajeros',money(sumR),plural(rensMes.length,'acta')+' de rendición','#f7dd8c'),
           kpi('Liquidado a clientes',money(sumL),plural(liqMes.length,'liquidación','liquidaciones')),
