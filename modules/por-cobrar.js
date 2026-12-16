@@ -121,13 +121,13 @@ async function carpetaPCValida(hd){try{if(normPC(hd.name)==='liquidacionespaquet
 // El acceso guardado se lee al cargar el módulo, para que al hacer clic el selector de carpeta se abra
 // sin esperas (Chrome exige que se abra justo después del clic; si no, falla en silencio).
 var HPC=null;try{idbPC('get').then(function(h){HPC=h||null;});}catch(e){}
-async function carpetaPC(pedir,toast){if(!window.showDirectoryPicker)return null;var hd=HPC;
+async function carpetaPC(pedir,toast){if(!window.showDirectoryPicker){if(pedir&&toast)toast('Este navegador no permite elegir carpeta: se descarga en Descargas');return pedir?'descargas':null;}var hd=HPC;
   if(hd){try{var pm=await hd.queryPermission({mode:'readwrite'});if(pm!=='granted'&&pedir)pm=await hd.requestPermission({mode:'readwrite'});if(pm==='granted')return hd;}catch(e){}if(!pedir)return null;}
   if(!pedir)return null;
   try{var n=await window.showDirectoryPicker({id:'porcobrar',mode:'readwrite'});
     if(!(await carpetaPCValida(n))){if(toast)toast('Esa no es la carpeta LIQUIDACIONES PAQUETES POR COBRAR. Vuelve a apretar Descargar y elige esa.');return null;}
     HPC=n;await idbPC('put',n);return n;}
-  catch(e){if(e&&e.name==='AbortError')return null;if(toast)toast('No se pudo abrir la carpeta ('+(e&&(e.message||e.name))+'). Se descarga en Descargas.');return 'descargas';}}
+  catch(e){if(e&&e.name==='AbortError'){if(toast)toast('No se eligió carpeta: no se guardó nada');return null;}if(toast)toast('No se pudo abrir la carpeta ('+(e&&(e.message||e.name))+'). Se descarga en Descargas.');return 'descargas';}}
 function bajarHtml(nombre,html){var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));var el=document.createElement('a');el.href=u;el.download=nombre+'.html';document.body.appendChild(el);el.click();el.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);}
 async function subcarpetaPC(raiz,nombre){var n=normPC(nombre),mejor=null,dif=1e9;
   for await(var ent of raiz.values()){if(ent.kind!=='directory')continue;var m=normPC(ent.name);if(!m)continue;if(m===n)return ent;
