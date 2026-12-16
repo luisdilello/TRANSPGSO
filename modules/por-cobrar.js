@@ -101,7 +101,12 @@ async function construirActa(tipo,a){
   try{var evs=await cargarEvidencias(a.codigos||(a.detalle||[]).map(function(x){return x.codigo;}));var fl=[];Object.keys(evs).forEach(function(k){evs[k].forEach(function(e){fl.push(e);});});
     if(tipo!=='ren')fl=fl.filter(function(e){return e.tipo==='pago';});var yaP={};c.forEach(function(x){yaP[x.path]=1;});fl=fl.filter(function(e){return e.tipo!=='rendicion'&&!yaP[e.path];});var fs=await firmarEvidencias(fl);c=c.concat(fs.map(function(e){return {path:e.path,url:e.url,tipo:e.mime,nombre:(TIPO_EV[e.tipo]?TIPO_EV[e.tipo][0]:'Evidencia')+' · '+e.codigo+' · '+(e.nombre||''),subido_por:e.subido_por,subido_at:e.created_at};}));}catch(e){}try{var ea=await estadosActuales(a.codigos||(a.detalle||[]).map(function(x){return x.codigo;}));a=Object.assign({},a,{_est:ea});}catch(e){}var html=htmlActa(tipo,a,c);return html;}
 // 24-11-2026: nombre del archivo con el cliente (liquidación) o el mensajero (rendición).
-function nombreActa(tipo,a){var quien=String((tipo==='ren'?a.mensajero:a.cliente)||'').trim().replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'_');return (tipo==='ren'?'Rendicion_':'Liquidacion_')+a.numero+(quien?'_'+quien:'');}
+function nombreActa(tipo,a){var ren=tipo==='ren';var quien=String((ren?a.mensajero:a.cliente)||'').trim();
+  // 16-12-2026: el nombre dice código(s) de paquete, monto y fecha para encontrarlo sin abrirlo.
+  var cods=(a.codigos&&a.codigos.length?a.codigos:(a.detalle||[]).map(function(x){return x.codigo;})).filter(Boolean);
+  var cTxt=cods.slice(0,4).join(' ')+(cods.length>4?' y '+(cods.length-4)+' mas':'');
+  var monto='$'+Math.round(+(ren?a.monto_recibido:a.a_transferir)||0).toLocaleString('es-CL');var f=String(a.fecha||'').slice(0,10);var fd=f?f.slice(8,10)+'-'+f.slice(5,7)+'-'+f.slice(0,4):'';
+  return [(ren?'Rendicion':'Liquidacion'),a.numero,quien.toUpperCase(),monto,fd,cTxt].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim();}
 // 16-12-2026: las actas se guardan en la carpeta LIQUIDACIONES PAQUETES POR COBRAR del PC:
 // liquidaciones (pago al cliente) en CLIENTES/<cliente>/ y rendiciones (cobro al mensajero) en MENSAJEROS/<mensajero>/.
 // El acceso a la carpeta se guarda en IndexedDB (transpgso_carpetas, clave 'porcobrar').
