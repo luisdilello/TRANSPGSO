@@ -23,7 +23,9 @@ function destinoDe(x){return x.cobro_destino||'mensajero';}
 // 24-11-2026: solo Luis (superadmin) puede liquidar envíos cuyo dinero aún tiene el mensajero; solo él elimina actas o quita comprobantes.
 // 03-12-2026: Luis pidió que Yohana tenga todos los accesos de esta sección (solo ellos dos entran).
 function esLuis(){var p=A.perfil||{};return !!(p.esSuperAdmin||String(p.nombre||'').toUpperCase().trim()==='YOHANA VIVAS');}
-function bloqueadoLiq(x){return !esLuis()&&!x.rendicion_id&&destinoDe(x)==='mensajero';}
+// 16-12-2026: nadie (ni Luis) liquida dinero que el mensajero aún no rinde.
+function bloqueadoLiq(x){return !x.rendicion_id&&destinoDe(x)==='mensajero';}
+var FORMA_SIN_RESPALDO='Descuento en su pago';
 function formaTxt(x){return x.cobro_forma==='transferencia'?'Transferencia':x.cobro_forma==='efectivo'?'Efectivo':'Sin informar';}
 function valor(x){return +(x.cobro_monto||x.monto)||0;}
 // Lo que el mensajero tiene que entregar en mano (las transferencias a TransPgso o al cliente solo se verifican).
@@ -559,7 +561,7 @@ function PorCobrar(props){
   var _t=useState('rendir'),tab=_t[0],setTab=_t[1];var _p=useState(null),pend=_p[0],setPend=_p[1];
   var _r=useState(null),rens=_r[0],setRens=_r[1];var _l=useState(null),liqs=_l[0],setLiqs=_l[1];
   var _sm=useState(''),selMen=_sm[0],setSelMen=_sm[1];var _sc=useState(''),selCli=_sc[0],setSelCli=_sc[1];
-  var _sel=useState({}),sel=_sel[0],setSel=_sel[1];var _rec=useState(''),recibido=_rec[0],setRecibido=_rec[1];var _fr=useState('Efectivo'),formaRec=_fr[0],setFormaRec=_fr[1];var _nt=useState(''),nota=_nt[0],setNota=_nt[1];var _fa=useState([]),archivos=_fa[0],setArchivos=_fa[1];var _md=useState(null),modal=_md[0],setModal=_md[1];
+  var _sel=useState({}),sel=_sel[0],setSel=_sel[1];var _rec=useState(''),recibido=_rec[0],setRecibido=_rec[1];var _fr=useState(''),formaRec=_fr[0],setFormaRec=_fr[1];var _nt=useState(''),nota=_nt[0],setNota=_nt[1];var _fa=useState([]),archivos=_fa[0],setArchivos=_fa[1];var _md=useState(null),modal=_md[0],setModal=_md[1];
   var _ev=useState({}),evi=_ev[0],setEvi=_ev[1];var _nt=useState({}),nts=_nt[0],setNts=_nt[1];var _me=useState(null),modalEv=_me[0],setModalEv=_me[1];var _al=useState([]),archL=_al[0],setArchL=_al[1];
   var _per=useState('semana_ant'),per=_per[0],setPer=_per[1];var _busy=useState(false),busy=_busy[0],setBusy=_busy[1];var _mes=useState(hoyCL().slice(0,7)),mes=_mes[0],setMes=_mes[1];
   function cargar(){db.rpc('por_cobrar_pendientes',{p_desde:'2026-11-01'}).then(function(r){if(r.error){toast('No se pudo cargar: '+r.error.message);setPend([]);return;}setPend(r.data||[]);cargarEvidencias((r.data||[]).map(function(x){return x.codigo;})).then(setEvi).catch(function(){});cargarNotas((r.data||[]).map(function(x){return x.codigo;})).then(setNts).catch(function(){});});
@@ -589,14 +591,16 @@ function PorCobrar(props){
   useEffect(function(){if(pend&&tab==='rendir'&&(!selMen||!porMen.some(function(m){return m.men===selMen;}))){if(porMen[0])elegirMen(porMen[0].men);else setSelMen('');}},[pend]);
 
   async function rendir(){var items=porRendir.filter(function(x){return x.mensajero===selMen&&sel[x.codigo];});if(!items.length){toast('Marca los paquetes que está rindiendo');return;}
+    if(!formaRec){toast('Indica cómo lo entrega: efectivo o transferencia');return;}
+    if(formaRec!==FORMA_SIN_RESPALDO&&!archivos.length){toast(formaRec==='Efectivo'?'Adjunta la foto del efectivo recibido':'Adjunta el comprobante de la transferencia');return;}
     var esp=totMano(items),rec=recibido===''?esp:+String(recibido).replace(/\D/g,'');setBusy(true);var w=window.open('','_blank');
     var r=await db.rpc('crear_rendicion_cobro',{p:{mensajero:selMen,codigos:items.map(function(x){return x.codigo;}),total_esperado:esp,monto_recibido:rec,forma_recibo:formaRec,nota:nota,detalle:items}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo registrar: '+r.error.message);return;}
     var g=await db.from('rendiciones_cobro').select('*').eq('id',r.data).single();
     if(g.data&&archivos.length){try{var cp=await subirComprobantes('ren',g.data,archivos);if(cp)g.data.comprobantes=cp;}catch(e){toast(e.message);}}
     if(g.data){await verActa('ren',g.data,w);autoGuardarActa('ren',g.data);}
-    toast('Rendición '+(g.data&&g.data.numero)+' registrada');setSel({});setRecibido('');setNota('');setArchivos([]);setSelMen('');cargar();}
-  async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo];});if(!items.length){toast('Marca los paquetes a liquidar');return;}
+    toast('Rendición '+(g.data&&g.data.numero)+' registrada');setSel({});setRecibido('');setNota('');setArchivos([]);setFormaRec('');setSelMen('');cargar();}
+  async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo]&&!bloqueadoLiq(x);});if(!items.length){toast('Marca los paquetes a liquidar');return;}
     var total=tot(items),directo=tot(items.filter(function(x){return destinoDe(x)==='cliente';}));setBusy(true);var w=window.open('','_blank');
     var r=await db.rpc('crear_liquidacion_cobro',{p:{cliente:selCli,desde:rg[0],hasta:rg[1],codigos:items.map(function(x){return x.codigo;}),total_cobrado:total,directo_cliente:directo,a_transferir:total-directo,nota:nota,detalle:items}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo emitir: '+r.error.message);return;}
@@ -670,17 +674,17 @@ function PorCobrar(props){
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(290px,1fr))',gap:12}},
           h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Monto recibido'),h('input',{value:recibido===''?'':Number(recibido).toLocaleString('es-CL'),placeholder:money(esp),inputMode:'numeric',onChange:function(e){setRecibido(e.target.value.replace(/\D/g,''));},style:Object.assign({},inp,{fontSize:18,fontFamily:'Bebas Neue',letterSpacing:1})}),
             h('span',{style:{fontSize:11.5,color:K.dim,fontWeight:700}},'Déjalo vacío si entregó exacto')),
-          h('div',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Cómo lo entrega'),h('div',{className:'pc-seg',style:{display:'flex',gap:6,flexWrap:'wrap'}},[['Efectivo','Efectivo'],['Transferencia a TransPgso','Transf. a TransPgso'],['Transferencia directa al cliente','Pagó directo al cliente'],['Descuento en su pago','Desc. en su pago']].map(function(o){var on=formaRec===o[0];
+          h('div',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Cómo lo entrega (obligatorio)'),h('div',{className:'pc-seg',style:{display:'flex',gap:6,flexWrap:'wrap'}},[['Efectivo','Efectivo'],['Transferencia a TransPgso','Transf. a TransPgso'],['Transferencia directa al cliente','Pagó directo al cliente'],['Descuento en su pago','Desc. en su pago']].map(function(o){var on=formaRec===o[0];
             return h('button',{key:o[0],type:'button',onClick:function(){setFormaRec(o[0]);},style:{padding:'10px 8px',borderRadius:10,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit',border:'1px solid '+(on?'#e8c766':'rgba(255,255,255,.14)'),background:on?'rgba(232,199,102,.18)':'rgba(0,0,0,.2)',color:on?'#f7dd8c':K.sub}},o[1]);}))),
           h('label',{style:{display:'flex',flexDirection:'column',gap:6,gridColumn:'1 / -1'}},eti('Observación (opcional)'),h('input',{value:nota,onChange:function(e){setNota(e.target.value);},placeholder:'Ej: faltó un billete, lo trae mañana',style:inp}))),
-        h('div',{style:{marginTop:12}},eti(formaRec==='Transferencia directa al cliente'?'Comprobante del pago al cliente (opcional)':formaRec==='Transferencia a TransPgso'?'Comprobante de la transferencia del mensajero (opcional)':'Respaldo (opcional)'),h(SelectorArchivos,{archivos:archivos,setArchivos:setArchivos,texto:formaRec==='Transferencia directa al cliente'?'Adjunta la transferencia que el mensajero hizo directo al vendedor':formaRec==='Transferencia a TransPgso'?'Adjunta la transferencia que el mensajero hizo a TransPgso':'Foto del efectivo recibido u otro respaldo'}),
+        h('div',{style:{marginTop:12}},eti(formaRec==='Transferencia directa al cliente'?'Comprobante del pago al cliente (obligatorio)':formaRec==='Transferencia a TransPgso'?'Comprobante de la transferencia del mensajero (obligatorio)':formaRec==='Efectivo'?'Foto del efectivo recibido (obligatorio)':formaRec===FORMA_SIN_RESPALDO?'Respaldo (opcional)':'Respaldo (obligatorio)'),h(SelectorArchivos,{archivos:archivos,setArchivos:setArchivos,texto:formaRec==='Transferencia directa al cliente'?'Adjunta la transferencia que el mensajero hizo directo al vendedor':formaRec==='Transferencia a TransPgso'?'Adjunta la transferencia que el mensajero hizo a TransPgso':'Foto del efectivo recibido u otro respaldo'}),
           h('div',{style:{fontSize:11.5,color:K.dim,marginTop:6,fontWeight:700}},formaRec==='Transferencia directa al cliente'?'Estos paquetes quedan como pagados directo al cliente y no se le vuelven a transferir en la liquidación.':'El comprobante del pago de TransPgso al cliente se adjunta después, en el paso Liquidar.')),
         // Paso c: emitir
         h('div',{style:{marginTop:16,padding:'14px 16px',borderRadius:14,background:'rgba(0,0,0,.25)',border:'1px solid '+K.bdOro,display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}},
           h('div',null,eti('Recibes'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:36,lineHeight:1,color:'#f7dd8c'}},money(rec))),
           h('div',{style:{flex:1,minWidth:160}},!selI.length?h('span',{style:{color:K.ambar,fontWeight:800,fontSize:13}},'Marca al menos un paquete'):dif===0?h('span',{style:{color:K.verde,fontWeight:800,fontSize:13.5}},'✓ Cuadra con '+plural(selI.length,'paquete')):
             h('span',{style:{color:dif<0?K.rojo:K.verde,fontWeight:800,fontSize:13.5}},(dif<0?'Faltan ':'Sobran ')+money(Math.abs(dif))+' · quedará anotado en el acta')),
-          boton(busy?'Registrando…':'Registrar y emitir acta',rendir,'prim',busy||!selI.length,{padding:'13px 22px',fontSize:14.5})));}
+          boton(busy?'Registrando…':(!formaRec?'Elige cómo lo entrega':(formaRec!==FORMA_SIN_RESPALDO&&!archivos.length)?'Falta el respaldo':'Registrar y emitir acta'),rendir,'prim',busy||!selI.length||!formaRec||(formaRec!==FORMA_SIN_RESPALDO&&!archivos.length),{padding:'13px 22px',fontSize:14.5})));}
     cuerpo=h('div',{className:'pc-md'},lista,detalle);}
   // ── PASO 2: liquidación al cliente ──
   else if(tab==='conciliar'&&ccPuede()){cuerpo=h(ConciliarCobros,{rens:rens,liqs:liqs,toast:toast});}
@@ -700,7 +704,7 @@ function PorCobrar(props){
           h('b',{style:{fontSize:13}},money(l.a_transferir)),boton('Registrar pago',function(){pagar(l);},null,false,{padding:'5px 9px',fontSize:11.5}));}))));
     var detalleC;
     if(!c)detalleC=caja({padding:'40px 20px',textAlign:'center'},h('div',{style:{color:K.sub,fontWeight:700}},porCli.length?'Elige un cliente de la lista.':'Cuando haya cobros entregados aparecerán aquí.'));
-    else{var itemsC=porLiquidar.filter(function(x){return x.cliente===selCli;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;});var selL=itemsC.filter(function(x){return sel[x.codigo];});
+    else{var itemsC=porLiquidar.filter(function(x){return x.cliente===selCli;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;});var selL=itemsC.filter(function(x){return sel[x.codigo]&&!bloqueadoLiq(x);});
       var totL=tot(selL),dirL=tot(selL.filter(function(x){return destinoDe(x)==='cliente';}));var sinRen=selL.filter(function(x){return !x.rendicion_id&&destinoDe(x)==='mensajero';}).length;var todosC=itemsC.length&&selL.length===itemsC.length;
       detalleC=caja({padding:'16px 18px'},
         h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBottom:12,borderBottom:'1px solid '+K.bd}},avatar(c.cli,'#e8c766'),
@@ -713,23 +717,23 @@ function PorCobrar(props){
         // 24-11-2026: lista agrupada por dónde está el dinero, para que sea claro qué se paga.
         (function(){var rgP=rangoPer();var dondeDe=function(x){return destinoDe(x)==='cliente'?'cliente':(x.rendicion_id||destinoDe(x)==='transpgso')?'tp':'men';};
           var GR=[['tp','Dinero en TransPgso · listo para transferir','El mensajero ya nos rindió este dinero.',K.azul],
-                  ['men','Aún lo tiene el mensajero','Todavía no nos rinde. Si lo incluyes, le pagas al cliente antes de recibirlo.',K.ambar],
+                  ['men','Aún lo tiene el mensajero','Todavía no nos rinde.',K.ambar],
                   ['cliente','El cliente ya lo recibió directo','El destinatario le pagó directo al cliente. Se incluye solo para dejar registro: no se transfiere.',K.verde]];
           return h('div',null,
             h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,margin:'16px 0 4px',flexWrap:'wrap'}},
               h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'B'),h('b',{style:{fontSize:13.5}},'Marca los envíos que entran en esta liquidación'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selL.length+' de '+itemsC.length+' marcados')),
               h('button',{type:'button',onClick:function(){var o={};itemsC.forEach(function(x){o[x.codigo]=!todosC&&!bloqueadoLiq(x);});setSel(o);},style:{background:'none',border:'none',color:K.oro,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},todosC?'Desmarcar todos':'Marcar todos')),
             h('div',{style:{fontSize:12,color:K.sub,fontWeight:600,marginBottom:10}},'El período de arriba marca solo los envíos de esas fechas. Puedes marcar o desmarcar cualquiera tocándolo.'),
-            GR.map(function(g){var its=itemsC.filter(function(x){return dondeDe(x)===g[0];});if(!its.length)return null;var marc=its.filter(function(x){return sel[x.codigo];});var todosG=marc.length===its.length;var lock=g[0]==='men'&&!esLuis();
+            GR.map(function(g){var its=itemsC.filter(function(x){return dondeDe(x)===g[0];});if(!its.length)return null;var marc=its.filter(function(x){return sel[x.codigo];});var todosG=marc.length===its.length;var lock=g[0]==='men';
               return h('div',{key:g[0],style:{marginBottom:12,borderRadius:14,border:'1px solid '+g[3]+'44',background:'rgba(0,0,0,.14)',overflow:'hidden'}},
                 h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',padding:'10px 12px',borderBottom:'1px solid '+g[3]+'33',background:g[3]+'14'}},
                   h('span',{style:{width:10,height:10,borderRadius:'50%',background:g[3],flexShrink:0}}),
-                  h('div',{style:{flex:1,minWidth:200}},h('div',{style:{fontWeight:900,fontSize:13.5,color:g[3]}},g[1]+' · '+plural(its.length,'envío')),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},lock?'Bloqueado: solo Luis puede liquidar dinero que el mensajero aún no rinde. Primero hay que recibir la rendición en el paso 1.':g[2])),
+                  h('div',{style:{flex:1,minWidth:200}},h('div',{style:{fontWeight:900,fontSize:13.5,color:g[3]}},g[1]+' · '+plural(its.length,'envío')),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},lock?'Solo informativo: no se puede liquidar. Primero Yohana debe recibir la rendición del mensajero (efectivo o transferencia, con su respaldo).':g[2])),
                   h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,lineHeight:1}},money(tot(its))),h('div',{style:{fontSize:11,color:K.sub,fontWeight:700}},marc.length+' marcados')),
                   lock?h('span',{style:{fontSize:11.5,fontWeight:900,color:g[3],border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px'}},'Bloqueado'):h('button',{type:'button',onClick:function(){var o=Object.assign({},sel);its.forEach(function(x){o[x.codigo]=!todosG;});setSel(o);},style:{background:'none',border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px',color:g[3],fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},todosG?'Quitar todos':'Marcar todos')),
                 h('div',{style:{display:'flex',flexDirection:'column',gap:3,padding:6}},its.map(function(x){var on=!!sel[x.codigo];var fuera=x.fecha<rgP[0]||x.fecha>rgP[1];
                   return h('div',{key:x.codigo,className:'pc-it pc-fila',onClick:function(){if(lock)return;toggle(x.codigo);},style:{padding:'9px 11px',borderRadius:10,cursor:lock?'not-allowed':'pointer',background:on?K.filaOn:K.fila,border:'1px solid '+(on?'rgba(232,199,102,.4)':'transparent')}},
-                    lock?h('div',{title:'Solo Luis',style:{width:20,height:20,borderRadius:6,display:'grid',placeItems:'center',border:'1.5px dashed rgba(255,255,255,.3)',color:K.dim,fontSize:11,fontWeight:900}},'—'):tick(on),
+                    lock?h('div',{title:'Esperando rendición',style:{width:20,height:20,borderRadius:6,display:'grid',placeItems:'center',border:'1.5px dashed rgba(255,255,255,.3)',color:K.dim,fontSize:11,fontWeight:900}},'—'):tick(on),
                     h('div',{style:{minWidth:0}},h('div',{style:{fontFamily:'JetBrains Mono, monospace',fontWeight:700,fontSize:12.5}},x.codigo),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},dmy(x.fecha)+' · '+tit(x.mensajero))),
                     h('div',{className:'pc-x',style:{fontSize:12.5,fontWeight:700,minWidth:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},tit(x.destinatario)),
                     h('div',{className:'pc-x'},lock?pill('Esperando rendición',K.ambar):on?pill('Incluido',K.oro,'rgba(232,199,102,.12)'):fuera?pill('Fuera del período',K.dim):pill('No incluido',K.dim)),
