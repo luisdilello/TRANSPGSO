@@ -1407,6 +1407,13 @@ function CobrosClientesTab(_ref4){
     db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});
     return function(){vivo=false;};
   },[periodo.desde,periodo.hasta]);
+  // 16-12-2026: deudas del cliente descontadas en una liquidación de Por cobrar (abonos a este cobro).
+  var _abn=React.useState({}),abonos=_abn[0],setAbonos=_abn[1];
+  function normAb(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(spa|ltda|limitada|eirl)\b/g,'').replace(/[^a-z0-9]/g,'');}
+  React.useEffect(function(){var vivo=true;
+    db.from('liquidaciones_cobro').select('numero,cliente,fecha,descuento_deuda,descuento_concepto,descuento_desde,descuento_hasta').gt('descuento_deuda',0).lte('descuento_desde',periodo.hasta).gte('descuento_hasta',periodo.desde)
+      .then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){var k=normAb(x.cliente);(m[k]=m[k]||[]).push(x);});setAbonos(m);},function(){});
+    return function(){vivo=false;};},[periodo.desde,periodo.hasta]);
   function quienSoy(){return ((window.__app||{}).perfil||{}).nombre||'Administración';}
   function guardarEstado(nombre,cambios){
     var fila=Object.assign({cliente:nombre,desde:periodo.desde,hasta:periodo.hasta,periodo_label:periodo.label,updated_at:new Date().toISOString()},cambios);
@@ -1744,6 +1751,12 @@ function CobrosClientesTab(_ref4){
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:6,paddingTop:6,borderTop:'1px solid rgba(232,199,102,.35)'}},
           h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,textTransform:'uppercase',color:'#e8c766'}},es.pagado?'Total cobrado':'Total a cobrar'),
           h('span',{style:{fontFamily:'Bebas Neue',fontSize:30,lineHeight:1,color:'#7ee0ad'}},fmt(of.totalAPagar))),
+        (function(){var ab=abonos[normAb(r.nombre)]||[];if(!ab.length)return null;var sab=ab.reduce(function(a,x){return a+(+x.descuento_deuda||0);},0);
+          return h('div',{style:{marginTop:6,paddingTop:6,borderTop:'1px dashed rgba(255,255,255,.15)'}},
+            ab.map(function(x){return h('div',{key:x.numero},fila('Descontado en '+x.numero+(x.descuento_concepto?' · '+x.descuento_concepto:''),'−'+fmt(x.descuento_deuda),'#bfe3ff'));}),
+            h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:4}},h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:1.5,textTransform:'uppercase',color:'#e8c766'}},'Saldo por cobrar'),
+              h('span',{style:{fontFamily:'Bebas Neue',fontSize:24,lineHeight:1,color:of.totalAPagar-sab>0?'#ffd27a':'#7ee0ad'}},fmt(Math.max(0,of.totalAPagar-sab)))),
+            of.totalAPagar-sab<0?h('div',{style:{fontSize:11.5,fontWeight:800,color:'#ffd27a'}},'Se descontó '+fmt(sab-of.totalAPagar)+' más de lo que debía este período'):null);})(),
         of.sinTarifa?h('div',{style:{marginTop:6,fontSize:11.5,fontWeight:800,color:'#ff9a8a'}},of.sinTarifa+' envío'+(of.sinTarifa>1?'s':'')+' sin tarifa: cárgala en Gestión de Clientes'):null,
         es.pagado?h('div',{style:{marginTop:6,fontSize:11.5,color:'#b9f0cf'}},'Pagado el '+new Date(es.pagado_at).toLocaleDateString('es-CL')+(es.pagado_por?' · '+es.pagado_por:'')+' · '+fmt(es.total_pagado)):null,
         dif?h('div',{style:{marginTop:4,fontSize:11.5,fontWeight:800,color:'#ffd27a'}},'El cobro cambió '+(dif>0?'+':'−')+fmt(Math.abs(dif))+' desde el pago (cambió el estado de algún envío)'):null,
