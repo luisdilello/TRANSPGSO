@@ -679,7 +679,9 @@ function DetalleNodo(p){
   var _nt=R.useState({}),notas=_nt[0],setNotas=_nt[1];
   var m={},paqs={},vv=p.vivo||{};p.envios.forEach(function(e){if(nodoDe(vv[e.codigo]||e.estado)!==p.k)return;var c=porMen?(String(e.mensajero||'').trim()?String(e.mensajero).replace(/,\s*/g,' ').trim():'Sin mensajero'):(e.comuna&&String(e.comuna).trim()?titulo(norm(e.comuna)):'Sin comuna');m[c]=(m[c]||0)+1;(paqs[c]=paqs[c]||[]).push(e);});
   // total del día por mensajero (todos los estados) para mostrar 'quedan/total'
-  var totMen={};if(porMen)p.envios.forEach(function(e){var c=String(e.mensajero||'').trim()?String(e.mensajero).replace(/,\s*/g,' ').trim():'Sin mensajero';totMen[c]=(totMen[c]||0)+1;});
+  var totMen={},resMen={};if(porMen)p.envios.forEach(function(e){var c=String(e.mensajero||'').trim()?String(e.mensajero).replace(/,\s*/g,' ').trim():'Sin mensajero';totMen[c]=(totMen[c]||0)+1;
+    // 15-12-2026: por mensajero, cuánto entregó y cuánto le queda (Luis: el 'tanto/tanto' no se entendía)
+    var k=nodoDe(vv[e.codigo]||e.estado),r=resMen[c]||(resMen[c]={ent:0,ruta:0,otros:0});if(k==='entregado')r.ent++;else if(k==='en_ruta')r.ruta++;else r.otros++;});
   var lista=Object.keys(m).map(function(c){return{c:c,n:m[c]};}).sort(function(a,b){return b.n-a.n||a.c.localeCompare(b.c,'es');});
   var tot=lista.reduce(function(a,x){return a+x.n;},0),max=lista.length?lista[0].n:1;
   R.useEffect(function(){
@@ -754,13 +756,13 @@ function DetalleNodo(p){
               porMen&&!sc&&window.SegMens&&(function(){var on=window.SegMens.esta(x.c);return h('button',{type:'button',title:on?'Dejar de seguir':'Seguir y recibir avisos',onClick:function(ev){ev.stopPropagation();window.SegMens.toggle(x.c);},
                 style:{marginLeft:4,padding:'2px 8px',borderRadius:6,border:'1px solid '+(on?'#f7dd8c':'rgba(255,255,255,.22)'),background:on?'linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829)':'rgba(255,255,255,.05)',color:on?'#1a1d13':'rgba(233,228,210,.8)',fontSize:10.5,fontWeight:900,cursor:'pointer',whiteSpace:'nowrap'}},on?'Siguiendo':'Seguir');})()),
             // 14-12-2026: por mensajero, 'lo que lleva en este estado / total del día' (ej. 53/121)
-            h('span',{title:porMen&&totMen[x.c]?x.n+' de '+totMen[x.c]+' envíos del día':'',style:{fontFamily:'Bebas Neue',fontSize:21,color:'#fff',lineHeight:1,whiteSpace:'nowrap'}},x.n.toLocaleString('es-CL'),porMen&&totMen[x.c]?h('span',{style:{fontSize:16,color:'rgba(233,228,210,.55)'}},'/'+totMen[x.c].toLocaleString('es-CL')):null)),
+            h('span',{title:porMen&&totMen[x.c]?x.n+' de '+totMen[x.c]+' envíos del día':'',style:{fontFamily:'Bebas Neue',fontSize:21,color:'#fff',lineHeight:1,whiteSpace:'nowrap'}},x.n.toLocaleString('es-CL'))),
           // 24-11-2026: por mensajero se explica el número y la barra muestra su avance del día (antes '1 / 32' con barra casi vacía confundía).
-          porMen&&totMen[x.c]&&p.k!=='en_ruta'?(function(){var T=totMen[x.c],pc=T?Math.round(x.n*100/T):0;return h('div',null,h('div',{style:{fontSize:11,color:'rgba(233,228,210,.65)',fontWeight:700,marginTop:2}},pc+'% de sus '+T+' envíos del día'),h('div',{style:{height:6,marginTop:4,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden'}},h('div',{style:{width:Math.max(3,pc)+'%',height:'100%',background:inf[1]}})));})():
-          porMen&&totMen[x.c]?(function(){var T=totMen[x.c],hecho=Math.max(0,T-x.n),pc=T?Math.round(hecho*100/T):0;
-            return h('div',null,h('div',{style:{fontSize:11,color:'rgba(233,228,210,.65)',fontWeight:700,marginTop:2}},inf[2]+' · lleva '+hecho+' de '+T+' del día gestionados ('+pc+'%)'),
-              h('div',{style:{height:6,marginTop:4,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden',display:'flex'}},
-                h('div',{style:{width:pc+'%',height:'100%',background:'linear-gradient(90deg,#2e9a5e,#36c47f)'}}),h('div',{style:{width:(100-pc)+'%',height:'100%',background:inf[1],opacity:.85}})));})():
+          porMen&&resMen[x.c]?(function(){var r=resMen[x.c],T=totMen[x.c]||1,pe=Math.round(r.ent*100/T),pr=Math.round(r.ruta*100/T);
+            var chip=function(t,n,col){return h('span',{style:{display:'inline-flex',alignItems:'baseline',gap:4,padding:'2px 8px',borderRadius:999,background:col+'22',border:'1px solid '+col+'55',fontSize:11.5,fontWeight:800,color:col,whiteSpace:'nowrap'}},t,h('b',{style:{fontFamily:'Bebas Neue',fontSize:16,fontWeight:400,color:'#fff'}},n));};
+            return h('div',null,h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:4}},chip('Entregó',r.ent,'#36c47f'),chip('Le quedan',r.ruta,'#e8c766'),r.otros?chip('Reprog. u otros',r.otros,'#b48cff'):null,
+                h('span',{style:{fontSize:11,color:'rgba(233,228,210,.55)',fontWeight:700,alignSelf:'center'}},'de '+T+' del día')),
+              h('div',{style:{height:6,marginTop:5,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden',display:'flex'}},h('div',{style:{width:pe+'%',background:'linear-gradient(90deg,#2e9a5e,#36c47f)'}}),h('div',{style:{width:pr+'%',background:'#e8c766'}})));})():
           h('div',{style:{height:5,marginTop:4,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden'}},h('div',{style:{width:Math.max(3,x.n/max*100)+'%',height:'100%',borderRadius:4,background:inf[1],boxShadow:'0 0 8px '+inf[1]}}))),
         ab&&h('div',{style:{padding:'2px 0 8px'}},ps.map(function(e,ix){
           return h('div',{key:e.codigo,onClick:p.cliente?undefined:function(){setVer({codigos:ps.map(function(z){return z.codigo;}),i:ix,titulo:inf[0]+' · '+x.c});},
