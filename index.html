@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261217011233;
+window.__MODULES_VERSION=20261217170319;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -9594,10 +9594,12 @@ function AsignacionRider(_ref_ar){
     setSesionRecuperableAsig(null);
   }
 
+  // 17-12-2026: si al abrir aparece "sesión anterior para recuperar", el video aún no existe; la cámara
+  // se enciende recién cuando esa pantalla se cierra (antes quedaba apagada y no dejaba asignar).
   useEffect(()=>{
-    if(modoInput==='camara') iniciarScannerAsig();
+    if(modoInput==='camara'&&!sesionRecuperableAsig) iniciarScannerAsig();
     return ()=>{ detenerScannerAsig(); };
-  },[modoInput]);
+  },[modoInput,!!sesionRecuperableAsig]);
 
   async function iniciarScannerAsig(){
     try{
@@ -9709,8 +9711,10 @@ function AsignacionRider(_ref_ar){
     // -> se guarda en la cola offline (igual que sin señal); otro error -> "no se pudo verificar".
     let _fallaBusqueda=null,_datosB=null;
     try{
-      const _ses=await db.auth.getSession();
-      if(!_ses||!_ses.data||!_ses.data.session)_fallaBusqueda='sesion';
+      // 17-12-2026: getSession puede quedarse colgado (renovación de token en curso) y el botón quedaba
+      // en "guardando" para siempre. Se espera máximo 4 s; si no responde se sigue y la consulta dirá si hay sesión.
+      const _ses=await Promise.race([db.auth.getSession(),new Promise(function(r){setTimeout(function(){r({colgado:true});},4000);})]);
+      if(_ses&&!_ses.colgado&&(!_ses.data||!_ses.data.session))_fallaBusqueda='sesion';
     }catch(eS){_fallaBusqueda=esErrorDeRed(eS)?'red':'error';}
     if(!_fallaBusqueda){
       try{
@@ -11571,7 +11575,8 @@ async function obtenerStreamCamara(ancho,alto,conAudio){
 }
 // Conecta el stream al <video> y confirma que llegan imágenes; si no, reabre la cámara una vez.
 async function adjuntarCamara(video,stream,ancho,alto){
-  if(!video||!video.isConnected){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}return stream;}
+  // 17-12-2026: sin elemento de video (pantalla aún no visible) se lanza error, como antes, para que el escáner reintente o pase a manual
+  if(!video||!video.isConnected){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}__camActiva=null;throw new Error('sin_video');}
   async function conectar(st){video.muted=true;video.setAttribute('muted','');video.setAttribute('playsinline','');video.playsInline=true;video.autoplay=true;video.srcObject=st;
     await new Promise(function(ok){if(video.readyState>=1)return ok();var t=setTimeout(ok,2500);video.onloadedmetadata=function(){clearTimeout(t);ok();};});
     try{await video.play();}catch(e){await new Promise(function(r){setTimeout(r,250);});try{await video.play();}catch(e2){}}
