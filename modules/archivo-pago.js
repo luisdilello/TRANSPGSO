@@ -73,6 +73,8 @@ function Barra(p){var w=p.max?Math.max(0,Math.min(1,p.valor/p.max)):0;return h('
 function ArchivoPago(props){var toast=props.toast||function(){};
   var _s=useState(function(){try{var g=localStorage.getItem('archivo_pago_semana');if(g)return g;}catch(e){}var l=lunesDe(hoyCL());return sumar(l,-7);}),lunes=_s[0],setLunes=_s[1];
   var sem=infoSemana(lunes);
+  var _tpc=useState(3000),tarPC=_tpc[0],setTarPC=_tpc[1];
+  useEffect(function(){db.from('configuracion').select('valor').eq('clave','tarifa_por_cobrar').maybeSingle().then(function(r){if(r&&r.data&&+r.data.valor>0)setTarPC(+r.data.valor);},function(){});},[]);
   var _hj=useState('detalle'),hoja=_hj[0],setHoja=_hj[1];
   var _b=useState(null),base=_b[0],setBase=_b[1];var _m=useState([]),mens=_m[0],setMens=_m[1];var _c=useState([]),clis=_c[0],setClis=_c[1];
   var _co=useState({}),consSis=_co[0],setConsSis=_co[1];var _rt=useState([]),retSis=_rt[0],setRetSis=_rt[1];
@@ -216,14 +218,15 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var tot={n:0,semana:0,adelanto:0,descuento:0,pendiente:0,extra:0,consumo:0,siniestros:0,multas:0,total:0};filas.forEach(function(f){Object.keys(tot).forEach(function(k){tot[k]+=(+f[k]||0);});});
     // resumen por cliente
     var tarM={};filas.forEach(function(f){tarM[f.m]=f.tarifa;});
-    base.forEach(function(e){var c=norm(e.cliente)||'SIN CLIENTE';var cd=C[c]||{};var o=porC[c]=porC[c]||{c:c,n:0,tarifa:+cd.tarifa||0,cobrado:0,pagado:0};o.n++;o.cobrado+=(+cd.tarifa||0);o.pagado+=(tarM[e.mensajero]||0);
+    // 17-12-2026: envíos Por cobrar (monto>0) se cobran con la tarifa Por cobrar (configuración, $3.000), igual que en Cobros a Clientes
+    base.forEach(function(e){var c=norm(e.cliente)||'SIN CLIENTE';var cd=C[c]||{};var o=porC[c]=porC[c]||{c:c,n:0,tarifa:+cd.tarifa||0,cobrado:0,pagado:0,nPC:0};var tf=(+e.monto>0)?tarPC:(+cd.tarifa||0);if(+e.monto>0)o.nPC++;o.n++;o.cobrado+=tf;o.pagado+=(tarM[e.mensajero]||0);
       var d=porDia[e.fecha_entrega]=porDia[e.fecha_entrega]||{f:e.fecha_entrega,n:0,cobrado:0,pagado:0};d.n++;d.cobrado+=(+cd.tarifa||0);d.pagado+=(tarM[e.mensajero]||0);});
-    var cliRows=Object.keys(porC).map(function(k){var o=porC[k];o.ganancia=o.cobrado-o.pagado;return o;}).sort(function(a,b){return b.cobrado-a.cobrado;});
+    var cliRows=Object.keys(porC).map(function(k){var o=porC[k];o.ganancia=o.cobrado-o.pagado;if(o.n)o.tarifa=Math.round(o.cobrado/o.n);return o;}).sort(function(a,b){return b.cobrado-a.cobrado;});
     var dias=Object.keys(porDia).sort().map(function(k){var d=porDia[k];d.ganancia=d.cobrado-d.pagado;return d;});
     var ingreso=cliRows.reduce(function(a,x){return a+x.cobrado;},0),pagado=filas.reduce(function(a,x){return a+x.semana;},0);
     return{porM:porM,filas:filas,tot:tot,perRows:perRows,comRows:comRows,retRows:retRows,retIncl:incl,acord:acord,sinies:D.siniestros||[],sinRows:sinRows,mulRows:mulRows,
       cliRows:cliRows,dias:dias,ingreso:ingreso,pagado:pagado,M:M,perTotalBase:base.filter(function(e){return (e.comuna||'').indexOf('PERIFERIA')>=0;}).length};
-  },[base,mens,clis,consSis,retSis,datos,prev,sinSis,multSis,rulSis]);
+  },[base,mens,clis,consSis,retSis,datos,prev,sinSis,multSis,rulSis,tarPC]);
   // 11-12-2026: resumen de la semana para Cierre de Mes (se guarda solo cuando cambia el cálculo).
   var resRef=useRef('');
   useEffect(function(){if(!calc||!cargado.current)return;var t=calc.tot;var ex={periferia:0,comision:0,retiros:0,acuerdos:0,ruleta:0,manual:0};
