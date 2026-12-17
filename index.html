@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261216232753;
+window.__MODULES_VERSION=20261217001040;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -3230,7 +3230,7 @@ function CargaPorComuna(){
       const pIng=conTimeout(db.rpc('resumen_ingreso_comuna',{p_fecha:diaRef.current}),20000,'ingreso por comuna');
       let filas=[],desde=0;
       while(true){
-        const r=await conTimeout(db.from('envios').select('id,codigo,cliente,destinatario,direccion,comuna,referencia,fecha,estado,mensajero,updated_at,foto_etiqueta').in('estado',ESTADOS_PENDIENTES_CC).order('id',{ascending:true}).range(desde,desde+999),20000,'pendientes');
+        const r=await conTimeout(db.from('envios').select('id,codigo,cliente,destinatario,direccion,comuna,referencia,fecha,estado,mensajero,updated_at,foto_etiqueta,fecha_etiqueta,fecha_programada').in('estado',ESTADOS_PENDIENTES_CC).order('id',{ascending:true}).range(desde,desde+999),20000,'pendientes');
         if(r.error)throw r.error;
         filas=filas.concat(r.data||[]);
         if(!r.data||r.data.length<1000)break;
@@ -3254,13 +3254,14 @@ function CargaPorComuna(){
   }
 
   // ── Panel 1: por comuna ──
-  const porComuna={};
-  const fila=function(c){return porComuna[c]||(porComuna[c]={comuna:c,ingresado:0,entregadosDia:0,bodega:0,reprog:0,porFecha:0,enRuta:0});};
+  const porComuna={};const hoyCC=fechaHoyCL();
+  const fila=function(c){return porComuna[c]||(porComuna[c]={comuna:c,ingresado:0,entregadosDia:0,bodega:0,reprog:0,porFecha:0,pfHoy:0,pfFut:0,enRuta:0});};
   ingreso.forEach(function(f){const c=fila(f.comuna);c.ingresado+=+f.ingresado||0;c.entregadosDia+=+f.entregados||0;});
   pend.forEach(function(e){const c=fila(comunaCC(e.comuna));
     if(e.estado==='en_bodega'||e.estado==='sin_asignar')c.bodega++;
     else if(e.estado==='reprogramado')c.reprog++;
-    else if(e.estado==='en_bodega_fecha')c.porFecha++;
+    // 17-12-2026: por fecha se separa en hoy/atrasada (ya debe salir) y futura, según la fecha de entrega de la etiqueta
+    else if(e.estado==='en_bodega_fecha'){c.porFecha++;const fe=String(e.fecha_programada||e.fecha_etiqueta||'').slice(0,10);if(fe&&fe>hoyCC)c.pfFut++;else c.pfHoy++;}
     else if(e.estado==='en_ruta')c.enRuta++;});
   const totIng=ingreso.reduce(function(t,f){return t+(+f.ingresado||0);},0);
   let lista=Object.values(porComuna).map(function(c){c.paraRuta=c.bodega+c.reprog;c.pct=totIng?c.ingresado/totIng*100:0;return c;});
@@ -3273,7 +3274,7 @@ function CargaPorComuna(){
     if(orden==='enRuta')return b.enRuta-a.enRuta;
     return (b.ingresado-a.ingresado)||(b.paraRuta-a.paraRuta)||a.comuna.localeCompare(b.comuna);
   });
-  const tot=lista.reduce(function(t,c){['ingresado','entregadosDia','bodega','reprog','porFecha','enRuta','paraRuta'].forEach(function(k){t[k]+=c[k];});return t;},{ingresado:0,entregadosDia:0,bodega:0,reprog:0,porFecha:0,enRuta:0,paraRuta:0});
+  const tot=lista.reduce(function(t,c){['ingresado','entregadosDia','bodega','reprog','porFecha','pfHoy','pfFut','enRuta','paraRuta'].forEach(function(k){t[k]+=c[k];});return t;},{ingresado:0,entregadosDia:0,bodega:0,reprog:0,porFecha:0,pfHoy:0,pfFut:0,enRuta:0,paraRuta:0});
   const maxIng=Math.max(1,...lista.map(function(c){return c.ingresado;}));
   const esHoy=dia===hoy;
 
@@ -3311,9 +3312,9 @@ function CargaPorComuna(){
   },[grupoAbierto,pend.length,comunaSel]);
 
   function exportar(){
-    exportToExcel('Carga_por_comuna_'+dia,[{name:'Carga por comuna',headers:['Comuna','Ingresado '+dia,'% del día','Entregados (de lo ingresado)','Para ruta ahora','En bodega','Reprogramados','Bodega por fecha','En ruta ahora'],
-      rows:lista.map(function(c){return[c.comuna,c.ingresado,Math.round(c.pct*10)/10,c.entregadosDia,c.paraRuta,c.bodega,c.reprog,c.porFecha,c.enRuta];}),
-      totalsRow:['TOTAL',tot.ingresado,totIng?100:0,tot.entregadosDia,tot.paraRuta,tot.bodega,tot.reprog,tot.porFecha,tot.enRuta]}]);
+    exportToExcel('Carga_por_comuna_'+dia,[{name:'Carga por comuna',headers:['Comuna','Ingresado '+dia,'% del día','Entregados (de lo ingresado)','Para ruta ahora','En bodega','Reprogramados','Por fecha: hoy o atrasada','Por fecha: futura','En ruta ahora'],
+      rows:lista.map(function(c){return[c.comuna,c.ingresado,Math.round(c.pct*10)/10,c.entregadosDia,c.paraRuta,c.bodega,c.reprog,c.pfHoy,c.pfFut,c.enRuta];}),
+      totalsRow:['TOTAL',tot.ingresado,totIng?100:0,tot.entregadosDia,tot.paraRuta,tot.bodega,tot.reprog,tot.pfHoy,tot.pfFut,tot.enRuta]}]);
   }
   function exportarGrupo(g){
     exportToExcel('Pendientes_'+g.k+'_'+hoy,[{name:g.t.slice(0,31),headers:['Código','Cliente','Comuna','Fecha','Días','Estado','Mensajero','Motivo reprogramado'],
@@ -3330,7 +3331,7 @@ function CargaPorComuna(){
   const tdT=Object.assign({},td,{fontWeight:800,background:'var(--cream)'});
   const toggleMarca=function(c){setMarcadas(function(m){return m.indexOf(c)>=0?m.filter(function(x){return x!==c;}):m.concat([c]);});};
   const selL=lista.filter(function(c){return marcadas.indexOf(c.comuna)>=0;});
-  const sumSel=selL.reduce(function(a,c){['ingresado','entregadosDia','paraRuta','bodega','reprog','porFecha','enRuta'].forEach(function(k){a[k]+=(c[k]||0);});return a;},{ingresado:0,entregadosDia:0,paraRuta:0,bodega:0,reprog:0,porFecha:0,enRuta:0});
+  const sumSel=selL.reduce(function(a,c){['ingresado','entregadosDia','paraRuta','bodega','reprog','porFecha','pfHoy','pfFut','enRuta'].forEach(function(k){a[k]+=(c[k]||0);});return a;},{ingresado:0,entregadosDia:0,paraRuta:0,bodega:0,reprog:0,porFecha:0,pfHoy:0,pfFut:0,enRuta:0});
   const tdS=Object.assign({},td,{fontWeight:900,background:'rgba(46,125,79,.12)',color:'#1f5c3a',borderTop:'2px solid #2e7d4f'});
   const chk=function(on){return React.createElement('span',{style:{display:'inline-grid',placeItems:'center',width:18,height:18,borderRadius:5,border:'2px solid '+(on?'#2e7d4f':'#b9b49c'),background:on?'#2e7d4f':'#fff',color:'#fff',fontSize:12,fontWeight:900,lineHeight:1}},on?'✓':'');};
 
@@ -3403,7 +3404,7 @@ function CargaPorComuna(){
       tarjeta('En bodega',tot.bodega,'#1a6b8a'),
       tarjeta('Reprogramados',tot.reprog,'#9c27b0'),
       tarjeta('En ruta ahora',tot.enRuta,'#2e7d4f'),
-      tarjeta('Bodega por fecha',tot.porFecha,'#7a5c1a')
+      tarjeta('Bodega por fecha',tot.porFecha,'#7a5c1a',tot.pfHoy+' hoy o atrasadas · '+tot.pfFut+' futuras')
     ),
     skyline(),
     React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginBottom:8}},
@@ -3427,7 +3428,8 @@ function CargaPorComuna(){
           React.createElement('th',{style:Object.assign({},th,{color:'#ffe59a',fontSize:12.5}),title:'En bodega + Reprogramados',onClick:function(){setOrden('ruta');}},'Pendiente'),
           React.createElement('th',{style:th},'En bodega'),
           React.createElement('th',{style:th},'Reprog.'),
-          React.createElement('th',{style:th},'Por fecha'),
+          React.createElement('th',{style:th,title:'Bodega por fecha con entrega hoy o ya vencida (sin fecha cuenta aquí)'},'Por fecha hoy/atras.'),
+          React.createElement('th',{style:th,title:'Bodega por fecha con entrega en días futuros'},'Por fecha futura'),
           React.createElement('th',{style:th,onClick:function(){setOrden('enRuta');}},'En ruta'),
           React.createElement('th',{style:th,onClick:function(){setOrden('ingresado');}},'Ingresado'),
           React.createElement('th',{style:Object.assign({},th,{textAlign:'left',width:'22%'}),onClick:function(){setOrden('ingresado');}},'% del día'),
@@ -3436,7 +3438,7 @@ function CargaPorComuna(){
         React.createElement('tbody',null,
           lista.map(function(c,ix){const sel=comunaSel===c.comuna;const mk=marcadas.indexOf(c.comuna)>=0;const sc=sectorComuna(c.comuna);
             const cab=orden==='sector'&&(ix===0||sectorComuna(lista[ix-1].comuna).sector!==sc.sector)?(function(){const del=lista.filter(function(x){return sectorComuna(x.comuna).sector===sc.sector;});const sIng=del.reduce(function(a,x){return a+x.ingresado;},0),sRuta=del.reduce(function(a,x){return a+x.paraRuta;},0),sEnR=del.reduce(function(a,x){return a+x.enRuta;},0);
-              return React.createElement('tr',{key:'s-'+sc.sector},React.createElement('td',{colSpan:10,style:{padding:'8px 10px 6px',background:'linear-gradient(90deg,rgba(200,168,75,.22),rgba(200,168,75,.04))',borderBottom:'1px solid rgba(200,168,75,.45)',fontSize:12,fontWeight:900,letterSpacing:1.2,color:'#5c4710',textTransform:'uppercase'}},
+              return React.createElement('tr',{key:'s-'+sc.sector},React.createElement('td',{colSpan:11,style:{padding:'8px 10px 6px',background:'linear-gradient(90deg,rgba(200,168,75,.22),rgba(200,168,75,.04))',borderBottom:'1px solid rgba(200,168,75,.45)',fontSize:12,fontWeight:900,letterSpacing:1.2,color:'#5c4710',textTransform:'uppercase'}},
                 React.createElement('span',{style:{cursor:'pointer'},title:'Marcar todo el sector',onClick:function(){const cs=del.map(function(x){return x.comuna;});const todas=cs.every(function(x){return marcadas.indexOf(x)>=0;});setMarcadas(function(m){return todas?m.filter(function(x){return cs.indexOf(x)<0;}):m.concat(cs.filter(function(x){return m.indexOf(x)<0;}));});}},'Sector '+sc.sector),
                 React.createElement('span',{style:{marginLeft:12,fontWeight:700,letterSpacing:0,textTransform:'none',color:'#6b6a58'}},sRuta+' pendiente · '+sEnR+' en ruta · '+sIng+' ingresado')));})():null;
             return [cab,React.createElement('tr',{key:c.comuna,onClick:function(){setComunaSel(sel?'':c.comuna);},style:{cursor:'pointer',background:mk?'rgba(46,125,79,0.10)':sel?'rgba(200,168,75,0.14)':undefined}},
@@ -3445,7 +3447,8 @@ function CargaPorComuna(){
             React.createElement('td',{style:Object.assign({},td,{fontWeight:900,fontSize:16,background:'rgba(200,168,75,.10)'})},num(c.paraRuta,'#8a6a12')),
             React.createElement('td',{style:td},num(c.bodega,'#1a6b8a')),
             React.createElement('td',{style:td},num(c.reprog,'#9c27b0')),
-            React.createElement('td',{style:td},num(c.porFecha,'#7a5c1a')),
+            React.createElement('td',{style:td},num(c.pfHoy,'#b4232a')),
+            React.createElement('td',{style:td},num(c.pfFut,'#7a5c1a')),
             React.createElement('td',{style:td},num(c.enRuta,'#2e7d4f')),
             React.createElement('td',{style:Object.assign({},td,{fontWeight:800,fontSize:14})},c.ingresado),
             React.createElement('td',{style:Object.assign({},td,{textAlign:'left'})},
@@ -3461,7 +3464,8 @@ function CargaPorComuna(){
             React.createElement('td',{style:tdS},sumSel.paraRuta),
             React.createElement('td',{style:tdS},sumSel.bodega),
             React.createElement('td',{style:tdS},sumSel.reprog),
-            React.createElement('td',{style:tdS},sumSel.porFecha),
+            React.createElement('td',{style:tdS},sumSel.pfHoy),
+            React.createElement('td',{style:tdS},sumSel.pfFut),
             React.createElement('td',{style:tdS},sumSel.enRuta),
             React.createElement('td',{style:tdS},sumSel.ingresado),
             React.createElement('td',{style:Object.assign({},tdS,{textAlign:'left'})},totIng?(Math.round(sumSel.ingresado/totIng*1000)/10)+'%':''),
@@ -3472,7 +3476,8 @@ function CargaPorComuna(){
             React.createElement('td',{style:tdT},tot.paraRuta),
             React.createElement('td',{style:tdT},tot.bodega),
             React.createElement('td',{style:tdT},tot.reprog),
-            React.createElement('td',{style:tdT},tot.porFecha),
+            React.createElement('td',{style:tdT},tot.pfHoy),
+            React.createElement('td',{style:tdT},tot.pfFut),
             React.createElement('td',{style:tdT},tot.enRuta),
             React.createElement('td',{style:tdT},tot.ingresado),
             React.createElement('td',{style:Object.assign({},tdT,{textAlign:'left'})},totIng?'100%':''),
@@ -3481,7 +3486,7 @@ function CargaPorComuna(){
         )
       )
     ),
-    React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:8,lineHeight:1.5}},'Pendiente = En bodega + Reprogramados (lo que falta sacar a ruta). Ingresado, % del día y Entregados: piezas con fecha de despacho del día elegido. Pendiente, En bodega, Reprog., Por fecha y En ruta: estado actual de todo lo pendiente (de cualquier fecha); se descuentan solos a medida que salen y se entregan.')
+    React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:8,lineHeight:1.5}},'Pendiente = En bodega + Reprogramados (lo que falta sacar a ruta). Ingresado, % del día y Entregados: piezas con fecha de despacho del día elegido. Pendiente, En bodega, Reprog., Por fecha y En ruta: estado actual de todo lo pendiente (de cualquier fecha); se descuentan solos a medida que salen y se entregan. Por fecha se separa según la fecha de entrega de la etiqueta: hoy o atrasada (ya debe salir; las sin fecha cuentan aquí) y futura.')
   );
 
   const panel2=React.createElement('div',{className:'panel'},
