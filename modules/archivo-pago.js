@@ -195,9 +195,11 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       var det=(x.reps||[]).map(function(r){return (r.codigo&&r.codigo!=='—'?r.codigo:'')+(r.comentario?(r.codigo?': ':'')+r.comentario:'')+(r.decision==='multa'&&r.decision_monto?' ($'+nf(r.decision_monto)+')':'');}).filter(Boolean);
       var cods=(x.reps||[]).filter(function(r){return r.decision==='multa';}).map(function(r){return {cod:r.codigo&&r.codigo!=='—'?r.codigo:'',com:r.comentario||'',monto:+r.decision_monto||0};});
       var o={id:x.id,m:k,fecha:x.fecha,motivo:x.motivo||'',nota:x.nota||'',det:det,cods:cods,monto:+x.monto||0,inc:inc,manual:MD[x.id]!=null};mulRows.push(o);if(inc&&o.monto){mulPor[k]=(mulPor[k]||0)+o.monto;(mulL[k]=mulL[k]||[]).push(o);}});
-    // 10-12-2026: el descuento de siniestros en la nómina lo escribe Luis a mano (columna Siniestros); la tabla
-    // de siniestros solo marca en verde lo cobrado al mensajero.
-    Object.keys(F).forEach(function(k){if(F[k]&&F[k].siniestros!=null&&+F[k].siniestros)sinPor[k]=+F[k].siniestros;});
+    // 17-12-2026: lo que se marca en verde esta semana en la tabla de Siniestros pasa solo a la columna Siniestros
+    // del mensajero (valor del siniestro). Si escribes un monto a mano en la columna, manda lo escrito.
+    var sinSemPor={};sinSis.forEach(function(s){if(!enSemSin(s))return;var k=norm(s.mensajero);var v=+s.descontado_mensajero_valor||0;if(v){sinSemPor[k]=(sinSemPor[k]||0)+v;}});
+    Object.keys(sinSemPor).forEach(function(k){sinPor[k]=sinSemPor[k];});
+    Object.keys(F).forEach(function(k){if(F[k]&&F[k].siniestros!=null)sinPor[k]=+F[k].siniestros||0;});
     // filas de pago
     var nombres={};Object.keys(porM).forEach(function(k){nombres[k]=1;});Object.keys(F).forEach(function(k){if(F[k]&&F[k].agregado)nombres[k]=1;});
     Object.keys(perPagoA).concat(Object.keys(retPor),Object.keys(acPor),Object.keys(sinPor),Object.keys(mulPor),Object.keys(rulPor)).forEach(function(k){if(k)nombres[k]=1;});
@@ -515,10 +517,13 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   // 10-12-2026: igual que en el Drive: pintar de verde el monto = ya se le cobró al mensajero (fuera del
   // descuento semanal), y lista desplegable de pago al cliente. Mismos campos que el módulo Siniestros.
   function esVerde(x){return x.resolucion==='mensajero'||!!x.desc;}
+  function semLabelSin(){return 'Semana '+dmy(sem.desde)+' al '+dmy(sem.hasta);}
+  function enSemSin(s){if(!s.descontado_mensajero)return false;var t=String(s.descontado_mensajero_semana||'');if(t===semLabelSin())return true;
+    var m=t.match(/^Marcado a mano (\d{2})-(\d{2})-(\d{4})$/);if(m){var d=m[3]+'-'+m[2]+'-'+m[1];return d>='2026-12-15'&&d>=sem.desde&&d<=sem.hasta;}return false;}// antes del 15-12 el descuento se escribía a mano
   function verdeSin(x){if(bloq())return;if(!x.id)return;
     var ya=esVerde(x);sinVerde.current[x.id]=1;var ahora=new Date().toISOString(),quien=((window.__app||{}).perfil||{}).nombre||'Archivo de pago';
     var pl=ya?{descontado_mensajero:false,descontado_mensajero_valor:null,descontado_mensajero_fecha:null,descontado_mensajero_por:null,descontado_mensajero_semana:null,resolucion:'pendiente',resolucion_fecha:null,resolucion_por:null}
-      :{descontado_mensajero:true,descontado_mensajero_valor:x.valor||null,descontado_mensajero_fecha:ahora,descontado_mensajero_por:quien,descontado_mensajero_semana:'Marcado a mano '+dmy(ahora.slice(0,10)),resolucion:'mensajero',resolucion_fecha:ahora,resolucion_por:quien};
+      :{descontado_mensajero:true,descontado_mensajero_valor:x.valor||null,descontado_mensajero_fecha:ahora,descontado_mensajero_por:quien,descontado_mensajero_semana:semLabelSin(),resolucion:'mensajero',resolucion_fecha:ahora,resolucion_por:quien};
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó '+x.codigo+': '+r.error.message);return;}
       sinOtras.current[x.codigo]=ya?0:(x.valor||0);setSinSis(function(l){return l.map(function(q){return q.id===x.id?Object.assign({},q,pl):q;});});
       });}
@@ -730,7 +735,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',padding:'8px 10px',borderBottom:'1px solid '+BD}},
         chip('pend','Por pagar o descontar · '+nPend),chip('sem','Cobrados al mensajero · '+nSem),chip('todos','Todos · '+rows.length),
         h('input',{value:sinQ,onChange:function(e){setSinQ(e.target.value);},placeholder:'Buscar código, mensajero, cliente u observación',style:{padding:'6px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:260,fontFamily:'inherit',fontSize:12,outline:'none'}}),
-        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a8899'}},'Check o clic en el valor = verde (cobrado al mensajero). No descuenta de la nómina: el descuento lo escribes en la columna Siniestros')),
+        h('span',{style:{marginLeft:'auto',fontSize:11.5,color:'#7a8899'}},'Check o clic en el valor = verde: se descuenta al mensajero en esta semana y suma en su columna Siniestros. Si escribes un monto a mano en esa columna, manda lo escrito.')),
       h('div',{className:'ap-scroll',style:{overflowX:'auto',maxHeight:'70vh',overflowY:'auto'}},h('table',{style:{borderCollapse:'separate',borderSpacing:0,width:'100%'}},
         h('thead',null,h('tr',null,cols.map(function(x,i){return h('th',{key:i,style:Object.assign({},thS,{textAlign:NUM[i]?'right':'left'})},x);}))),
         h('tbody',null,cuerpo.length?cuerpo:h('tr',null,h('td',{colSpan:14,style:Object.assign({},tdS,{color:'#7a8899',padding:14})},sinVer==='sem'?'Esta semana no se descuenta ningún siniestro.':'No hay siniestros por pagar o descontar.')))))));}
