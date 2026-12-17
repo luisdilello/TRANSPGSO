@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261217170319;
+window.__MODULES_VERSION=20261217170837;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -9604,8 +9604,15 @@ function AsignacionRider(_ref_ar){
   async function iniciarScannerAsig(){
     try{
       if('BarcodeDetector' in window){
-        let stream=await obtenerStreamCamara(1280,720);
-        stream=await adjuntarCamara(videoRef.current,stream,1280,720);
+        // 17-12-2026: si la apertura reforzada falla, se intenta la forma simple de antes antes de pasar a manual; el error queda registrado
+        let stream=null;
+        try{stream=await obtenerStreamCamara(1280,720);stream=await adjuntarCamara(videoRef.current,stream,1280,720);}
+        catch(eCam){try{window.__logErr&&window.__logErr('camara','Asignacion: '+((eCam&&eCam.name)||'')+' '+((eCam&&eCam.message)||eCam));}catch(_l){}
+          try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(_s){}__liberarCamara();
+          await new Promise(function(r){setTimeout(r,400);});
+          if(!videoRef.current)throw eCam;
+          stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});__camActiva=stream;
+          videoRef.current.srcObject=stream;try{await videoRef.current.play();}catch(_p){}}
         const det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','data_matrix','pdf417']});
         const canvas=document.createElement('canvas');
         const timer=setInterval(async()=>{
@@ -9633,7 +9640,7 @@ function AsignacionRider(_ref_ar){
           }
         });
       }
-    }catch(e){ setModoInput('manual'); }
+    }catch(e){ try{window.__logErr&&window.__logErr('camara','Asignacion paso a manual: '+((e&&e.name)||'')+' '+((e&&e.message)||e));}catch(_l){} try{toast('No se pudo abrir la cámara ('+((e&&e.name)||'error')+'). Toca Cámara para reintentar o escribe el código.');}catch(_t){} setModoInput('manual'); }
   }
 
   function detenerScannerAsig(){
