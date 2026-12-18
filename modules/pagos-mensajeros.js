@@ -1405,6 +1405,7 @@ function CobrosClientesTab(_ref4){
   function recalcularCliente(nombre){calcularOficial(nombre).then(function(c){if(c){CC.of[periodo.desde+'|'+periodo.hasta+'|'+nombre]={fp:huellaCliente(nombre),res:c};guardarOficialCache();setOficial(function(o){var x=Object.assign({},o);x[nombre]=c;return x;});}});}
   React.useEffect(function(){var vivo=true;
     db.from('cobros_cliente_estado').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).then(function(r){if(!vivo)return;var m={};(r.data||[]).forEach(function(x){m[x.cliente]=x;});setEstados(m);});
+    cargarFacturas();
     return function(){vivo=false;};
   },[periodo.desde,periodo.hasta]);
   // 16-12-2026: deudas del cliente descontadas en una liquidación de Por cobrar (abonos a este cobro).
@@ -1420,6 +1421,29 @@ function CobrosClientesTab(_ref4){
     return db.from('cobros_cliente_estado').upsert(fila,{onConflict:'cliente,desde,hasta'}).select().single().then(function(r){
       if(r.error)throw r.error;setEstados(function(m){var x=Object.assign({},m);x[nombre]=r.data;return x;});return r.data;});
   }
+  // 18-12-2026: factura del cobro. Franja roja = falta factura; verde = cargada. El cliente la ve y descarga en su portal.
+  var _fac=React.useState({}),facturas=_fac[0],setFacturas=_fac[1];var _fb=React.useState({}),facBusy=_fb[0],setFacBusy=_fb[1];
+  function slugCli(n){return String(n||'').toUpperCase().trim().replace(/[^A-Z0-9]+/g,'_');}
+  function cargarFacturas(){db.from('facturas_cliente').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).order('id').then(function(r){var m={};(r.data||[]).forEach(function(x){var k=String(x.cliente).toUpperCase().trim();(m[k]=m[k]||[]).push(x);});setFacturas(m);});}
+  function facDe(n){return facturas[String(n).toUpperCase().trim()]||[];}
+  function subirFactura(nombre,files){files=Array.prototype.filter.call(files||[],function(f){return f&&(f.type==='application/pdf'||/^image\//.test(f.type));});if(!files.length){toast&&toast('Elige el PDF (o imagen) de la factura');return;}
+    setFacBusy(function(b){var x=Object.assign({},b);x[nombre]=true;return x;});
+    Promise.all(files.map(function(f,i){var ext=f.type==='application/pdf'?'pdf':(f.type.split('/')[1]||'png').replace('jpeg','jpg');var path=slugCli(nombre)+'/'+periodo.desde+'_'+periodo.hasta+'/'+Date.now()+'_'+i+'.'+ext;
+      return db.storage.from('facturas-clientes').upload(path,f,{contentType:f.type,upsert:false}).then(function(r){if(r.error)throw r.error;
+        return db.from('facturas_cliente').insert({cliente:nombre,desde:periodo.desde,hasta:periodo.hasta,path:path,nombre:f.name||('factura.'+ext),tipo:f.type,monto:(oficial[nombre]&&!oficial[nombre].error)?Math.round(oficial[nombre].totalAPagar):null}).then(function(r2){if(r2.error)throw r2.error;});});}))
+    .then(function(){toast&&toast('Factura cargada: '+nombre+'. Ya la ve en su portal.');cargarFacturas();},function(e){toast&&toast('No se pudo cargar la factura: '+(e.message||e));})
+    .then(function(){setFacBusy(function(b){var x=Object.assign({},b);delete x[nombre];return x;});});}
+  function verFactura(f){var w=window.open('','_blank');db.storage.from('facturas-clientes').createSignedUrl(f.path,600).then(function(r){if(r.error||!r.data){if(w)w.close();toast&&toast('No se pudo abrir la factura');return;}if(w)w.location.href=r.data.signedUrl;else window.location.href=r.data.signedUrl;});}
+  function quitarFactura(f){db.from('facturas_cliente').delete().eq('id',f.id).then(function(r){if(r.error){toast&&toast('No se pudo quitar: '+r.error.message);return;}db.storage.from('facturas-clientes').remove([f.path]).then(function(){});toast&&toast('Factura quitada');cargarFacturas();});}
+  function franjaFactura(r){var L=facDe(r.nombre);var ok=L.length>0;var busy=!!facBusy[r.nombre];var idIn='facin-'+r.nombre.replace(/[^A-Za-z0-9]/g,'_');
+    return h('div',{onDragOver:function(e){e.preventDefault();},onDrop:function(e){e.preventDefault();subirFactura(r.nombre,e.dataTransfer.files);},onPaste:function(e){var it=(e.clipboardData&&e.clipboardData.files)||[];if(it.length){e.preventDefault();subirFactura(r.nombre,it);}},tabIndex:0,
+      style:{margin:'-16px -16px 14px',padding:'8px 16px',borderRadius:'20px 20px 0 0',background:ok?'linear-gradient(90deg,#1f8a52,#2e9d5f)':'linear-gradient(90deg,#b8322b,#d2473c)',color:'#fff',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',outline:'none'}},
+      h('span',{style:{fontSize:11,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase'}},busy?'Subiendo factura…':ok?'Factura cargada':'Falta la factura'),
+      ok?L.map(function(f){return h('span',{key:f.id,style:{display:'flex',gap:8,alignItems:'center',fontSize:11.5,fontWeight:700}},
+        h('button',{type:'button',onClick:function(){verFactura(f);},style:{background:'rgba(255,255,255,.18)',border:0,color:'#fff',borderRadius:999,padding:'2px 10px',fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},'Ver'),
+        h('button',{type:'button',onClick:function(){quitarFactura(f);},style:{background:'none',border:0,color:'rgba(255,255,255,.85)',fontWeight:800,fontSize:11,cursor:'pointer',fontFamily:'inherit',textDecoration:'underline'}},'Quitar'));}):null,
+      h('label',{htmlFor:idIn,style:{marginLeft:'auto',fontSize:11.5,fontWeight:900,cursor:'pointer',background:'rgba(255,255,255,.2)',borderRadius:999,padding:'3px 12px'}},ok?'Agregar':'Cargar factura'),
+      h('input',{id:idIn,type:'file',accept:'application/pdf,image/*',style:{display:'none'},onChange:function(e){subirFactura(r.nombre,e.target.files);e.target.value='';}}));}
   // 16-12-2026: comprobante de pago del cliente en su tarjeta (subir, arrastrar o pegar con Ctrl+V). Bucket privado comprobantes-cobro.
   var _cpb=React.useState({}),compBusy=_cpb[0],setCompBusy=_cpb[1];
   function subirComprobantes(nombre,files){files=Array.prototype.filter.call(files||[],function(f){return f&&(/^image\//.test(f.type)||f.type==='application/pdf');});
@@ -1832,6 +1856,7 @@ function CobrosClientesTab(_ref4){
         var tarEsp=function(t){var v=+cd[t[2]]||0;return t[0]!=='normal'&&t[0]!=='porcobrar'&&v>0&&Math.abs(v-(+cd.tarifa||0))>0.5;};
         var tipos=TIPOS.filter(function(t){return r.grupos[t[0]]||tarEsp(t);});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
         var esP=(estados[r.nombre]||{}).pagado;return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:esP?'radial-gradient(130% 90% at 0% 0%,#f4fff8,#dff5e7 60%,#c6ebd3)':'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:esP?'2px solid #2e9d5f':'1px solid rgba(200,168,75,.35)',borderTop:esP?'2px solid #2e9d5f':'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(esP?'#2e9d5f':(r.montoNeto?'#c8a84b':'#b03030'))+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
+          franjaFactura(r),
           esP&&h('div',{style:{position:'absolute',top:-11,right:16,background:'#2e9d5f',color:'#fff',fontSize:10.5,fontWeight:900,letterSpacing:1.2,padding:'4px 10px',borderRadius:999,boxShadow:'0 4px 10px rgba(46,157,95,.35)'}},'PAGADO'),
           h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:12}},
             h('div',{style:{width:44,height:44,borderRadius:12,flex:'none',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:20,color:'#2b2e20',background:rank<=3?'radial-gradient(circle at 32% 28%,#fff6cf,#f0cd62 40%,#b8902e 85%)':'linear-gradient(160deg,#fff,#ece4cc)',boxShadow:'0 6px 12px rgba(168,132,46,.25),inset 0 -3px 6px rgba(0,0,0,.12),inset 0 3px 6px rgba(255,255,255,.7)'}},'#'+rank),

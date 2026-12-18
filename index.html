@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261218015447;
+window.__MODULES_VERSION=20261218141259;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -15276,6 +15276,20 @@ function FichaEnvioCliente(props){
     )
   );
 }
+// 18-12-2026: facturas que TransPgso carga en Cobros a Clientes; el cliente las ve y descarga (RLS facturas_cliente + bucket facturas-clientes).
+function FacturasCliente(p){var h=React.createElement;var _l=useState(null),L=_l[0],setL=_l[1];
+  useEffect(function(){db.from('facturas_cliente').select('id,desde,hasta,path,nombre,tipo,monto,created_at').order('desde',{ascending:false}).limit(200).then(function(r){setL(r.data||[]);}).catch(function(){setL([]);});},[]);
+  function dmy(f){return f?String(f).slice(0,10).split('-').reverse().join('-'):'';}
+  function abrir(f,descargar){var w=window.open('','_blank');db.storage.from('facturas-clientes').createSignedUrl(f.path,600,descargar?{download:f.nombre||'factura'}:undefined).then(function(r){if(r.error||!r.data){if(w)w.close();alert('No se pudo abrir la factura');return;}if(w)w.location.href=r.data.signedUrl;else window.location.href=r.data.signedUrl;});}
+  var btn={border:'1px solid rgba(200,168,75,.6)',background:'#fff',color:'#3A3D2E',borderRadius:10,padding:'7px 14px',fontWeight:800,fontSize:13,cursor:'pointer'};
+  return h('div',{style:{maxWidth:900,margin:'0 auto',padding:'10px 4px'}},
+    h('h2',{style:{fontFamily:'Bebas Neue',letterSpacing:1.2,fontSize:28,margin:'6px 0 4px',color:'#3A3D2E'}},'Facturas'),
+    h('div',{style:{fontSize:13,color:'#6b6f5e',fontWeight:600,marginBottom:14}},'Facturas de tus períodos de servicio emitidas por TransPgso.'),
+    L===null?h('div',{style:{padding:20,color:'#888'}},'Cargando…'):!L.length?h('div',{style:{padding:20,color:'#888',fontWeight:600}},'Aún no hay facturas cargadas.'):
+    L.map(function(f){return h('div',{key:f.id,style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',padding:'14px 16px',marginBottom:10,borderRadius:14,background:'#fff',border:'1px solid rgba(58,61,46,.12)',boxShadow:'0 4px 14px rgba(0,0,0,.05)'}},
+      h('div',{style:{flex:'1 1 200px'}},h('div',{style:{fontWeight:800,fontSize:15,color:'#2B2E20'}},'Período '+dmy(f.desde)+' al '+dmy(f.hasta)),h('div',{style:{fontSize:12,color:'#777',fontWeight:600}},'Cargada el '+dmy(f.created_at)+(f.monto?' · $'+Math.round(+f.monto).toLocaleString('es-CL'):''))),
+      h('button',{type:'button',onClick:function(){abrir(f,false);},style:btn},'Ver'),
+      h('button',{type:'button',onClick:function(){abrir(f,true);},style:Object.assign({},btn,{background:'#C8A84B',color:'#2B2E20',border:'1px solid #C8A84B'})},'Descargar'));}));}
 function PortalCliente({usuario,onLogout}){
   var nombreCliente=(usuario.cliente_nombre||usuario.nombre||'').toUpperCase().trim();
   var _t=useState('dashboard'),tab=_t[0],setTab=_t[1];
@@ -15542,7 +15556,7 @@ function PortalCliente({usuario,onLogout}){
     ),
     // Nav
     React.createElement('div',{className:'nav'+(navMobileOpenCli?' nav-open':'')},
-      [{id:'dashboard',label:'Dashboard'},{id:'envios',label:'Mis Envíos'},{id:'mapa',label:'Mapa'},{id:'etiquetas',label:'Carga de Envíos'},{id:'retornos',label:'Retornos'},{id:'cobros',label:'Por cobrar'}].map(function(nv){
+      [{id:'dashboard',label:'Dashboard'},{id:'envios',label:'Mis Envíos'},{id:'mapa',label:'Mapa'},{id:'etiquetas',label:'Carga de Envíos'},{id:'retornos',label:'Retornos'},{id:'cobros',label:'Por cobrar'},{id:'facturas',label:'Facturas'}].map(function(nv){
         return React.createElement('button',{key:nv.id,className:'nav-btn '+(tab===nv.id?'active':''),onClick:function(){irACli(nv.id);}},t(nv.label));
       })
     ),
@@ -15631,7 +15645,8 @@ function PortalCliente({usuario,onLogout}){
       tab==='mapa'&&React.createElement(MapaCliente,{nombreCliente:nombreCliente,idioma:idiomaCliente,periodo:periodo,setPeriodo:setPeriodo,fechaDesde:fechaDesde,setFechaDesde:setFechaDesde,fechaHasta:fechaHasta,setFechaHasta:setFechaHasta}),
       tab==='etiquetas'&&React.createElement(EtiquetasCliente,{nombreCliente:nombreCliente,envios:envios,setEnvios:setEnvios,idioma:idiomaCliente}),
       tab==='retornos'&&React.createElement(ModuloLazy,{id:'acta-retorno',src:'modules/acta-retorno.js',comp:'ActasRetorno',props:{cliente:nombreCliente}}),
-      tab==='cobros'&&React.createElement(ModuloLazy,{id:'cobros-cliente',src:'modules/cobros-cliente.js',comp:'CobrosCliente',props:{cliente:nombreCliente}})
+      tab==='cobros'&&React.createElement(ModuloLazy,{id:'cobros-cliente',src:'modules/cobros-cliente.js',comp:'CobrosCliente',props:{cliente:nombreCliente}}),
+      tab==='facturas'&&React.createElement(FacturasCliente,{cliente:nombreCliente})
     ),
 
     // Modal detalle envío -- misma ficha (fotos + historial, sin mensajero) que usa el buscador
