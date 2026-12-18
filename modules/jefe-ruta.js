@@ -179,6 +179,34 @@ function Incidencias(p){var _m=useState('semana'),modo=_m[0],setModo=_m[1];var h
 
 // ── BUSCAR: por código, dirección, destinatario, comuna, teléfono o cliente ──
 // 09-12-2026: Pagos del equipo -- el detalle de pago de cada mensajero del equipo que Luis publica desde el Archivo de Pago (al marcar Pagado).
+// 18-12-2026: Ruleta del equipo: premios ganados (giro y podio), montos, si ya se pagaron, y cómo funciona.
+function Ruleta(p){var _d=useState(null),d=_d[0],setD=_d[1];var _e=useState(''),err=_e[0],setErr=_e[1];
+  useEffect(function(){db.rpc('jefe_ruleta').then(function(r){if(r.error)setErr(r.error.message);else setD(r.data||{});});},[]);
+  if(err)return h(Caja,null,h('div',{style:{color:C.rojo,fontWeight:800}},'No se pudo cargar: '+err));
+  if(!d)return h('div',{style:{color:C.sub,padding:20}},'Cargando…');
+  var rg=d.reglas||{},G=d.giros||[];var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];var dia=DIAS[+rg.dia_apertura||2];
+  var pu=rg.puestos||[10000,5000,5000];var $=function(n){return '$'+Math.round(+n||0).toLocaleString('es-CL');};
+  var porSem={};G.forEach(function(g){(porSem[g.semana]=porSem[g.semana]||[]).push(g);});var sems=Object.keys(porSem).sort().reverse();
+  var tot=G.reduce(function(a,g){return a+(+g.monto||0);},0),pend=G.filter(function(g){return !g.pagado;}).reduce(function(a,g){return a+(+g.monto||0);},0);
+  var porM={};G.forEach(function(g){var k=g.mensajero;var r=porM[k]=porM[k]||{m:k,n:0,t:0,podio:0};r.n++;r.t+=(+g.monto||0);if(g.tipo==='puesto')r.podio++;});var rank=Object.keys(porM).map(function(k){return porM[k];}).sort(function(a,b){return b.t-a.t;});
+  function regla(n,t,txt){return h('div',{style:{display:'flex',gap:10,alignItems:'flex-start',padding:'8px 0',borderTop:n>1?'1px solid '+C.bd:'none'}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:20,color:C.oro,minWidth:22}},n),h('div',null,h('div',{style:{fontWeight:900,fontSize:14}},t),h('div',{style:{fontSize:12.5,color:C.sub,fontWeight:600,marginTop:2,lineHeight:1.45}},txt)));}
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:12}},
+    h(Caja,null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,letterSpacing:1}},'Cómo funciona la ruleta'),
+      regla(1,'Se abre el '+dia,'Cada semana (lunes a domingo) se evalúa y la ruleta se abre el '+dia+' siguiente en la app de cada mensajero. Antes de ese día se ve, pero no se puede girar.'),
+      regla(2,'Cómo ganar el giro','Terminar la semana con Copa de Oro o mejor, efectividad de '+(rg.min_efectividad||98)+'% o más y '+(rg.sin_incidencias!==false?'sin incidencias: una correctiva o una multa en la semana quita el giro':'sin multas')+'. Es un giro por semana.'),
+      regla(3,'Premio por quedar en el podio','Además del giro, los 3 primeros de la semana sin incidencias ganan un premio fijo: 1º lugar '+$(pu[0])+', 2º lugar '+$(pu[1])+', 3º lugar '+$(pu[2])+'.'),
+      regla(4,'Cómo se paga','Los premios en dinero se pagan en el pago semanal del mensajero.')),
+    h('div',{style:{display:'flex',gap:10,flexWrap:'wrap'}},
+      h(Caja,{style:{flex:'1 1 160px'}},Num(G.length,'premios ganados',C.oro)),h(Caja,{style:{flex:'1 1 160px'}},h('div',{style:{textAlign:'center'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,color:C.verde}},$(tot)),h('div',{style:{fontSize:11,color:C.sub,fontWeight:800}},'total ganado (12 semanas)'))),
+      h(Caja,{style:{flex:'1 1 160px'}},h('div',{style:{textAlign:'center'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,color:pend?C.ambar:C.verde}},$(pend)),h('div',{style:{fontSize:11,color:C.sub,fontWeight:800}},'por pagar')))),
+    rank.length?h(Caja,null,h('div',{style:{fontWeight:900,marginBottom:6}},'Por mensajero'),rank.map(function(r){return h('div',{key:r.m,style:{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 0',borderTop:'1px solid '+C.bd,fontSize:13.5,fontWeight:700}},h('span',null,tit(r.m)),h('span',{style:{color:C.sub}},r.n+' premio'+(r.n>1?'s':'')+(r.podio?' · '+r.podio+' podio':'')),h('b',{style:{color:C.oro}},$(r.t)));})):null,
+    sems.length===0?h(Caja,null,h('div',{style:{color:C.sub,fontWeight:700}},'Nadie del equipo ha ganado todavía en las últimas 12 semanas.')):
+    sems.map(function(sm){var L=porSem[sm];return h(Caja,{key:sm},h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:6}},h('b',null,'Semana del '+sm.slice(8,10)+'-'+sm.slice(5,7)+' al '+add(sm,6).slice(8,10)+'-'+add(sm,6).slice(5,7)),h('span',{style:{color:C.oro,fontWeight:900}},$(L.reduce(function(a,g){return a+(+g.monto||0);},0)))),
+      L.map(function(g,i){var pod=g.tipo==='puesto';return h('div',{key:i,style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',padding:'8px 0',borderTop:'1px solid '+C.bd}},
+        h('span',{style:{fontSize:11,fontWeight:900,padding:'3px 8px',borderRadius:999,background:(pod?C.oro:C.azul)+'22',color:pod?C.oro:C.azul,border:'1px solid '+(pod?C.oro:C.azul)+'55'}},pod?'Podio':'Giro'),
+        h('div',{style:{flex:'1 1 160px'}},h('div',{style:{fontWeight:900}},tit(g.mensajero)),h('div',{style:{fontSize:11.5,color:C.sub,fontWeight:700}},(g.entregas?g.entregas+' entregas · ':'')+(g.efectividad?g.efectividad+'% efectividad':''))),
+        h('div',{style:{fontWeight:800}},g.premio+(g.detalle?' · '+g.detalle:'')),h('b',{style:{color:C.oro,minWidth:70,textAlign:'right'}},$(g.monto)),
+        h('span',{style:{fontSize:11,fontWeight:800,color:g.pagado?C.verde:C.ambar}},g.pagado?'Pagado':'Por pagar'));}));}));}
 function Pagos(p){var _l=useState(null),lista=_l[0],setLista=_l[1];var _d=useState(null),doc=_d[0],setDoc=_d[1];
   useEffect(function(){db.from('pagos_publicados').select('semana,mensajero,total,pagado,doc').order('semana',{ascending:false}).limit(400).then(function(r){setLista((r&&r.data)||[]);}).catch(function(){setLista([]);});},[]);
   function dmy(f){return f?String(f).slice(0,10).split('-').reverse().join('-'):'';}
@@ -275,7 +303,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
   useEffect(function(){db.rpc('jefe_info').then(function(r){if(r.error)setErr(r.error.message);else setInfo(r.data);});},[]);
   function ir(t){setTab(t);try{localStorage.setItem('jefe_tab',t);}catch(e){}window.scrollTo({top:0});}
   var eq=(infoE&&infoE.equipo)||[];
-  var TABS=[['inicio','Inicio'],['carga','Carga de rutas'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar'],['pagos','Pagos']];
+  var TABS=[['inicio','Inicio'],['carga','Carga de rutas'],['vivo','Firmas en vivo'],['entregas','Entregas'],['cobros','Por cobrar'],['incidencias','Incidencias'],['mapa','Mapa'],['buscar','Buscar'],['ruleta','Ruleta'],['pagos','Pagos']];
   return h('div',{style:{minHeight:'100vh',background:'radial-gradient(120% 80% at 50% 0%,#232818 0%,'+C.bg+' 60%)',color:C.txt,fontFamily:'DM Sans,sans-serif'}},
     h('div',{style:{position:'sticky',top:0,zIndex:50,background:'linear-gradient(180deg,#3a3d2e,#2b2e20)',borderBottom:'2px solid #c8a84b',paddingTop:'env(safe-area-inset-top)'}},
       h('div',{style:{maxWidth:1200,margin:'0 auto',padding:'10px max(14px,env(safe-area-inset-left))',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
@@ -294,6 +322,7 @@ function JefeRutaApp(props){var usuario=props.usuario||{};var _i=useState(null),
       tab==='entregas'?h(Entregas,{equipo:eq}):
       tab==='incidencias'?h(Incidencias,{equipo:eq}):
       tab==='buscar'?h(Buscar,{equipo:eq}):
+      tab==='ruleta'?h(Ruleta,{equipo:eq}):
       tab==='pagos'?h(Pagos,{equipo:eq}):
       h(Mapa,{equipo:eq})));
 }
