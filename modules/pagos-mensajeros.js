@@ -1856,7 +1856,8 @@ function CobrosClientesTab(_ref4){
         var tarEsp=function(t){var v=+cd[t[2]]||0;return t[0]!=='normal'&&t[0]!=='porcobrar'&&v>0&&Math.abs(v-(+cd.tarifa||0))>0.5;};
         var tipos=TIPOS.filter(function(t){return r.grupos[t[0]]||tarEsp(t);});var secs=Object.keys(r.gruposSeccion||{});var tsc=tarifasSeccionPorCliente[r.nombre]||{};
         var esP=(estados[r.nombre]||{}).pagado;return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:esP?'radial-gradient(130% 90% at 0% 0%,#f4fff8,#dff5e7 60%,#c6ebd3)':'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:esP?'2px solid #2e9d5f':'1px solid rgba(200,168,75,.35)',borderTop:esP?'2px solid #2e9d5f':'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(esP?'#2e9d5f':(r.montoNeto?'#c8a84b':'#b03030'))+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
-          franjaFactura(r),
+          // 18-12-2026: la franja de factura solo para clientes que pagan IVA (los demás no requieren factura)
+          (cd.pagaIVA||facDe(r.nombre).length)?franjaFactura(r):null,
           esP&&h('div',{style:{position:'absolute',top:-11,right:16,background:'#2e9d5f',color:'#fff',fontSize:10.5,fontWeight:900,letterSpacing:1.2,padding:'4px 10px',borderRadius:999,boxShadow:'0 4px 10px rgba(46,157,95,.35)'}},'PAGADO'),
           h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:12}},
             h('div',{style:{width:44,height:44,borderRadius:12,flex:'none',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:20,color:'#2b2e20',background:rank<=3?'radial-gradient(circle at 32% 28%,#fff6cf,#f0cd62 40%,#b8902e 85%)':'linear-gradient(160deg,#fff,#ece4cc)',boxShadow:'0 6px 12px rgba(168,132,46,.25),inset 0 -3px 6px rgba(0,0,0,.12),inset 0 3px 6px rgba(255,255,255,.7)'}},'#'+rank),
