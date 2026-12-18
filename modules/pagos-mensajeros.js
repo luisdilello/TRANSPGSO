@@ -1426,19 +1426,46 @@ function CobrosClientesTab(_ref4){
   function slugCli(n){return String(n||'').toUpperCase().trim().replace(/[^A-Z0-9]+/g,'_');}
   function cargarFacturas(){db.from('facturas_cliente').select('*').eq('desde',periodo.desde).eq('hasta',periodo.hasta).order('id').then(function(r){var m={};(r.data||[]).forEach(function(x){var k=String(x.cliente).toUpperCase().trim();(m[k]=m[k]||[]).push(x);});setFacturas(m);});}
   function facDe(n){return facturas[String(n).toUpperCase().trim()]||[];}
+  // Lee el total de la factura (PDF con texto). Busca montos junto a "TOTAL" y toma el mayor; si no hay, null.
+  function leerTotalFactura(f){if(f.type!=='application/pdf'||!window.pdfjsLib)return Promise.resolve(null);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    return f.arrayBuffer().then(function(buf){return window.pdfjsLib.getDocument({data:buf}).promise;}).then(function(pdf){var ps=[];for(var i=1;i<=Math.min(pdf.numPages,3);i++)ps.push(pdf.getPage(i).then(function(pg){return pg.getTextContent();}).then(function(tc){return tc.items.map(function(it){return it.str;}).join(' ');}));return Promise.all(ps);})
+      .then(function(tx){var t=tx.join(' \n ').replace(/\s+/g,' ');var num=function(x){return +String(x).replace(/\$|\s/g,'').replace(/\./g,'').replace(',','.');};
+        var re=/TOTAL(?!\s*NETO|\s*EXENTO|\s*IVA)[^0-9$]{0,25}\$?\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{4,})/gi,m,c=[];while((m=re.exec(t)))c.push(num(m[1]));
+        if(!c.length){var r2=/\$\s*([0-9]{1,3}(?:\.[0-9]{3})+)/g;while((m=r2.exec(t)))c.push(num(m[1]));}
+        c=c.filter(function(x){return x>0&&x<1e10;});return c.length?Math.max.apply(null,c):null;}).catch(function(){return null;});}
+  function confirmarFactura(f){db.from('facturas_cliente').update({confirmada:true,confirmada_por:quienSoy()}).eq('id',f.id).then(function(r){if(r.error){toast&&toast('No se pudo: '+r.error.message);return;}toast&&toast('Monto de la factura confirmado');cargarFacturas();});}
   function subirFactura(nombre,files){files=Array.prototype.filter.call(files||[],function(f){return f&&(f.type==='application/pdf'||/^image\//.test(f.type));});if(!files.length){toast&&toast('Elige el PDF (o imagen) de la factura');return;}
     setFacBusy(function(b){var x=Object.assign({},b);x[nombre]=true;return x;});
     Promise.all(files.map(function(f,i){var ext=f.type==='application/pdf'?'pdf':(f.type.split('/')[1]||'png').replace('jpeg','jpg');var path=slugCli(nombre)+'/'+periodo.desde+'_'+periodo.hasta+'/'+Date.now()+'_'+i+'.'+ext;
       return db.storage.from('facturas-clientes').upload(path,f,{contentType:f.type,upsert:false}).then(function(r){if(r.error)throw r.error;
-        return db.from('facturas_cliente').insert({cliente:nombre,desde:periodo.desde,hasta:periodo.hasta,path:path,nombre:f.name||('factura.'+ext),tipo:f.type,monto:(oficial[nombre]&&!oficial[nombre].error)?Math.round(oficial[nombre].totalAPagar):null}).then(function(r2){if(r2.error)throw r2.error;});});}))
+        return leerTotalFactura(f).then(function(ml){var esp=(oficial[nombre]&&!oficial[nombre].error)?Math.round(oficial[nombre].totalAPagar):null;
+          return db.from('facturas_cliente').insert({cliente:nombre,desde:periodo.desde,hasta:periodo.hasta,path:path,nombre:f.name||('factura.'+ext),tipo:f.type,monto:esp,monto_leido:ml,confirmada:!!(ml!=null&&esp!=null&&Math.abs(ml-esp)<=1)}).then(function(r2){if(r2.error)throw r2.error;});});});}))
     .then(function(){toast&&toast('Factura cargada: '+nombre+'. Ya la ve en su portal.');cargarFacturas();},function(e){toast&&toast('No se pudo cargar la factura: '+(e.message||e));})
     .then(function(){setFacBusy(function(b){var x=Object.assign({},b);delete x[nombre];return x;});});}
   function verFactura(f){var w=window.open('','_blank');db.storage.from('facturas-clientes').createSignedUrl(f.path,600).then(function(r){if(r.error||!r.data){if(w)w.close();toast&&toast('No se pudo abrir la factura');return;}if(w)w.location.href=r.data.signedUrl;else window.location.href=r.data.signedUrl;});}
   function quitarFactura(f){db.from('facturas_cliente').delete().eq('id',f.id).then(function(r){if(r.error){toast&&toast('No se pudo quitar: '+r.error.message);return;}db.storage.from('facturas-clientes').remove([f.path]).then(function(){});toast&&toast('Factura quitada');cargarFacturas();});}
+  function datosFactura(r){var c=cliDataDe(r.nombre);var of=oficial[r.nombre];
+    var campos=[['Razón social',c.razon_social||r.nombre],['RUT',c.rut],['Giro',c.giro],['Dirección',[c.direccion,c.comuna,c.ciudad].filter(Boolean).join(', ')],['Correo facturación',c.correo_facturacion||c.email],
+      ['Detalle','Servicio de despacho de última milla, período '+String(periodo.desde).split('-').reverse().join('-')+' al '+String(periodo.hasta).split('-').reverse().join('-')],
+      ['Neto',of&&!of.error?String(Math.round(of.totalNeto!=null?of.totalNeto:(of.neto||0))):''],['Total',of&&!of.error?String(Math.round(of.totalAPagar)):'']];
+    function copiar(t){try{navigator.clipboard.writeText(t).then(function(){toast&&toast('Copiado');},function(){toast&&toast('No se pudo copiar');});}catch(e){toast&&toast('No se pudo copiar');}}
+    var faltan=['RUT','Giro','Dirección'].filter(function(k){var x=campos.find(function(cc){return cc[0]===k;});return !x[1];});
+    return h('details',{style:{marginBottom:10,borderRadius:12,border:'1px solid rgba(58,61,46,.14)',background:'rgba(255,255,255,.7)',padding:'6px 10px'}},
+      h('summary',{style:{cursor:'pointer',fontSize:11,fontWeight:800,letterSpacing:1.1,textTransform:'uppercase',color:'var(--text-soft)'}},'Datos para la factura'+(faltan.length?' · faltan '+faltan.join(', ').toLowerCase():'')),
+      h('div',{style:{marginTop:6}},campos.map(function(x){return h('div',{key:x[0],style:{display:'flex',alignItems:'center',gap:8,padding:'4px 0',borderTop:'1px dashed rgba(58,61,46,.12)',fontSize:12.5}},
+          h('span',{style:{width:118,flex:'none',color:'var(--text-soft)',fontWeight:700}},x[0]),h('span',{style:{flex:1,fontWeight:700,wordBreak:'break-word',color:x[1]?'var(--dark)':'#b03030'}},x[1]?(x[0]==='Neto'||x[0]==='Total'?fmt(+x[1]):x[1]):'Falta en la ficha'),
+          x[1]?h('button',{type:'button',onClick:function(){copiar(x[1]);},style:{border:'1px solid rgba(200,168,75,.6)',background:'#fff',borderRadius:8,padding:'2px 8px',fontSize:11,fontWeight:800,cursor:'pointer',color:'#7a5a10'}},'Copiar'):null);}),
+        h('button',{type:'button',onClick:function(){copiar(campos.filter(function(x){return x[1];}).map(function(x){return x[0]+': '+(x[0]==='Neto'||x[0]==='Total'?fmt(+x[1]):x[1]);}).join('\n'));},style:{marginTop:6,border:0,background:'#3A3D2E',color:'#f1ecda',borderRadius:8,padding:'5px 12px',fontSize:11.5,fontWeight:800,cursor:'pointer'}},'Copiar todo')));}
   function franjaFactura(r){var L=facDe(r.nombre);var ok=L.length>0;var busy=!!facBusy[r.nombre];var idIn='facin-'+r.nombre.replace(/[^A-Za-z0-9]/g,'_');
+    var esp=(oficial[r.nombre]&&!oficial[r.nombre].error)?Math.round(oficial[r.nombre].totalAPagar):null;
+    var sumL=L.reduce(function(a,f){return a+(+f.monto_leido||0);},0);var alerta=ok&&!L.every(function(f){return f.confirmada;})&&!(esp!=null&&L.every(function(f){return f.monto_leido!=null;})&&Math.abs(sumL-esp)<=1);
+    var noLeida=L.filter(function(f){return f.monto_leido==null;}).length;
     return h('div',{onDragOver:function(e){e.preventDefault();},onDrop:function(e){e.preventDefault();subirFactura(r.nombre,e.dataTransfer.files);},onPaste:function(e){var it=(e.clipboardData&&e.clipboardData.files)||[];if(it.length){e.preventDefault();subirFactura(r.nombre,it);}},tabIndex:0,
-      style:{margin:'-16px -16px 14px',padding:'8px 16px',borderRadius:'20px 20px 0 0',background:ok?'linear-gradient(90deg,#1f8a52,#2e9d5f)':'linear-gradient(90deg,#b8322b,#d2473c)',color:'#fff',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',outline:'none'}},
-      h('span',{style:{fontSize:11,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase'}},busy?'Subiendo factura…':ok?'Factura cargada':'Falta la factura'),
+      style:{margin:'-16px -16px 14px',padding:'8px 16px',borderRadius:'20px 20px 0 0',background:alerta?'linear-gradient(90deg,#b8740f,#d99a22)':ok?'linear-gradient(90deg,#1f8a52,#2e9d5f)':'linear-gradient(90deg,#b8322b,#d2473c)',color:'#fff',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',outline:'none'}},
+      h('span',{style:{fontSize:11,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase'}},busy?'Leyendo y subiendo factura…':alerta?'Revisar monto de la factura':ok?'Factura cargada':'Falta la factura'),
+      alerta?h('div',{style:{flexBasis:'100%',fontSize:12,fontWeight:700,lineHeight:1.4}},(noLeida?'No pude leer el total de la factura':'La factura dice '+fmt(sumL))+(esp!=null?' · el cobro es '+fmt(esp):'')+'. ',
+        h('button',{type:'button',onClick:function(){L.forEach(function(f){if(!f.confirmada)confirmarFactura(f);});},style:{background:'#fff',color:'#8a5a06',border:0,borderRadius:999,padding:'3px 12px',fontWeight:900,fontSize:11.5,cursor:'pointer',fontFamily:'inherit',marginLeft:4}},'Confirmo que el monto es correcto')):null,
       ok?L.map(function(f){return h('span',{key:f.id,style:{display:'flex',gap:8,alignItems:'center',fontSize:11.5,fontWeight:700}},
         h('button',{type:'button',onClick:function(){verFactura(f);},style:{background:'rgba(255,255,255,.18)',border:0,color:'#fff',borderRadius:999,padding:'2px 10px',fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},'Ver'),
         h('button',{type:'button',onClick:function(){quitarFactura(f);},style:{background:'none',border:0,color:'rgba(255,255,255,.85)',fontWeight:800,fontSize:11,cursor:'pointer',fontFamily:'inherit',textDecoration:'underline'}},'Quitar'));}):null,
@@ -1858,6 +1885,7 @@ function CobrosClientesTab(_ref4){
         var esP=(estados[r.nombre]||{}).pagado;return h('div',{key:r.nombre,style:{position:'relative',display:'flex',flexDirection:'column',padding:'16px 16px 14px',borderRadius:20,background:esP?'radial-gradient(130% 90% at 0% 0%,#f4fff8,#dff5e7 60%,#c6ebd3)':'radial-gradient(130% 90% at 0% 0%,#ffffff,#fbf6ea 60%,#f2e8cf)',border:esP?'2px solid #2e9d5f':'1px solid rgba(200,168,75,.35)',borderTop:esP?'2px solid #2e9d5f':'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 -4px 0 '+(esP?'#2e9d5f':(r.montoNeto?'#c8a84b':'#b03030'))+' inset,0 24px 40px -26px rgba(43,46,32,.45),0 5px 12px rgba(43,46,32,.06)'}},
           // 18-12-2026: la franja de factura solo para clientes que pagan IVA (los demás no requieren factura)
           (cd.pagaIVA||facDe(r.nombre).length)?franjaFactura(r):null,
+          cd.pagaIVA?datosFactura(r):null,
           esP&&h('div',{style:{position:'absolute',top:-11,right:16,background:'#2e9d5f',color:'#fff',fontSize:10.5,fontWeight:900,letterSpacing:1.2,padding:'4px 10px',borderRadius:999,boxShadow:'0 4px 10px rgba(46,157,95,.35)'}},'PAGADO'),
           h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:12}},
             h('div',{style:{width:44,height:44,borderRadius:12,flex:'none',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:20,color:'#2b2e20',background:rank<=3?'radial-gradient(circle at 32% 28%,#fff6cf,#f0cd62 40%,#b8902e 85%)':'linear-gradient(160deg,#fff,#ece4cc)',boxShadow:'0 6px 12px rgba(168,132,46,.25),inset 0 -3px 6px rgba(0,0,0,.12),inset 0 3px 6px rgba(255,255,255,.7)'}},'#'+rank),
