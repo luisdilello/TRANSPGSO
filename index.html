@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261218144433;
+window.__MODULES_VERSION=20261218151903;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -1541,7 +1541,7 @@ async function enviarNotificacionPush(mensajero,title,message,url){
   return{...perfilData,mustChangePassword:!!(authData.user.user_metadata&&authData.user.user_metadata.must_change_password)};
 }// 18-12-2026: franja de retiro en la etiqueta (igual a la de Por cobrar): el mensajero RETIRA en vez de entregar.
 function franjaRetiroHTML(e){var t=e.tipoOperacion||e.tipo_operacion;if(t!=='retiro'&&t!=='retiro_devolucion')return '';var dev=t==='retiro_devolucion';
-  return '<div class="por-cobrar" style="background:#000;color:#fff;padding:8px 10px 9px;text-align:center;border-top:4px solid #000;border-bottom:4px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-family:\'Bebas Neue\',Arial Black,sans-serif;font-size:'+(dev?'30':'40')+'px;font-weight:900;letter-spacing:3px;line-height:1">'+(dev?'RETIRO DEVOLUCIÓN':'RETIRO')+'</div><div style="font-size:9px;font-weight:700;letter-spacing:1px;margin-top:4px">'+(dev?'RETIRAR EL PRODUCTO DEVUELTO EN ESTA DIRECCIÓN · NO ES ENTREGA':'RETIRAR EN ESTA DIRECCIÓN · NO ES ENTREGA')+'</div></div>';}
+  return '<div class="por-cobrar" style="background:#000;color:#fff;padding:8px 10px 9px;text-align:center;border-top:4px solid #000;border-bottom:4px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-family:\'Bebas Neue\',Arial Black,sans-serif;font-size:'+(dev?'46':'68')+'px;font-weight:900;letter-spacing:3px;line-height:1">'+(dev?'RETIRO DEVOLUCIÓN':'RETIRO')+'</div><div style="font-size:12px;font-weight:900;letter-spacing:1px;margin-top:6px;line-height:1.25">'+(dev?'RETIRAR EL PRODUCTO DEVUELTO EN ESTA DIRECCIÓN · NO ES ENTREGA':'RETIRAR EN ESTA DIRECCIÓN · NO ES ENTREGA')+'</div></div>';}
 function esRetiroOp(e){var t=e&&(e.tipoOperacion||e.tipo_operacion);return t==='retiro'||t==='retiro_devolucion';}
 async function sbInsertEnvio(envio){try{const _await$db$from$insert=await db.from('envios').insert({codigo:envio.codigo,cliente:envio.cliente,destinatario:envio.destinatario,telefono:envio.telefono,direccion:envio.direccion,comuna:envio.comuna,referencia:envio.referencia||'',fecha:envio.fecha,estado:envio.estado||'en_bodega',mensajero:envio.mensajero||'',monto:envio.monto||0,en_un_cambio:envio.enUnCambio||false,tipo_operacion:envio.tipoOperacion&&envio.tipoOperacion!=='entrega'?envio.tipoOperacion:null,nota:envio.nota||'',fuente:envio.fuente||'propio'}).select().single(),data=_await$db$from$insert.data,error=_await$db$from$insert.error;if(error)console.warn('Insert envio error:',error.message);return data;}catch(e){return null;}}
 // ── Handler offline-safe para "marcar entrega / reprogramar / cancelar" (EnvioAccion) ──
@@ -5663,8 +5663,15 @@ function BotonLinkSeguimiento(props){var _c=React.useState(false),ok=_c[0],setOk
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(hecho,function(){window.prompt(t('Copia este link:'),url);});else window.prompt(t('Copia este link:'),url);}
   return React.createElement('button',{type:'button',className:props.className||'btn-secondary',style:props.style,title:t('Link para que el destinatario siga su envío'),onClick:copiar},ok?t('Link copiado'):t('Link de seguimiento'));}
 window.BotonLinkSeguimiento=BotonLinkSeguimiento;
-function estadoInfo(val){return ESTADOS_ENVIO.find(e=>e.val===val)||ESTADOS_ENVIO[0];}function estadoBadge(val){const info=estadoInfo(val);return/*#__PURE__*/React.createElement("span",{style:{padding:'3px 10px',borderRadius:20,fontSize:10,fontWeight:700,letterSpacing:0.5,background:info.bg,color:info.color,whiteSpace:'nowrap'}},info.label);}function abrirVentanaEtiquetas(lista,logoSrc){const win=window.open('','_blank','width=500,height=700');const etiquetasHTML=lista.map(e=>{const qrData=e.codigo;return`
-      <div class="etiqueta${(e.enUnCambio||(+e.monto>0))?' pc':''}">
+function estadoInfo(val){return ESTADOS_ENVIO.find(e=>e.val===val)||ESTADOS_ENVIO[0];}function estadoBadge(val){const info=estadoInfo(val);return/*#__PURE__*/React.createElement("span",{style:{padding:'3px 10px',borderRadius:20,fontSize:10,fontWeight:700,letterSpacing:0.5,background:info.bg,color:info.color,whiteSpace:'nowrap'}},info.label);}// 18-12-2026: antes de imprimir, completa el tipo de operación (retiro) desde la base para que la franja salga siempre
+function abrirVentanaEtiquetas(lista,logoSrc){var w=window.open('','_blank','width=500,height=700');var faltan=(lista||[]).filter(function(e){return e&&e.codigo&&!e.tipoOperacion&&!e.tipo_operacion;}).map(function(e){return e.codigo;});
+  if(!faltan.length){return __abrirVentanaEtiquetasBase(lista,logoSrc,w);}
+  try{if(w)w.document.write('<p style="font-family:sans-serif;padding:20px;color:#555">Preparando etiquetas…</p>');}catch(e){}
+  var fin=false;var go=function(m){if(fin)return;fin=true;__abrirVentanaEtiquetasBase((lista||[]).map(function(e){return m&&m[e.codigo]?Object.assign({},e,{tipoOperacion:m[e.codigo]}):e;}),logoSrc,w);};
+  setTimeout(function(){go(null);},4000);
+  db.from('envios').select('codigo,tipo_operacion').in('codigo',faltan.slice(0,500)).then(function(r){var m={};(r.data||[]).forEach(function(x){if(x.tipo_operacion)m[x.codigo]=x.tipo_operacion;});go(m);},function(){go(null);});}
+function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.open('','_blank','width=500,height=700');try{win.document.open();}catch(e){}const etiquetasHTML=lista.map(e=>{const qrData=e.codigo;return`
+      <div class="etiqueta${(e.enUnCambio||(+e.monto>0)||esRetiroOp(e))?' pc':''}">
         <div class="hdr">
           <div class="logo-area"><div class="logo-crop"><img src="${logoSrc}" onerror="this.style.display='none'" alt="TransPgso"/></div></div>
           <div style="text-align:right">
@@ -15955,7 +15962,7 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
     var win=window.open('','_blank','width=600,height=800');
     if(!win){setMsg('⚠ El navegador bloqueó la ventana de impresión. Permite ventanas emergentes para este sitio e inténtalo de nuevo.');return;}
     var etiquetasHTML=lista.map(e=>{const qrData=e.codigo;return`
-      <div class="etiqueta${(e.enUnCambio||(+e.monto>0))?' pc':''}">
+      <div class="etiqueta${(e.enUnCambio||(+e.monto>0)||esRetiroOp(e))?' pc':''}">
         <div class="hdr">
           <div class="logo-area"><div class="logo-crop"><img src="${logoSrc}" onerror="this.style.display='none'" alt="TransPgso"/></div></div>
           <div style="text-align:right">
