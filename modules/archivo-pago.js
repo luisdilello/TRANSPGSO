@@ -55,6 +55,10 @@ var tdN=Object.assign({},tdS,{textAlign:'right',fontFamily:MONO,fontVariantNumer
 var tdT=Object.assign({},tdN,{fontWeight:900,background:'linear-gradient(180deg,#1f2d3d,#17222e)',color:ORO,borderBottom:'none',position:'sticky',bottom:0,zIndex:1});
 // 14-12-2026: BLOQ = la semana abierta en pantalla está cerrada (check "Semana cerrada"): las celdas no se editan.
 var BLOQ=false;
+// 18-12-2026: personal que consume pero no se le descuenta en nómina (lo paga aparte). Configurable en configuracion.consumo_no_descuenta
+var STAFF_CONS=['LUIS DI LELLO','FERNANDO ZUÑIGA','FERNANDO CHECK','FERNANDOCHECK'];try{db.from('configuracion').select('valor').eq('clave','consumo_no_descuenta').maybeSingle().then(function(r){if(r&&r.data&&Array.isArray(r.data.valor))STAFF_CONS=r.data.valor.map(function(x){return String(x).toUpperCase().trim();});},function(){});}catch(e){}
+function esStaffCons(n){return STAFF_CONS.indexOf(String(n||'').replace(/,\s*/g,' ').replace(/\s+/g,' ').trim().toUpperCase())>=0;}
+function nomStaff(n){var k=String(n||'').toUpperCase();return /FERNANDO/.test(k)?'FERNANDO ZUÑIGA':k.trim();}
 function Celda(p){var _e=useState(false),ed=_e[0],setEd=_e[1];var _v=useState(''),v=_v[0],setV=_v[1];
   var st=Object.assign({},tdN,{background:p.manual?'#fff1cc':AM,cursor:'text',minWidth:p.w||80,borderLeft:'2px solid '+(p.manual?'#f0b429':'rgba(232,199,102,.35)')});
   if(ed)return h('td',{className:'ap-ed',style:Object.assign({},st,{padding:0})},h('input',{autoFocus:true,value:v,onChange:function(e){setV(e.target.value);},
@@ -70,46 +74,81 @@ function Caja(p){return h('div',{className:'ap-in',style:Object.assign({backgrou
 function Spark(p){var v=p.valores,mx=Math.max.apply(null,v.concat([1]));return h('div',{style:{display:'flex',alignItems:'flex-end',gap:2,height:22}},v.map(function(x,i){return h('div',{key:i,title:p.etiquetas?p.etiquetas[i]+': '+x:String(x),style:{width:6,height:Math.max(2,Math.round(x/mx*22)),borderRadius:2,background:x?'linear-gradient(180deg,'+CIAN+',#1f8f86)':'#e3e6ea'}});}));}
 function Barra(p){var w=p.max?Math.max(0,Math.min(1,p.valor/p.max)):0;return h('div',{style:{height:8,borderRadius:8,background:'#eef1f4',overflow:'hidden'}},h('div',{style:{height:'100%',width:(w*100)+'%',borderRadius:8,background:p.color||'linear-gradient(90deg,'+CIAN+','+ORO+')'}}));}
 
-// 18-12-2026: consumo de la semana (consumos_mensajeros con fecha dentro de la semana): por día, producto y mensajero.
-function ConsumoSemana(p){var sem=p.sem;var _d=useState(null),L=_d[0],setL=_d[1];var _v=useState('dia'),vista=_v[0],setVista=_v[1];var _q=useState(''),q=_q[0],setQ=_q[1];var _x=useState(''),dSel=_x[0],setDSel=_x[1];
-  useEffect(function(){var out=[];function pag(desde){return db.from('consumos_mensajeros').select('id,mensajero_nombre,monto,fecha,producto,cantidad,precio_unitario,estado,desc_semana,a_descuento').gte('fecha',sem.desde).lte('fecha',sem.hasta).order('fecha').range(desde,desde+999).then(function(r){if(r.error)throw r.error;out=out.concat(r.data||[]);return (r.data||[]).length===1000?pag(desde+1000):out;});}
-    pag(0).then(setL).catch(function(e){setL([]);p.toast&&p.toast('Consumo: '+(e.message||e));});},[sem.desde]);
+// 18-12-2026: consumo de la semana: lo consumido (fecha en la semana), lo descontado en esta nómina (desc_semana),
+// por día / bloque / mensajero / producto, y aparte el personal (Luis, Fernando) que paga por su cuenta.
+function ConsumoSemana(p){var sem=p.sem;var _d=useState(null),L=_d[0],setL=_d[1];var _s=useState(null),S=_s[0],setS=_s[1];var _v=useState('dia'),vista=_v[0],setVista=_v[1];var _q=useState(''),q=_q[0],setQ=_q[1];var _x=useState(''),dSel=_x[0],setDSel=_x[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];
+  var COLS='id,mensajero_nombre,monto,fecha,producto,cantidad,precio_unitario,estado,desc_semana,a_descuento,bloque,cobrado_fecha';
+  function cargar(){var out=[];function pag(desde){return db.from('consumos_mensajeros').select(COLS).or('and(fecha.gte.'+sem.desde+',fecha.lte.'+sem.hasta+'),desc_semana.eq.'+sem.desde).order('fecha').range(desde,desde+999).then(function(r){if(r.error)throw r.error;out=out.concat(r.data||[]);return (r.data||[]).length===1000?pag(desde+1000):out;});}
+    pag(0).then(function(o){setL(o.filter(function(x){return !esStaffCons(x.mensajero_nombre);}));}).catch(function(e){setL([]);p.toast&&p.toast('Consumo: '+(e.message||e));});
+    db.from('consumos_mensajeros').select(COLS).in('mensajero_nombre',STAFF_CONS).order('fecha').limit(2000).then(function(r){setS(r.data||[]);});}
+  useEffect(cargar,[sem.desde]);
   var dias=[];for(var i=0;i<7;i++)dias.push(sumar(sem.desde,i));var DN=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-  var F=(L||[]).filter(function(x){return (!dSel||String(x.fecha).slice(0,10)===dSel)&&(!q||(norm(x.mensajero_nombre)+' '+norm(x.producto)).indexOf(norm(q))>=0);});
-  var tot=F.reduce(function(a,x){return a+(+x.monto||0);},0),uds=F.reduce(function(a,x){return a+(+x.cantidad||1);},0);
-  var porDia=dias.map(function(d){var l=(L||[]).filter(function(x){return String(x.fecha).slice(0,10)===d;});var m={};l.forEach(function(x){m[norm(x.mensajero_nombre)]=1;});return {d:d,n:l.length,t:l.reduce(function(a,x){return a+(+x.monto||0);},0),men:Object.keys(m).length};});
+  var enSem=function(x){var f=String(x.fecha).slice(0,10);return f>=sem.desde&&f<=sem.hasta;};
+  var W=(L||[]).filter(enSem);
+  var F=W.filter(function(x){return (!dSel||String(x.fecha).slice(0,10)===dSel)&&(!q||(norm(x.mensajero_nombre)+' '+norm(x.producto)+' '+norm(x.bloque)).indexOf(norm(q))>=0);});
+  var sum=function(a){return a.reduce(function(t,x){return t+(+x.monto||0);},0);};
+  var tot=sum(F),uds=F.reduce(function(a,x){return a+(+x.cantidad||1);},0);
+  var desN=(L||[]).filter(function(x){return x.desc_semana===sem.desde;});var desNant=desN.filter(function(x){return !enSem(x);});
+  var pendM=W.filter(function(x){return !x.desc_semana&&x.estado!=='pagado';});
+  var Sp=(S||[]).filter(function(x){return x.estado!=='pagado';});
+  var porDia=dias.map(function(d){var l=W.filter(function(x){return String(x.fecha).slice(0,10)===d;});var m={};l.forEach(function(x){m[norm(x.mensajero_nombre)]=1;});return {d:d,n:l.length,t:sum(l),men:Object.keys(m).length};});
   var mxD=Math.max.apply(null,porDia.map(function(x){return x.t;}).concat([1]));
-  function agrupa(k){var o={};F.forEach(function(x){var c=k==='prod'?(x.producto||'Sin producto'):norm(x.mensajero_nombre);var r=o[c]=o[c]||{k:c,n:0,u:0,t:0,desc:0,pend:0,dias:{}};r.n++;r.u+=(+x.cantidad||1);r.t+=(+x.monto||0);if(x.desc_semana)r.desc+=(+x.monto||0);else r.pend+=(+x.monto||0);r.dias[String(x.fecha).slice(0,10)]=1;});return Object.keys(o).map(function(c){return o[c];}).sort(function(a,b){return b.t-a.t;});}
-  var men=agrupa('men'),prod=agrupa('prod');var descSem=F.filter(function(x){return x.desc_semana===sem.desde;}).reduce(function(a,x){return a+(+x.monto||0);},0);
-  var desOtra=F.filter(function(x){return x.desc_semana&&x.desc_semana!==sem.desde;}).reduce(function(a,x){return a+(+x.monto||0);},0);var pend=tot-descSem-desOtra;
-  function kpi(t,v,s2,c){return h('div',{style:{flex:'1 1 150px',background:'#fff',border:'1px solid '+BD,borderRadius:12,padding:'10px 12px'}},h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:1,color:'#7a8899',textTransform:'uppercase'}},t),h('div',{style:{fontFamily:MONO,fontWeight:900,fontSize:20,color:c||TX,marginTop:2}},v),s2?h('div',{style:{fontSize:11,color:'#7a8899',fontWeight:600}},s2):null);}
+  var BLQ={bebidas:'Bebidas',pastelitos:'Pastelitos',otros:'Otros'};function nomB(b){return BLQ[String(b||'otros').toLowerCase()]||(b||'Otros');}
+  function agrupa(k,src){var o={};(src||F).forEach(function(x){var c=k==='prod'?(x.producto||'Sin producto'):k==='blq'?nomB(x.bloque):norm(x.mensajero_nombre);var r=o[c]=o[c]||{k:c,n:0,u:0,t:0,desc:0,pend:0,dias:{}};r.n++;r.u+=(+x.cantidad||1);r.t+=(+x.monto||0);if(x.desc_semana)r.desc+=(+x.monto||0);else r.pend+=(+x.monto||0);r.dias[String(x.fecha).slice(0,10)]=1;});return Object.keys(o).map(function(c){return o[c];}).sort(function(a,b){return b.t-a.t;});}
+  var men=agrupa('men'),prod=agrupa('prod'),blq=agrupa('blq');
+  async function marcarStaff(nom,pagar){var ids=(S||[]).filter(function(x){return nomStaff(x.mensajero_nombre)===nom&&(pagar?x.estado!=='pagado':x.cobrado_fecha&&x.cobrado_fecha>=sem.desde);}).map(function(x){return x.id;});if(!ids.length)return;setBusy(true);
+    var r=await db.from('consumos_mensajeros').update(pagar?{estado:'pagado',cobrado_fecha:hoyCL(),a_descuento:false,desc_semana:null}:{estado:'pendiente',cobrado_fecha:null}).in('id',ids);setBusy(false);
+    if(r.error){p.toast&&p.toast('No se pudo: '+r.error.message);return;}p.toast&&p.toast(pagar?'Marcado como pagado':'Vuelto a pendiente');cargar();}
+  function kpi(t,v,s2,c){return h('div',{style:{flex:'1 1 160px',background:'#fff',border:'1px solid '+BD,borderRadius:12,padding:'10px 12px'}},h('div',{style:{fontSize:10,fontWeight:800,letterSpacing:1,color:'#7a8899',textTransform:'uppercase'}},t),h('div',{style:{fontFamily:MONO,fontWeight:900,fontSize:20,color:c||TX,marginTop:2}},v),s2?h('div',{style:{fontSize:11,color:'#7a8899',fontWeight:600}},s2):null);}
   function tab(k,t){var on=vista===k;return h('button',{type:'button',onClick:function(){setVista(k);},style:{padding:'7px 12px',borderRadius:9,border:'1px solid '+(on?ORO:BD),background:on?'#fff6dc':'#fff',fontWeight:800,fontSize:12,cursor:'pointer',color:TX}},t);}
-  var tabla=function(cols,rows,tf){return h('div',{style:{overflow:'auto',maxHeight:'46vh',border:'1px solid '+BD,borderRadius:10}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
+  var tabla=function(cols,rows,tf){return h('div',{style:{overflow:'auto',maxHeight:'44vh',border:'1px solid '+BD,borderRadius:10}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
     h('thead',null,h('tr',null,cols.map(function(c,i){return h('th',{key:i,style:Object.assign({},thS,{position:'sticky',top:0,textAlign:i?'right':'left'})},c);}))),
     h('tbody',null,rows.map(function(r,i){return h('tr',{key:i},r.map(function(c,j){return h('td',{key:j,style:j?tdN:Object.assign({},tdS,{whiteSpace:'normal'})},c);}));})),
     tf?h('tfoot',null,h('tr',null,tf.map(function(c,j){return h('td',{key:j,style:Object.assign({},tdT,j?{}:{textAlign:'left'})},c);}))):null));};
+  var rojo=function(v){return v?h('span',{style:{color:'#b4232a',fontWeight:800}},$$(v)):'$0';};
+  var estadoX=function(x){return x.desc_semana?(x.desc_semana===sem.desde?'Descontado esta nómina':'Descontado sem. '+dm(x.desc_semana)):(x.estado==='pagado'?'Pagado':'Pendiente');};
   var cuerpo=!L?h('div',{style:{padding:30,textAlign:'center',color:'#7a8899',fontWeight:700}},'Cargando consumo…'):
-    vista==='dia'?tabla(['Día','Mensajeros','Registros','Total',''],porDia.map(function(x,i){return [h('b',{style:{cursor:'pointer'},onClick:function(){setDSel(dSel===x.d?'':x.d);}},DN[i]+' '+dm(x.d)+(dSel===x.d?' (filtro)':'')),nf(x.men),nf(x.n),$$(x.t),h('div',{style:{width:120,marginLeft:'auto'}},h(Barra,{valor:x.t,max:mxD}))];}),['Semana','',nf((L||[]).length),$$((L||[]).reduce(function(a,x){return a+(+x.monto||0);},0)),''])
-    :vista==='men'?tabla(['Mensajero','Días','Registros','Total','Descontado','Pendiente'],men.map(function(r){return [r.k,nf(Object.keys(r.dias).length),nf(r.n),$$(r.t),$$(r.desc),r.pend?h('span',{style:{color:'#b4232a',fontWeight:800}},$$(r.pend)):'$0'];}),['TOTAL · '+men.length,'',nf(F.length),$$(tot),$$(descSem+desOtra),$$(pend)])
-    :vista==='prod'?tabla(['Producto','Registros','Unidades','Total','% del total'],prod.map(function(r){return [r.k,nf(r.n),nf(r.u),$$(r.t),(tot?Math.round(r.t/tot*1000)/10:0)+'%'];}),['TOTAL · '+prod.length+' productos',nf(F.length),nf(uds),$$(tot),'100%'])
-    :tabla(['Fecha · mensajero · producto','Cant.','P. unit.','Monto','Estado'],F.map(function(x){return [h('span',null,h('b',{style:{fontFamily:MONO}},dmy(String(x.fecha).slice(0,10)))+' ',h('span',null,' '+norm(x.mensajero_nombre)),h('div',{style:{fontSize:11,color:'#7a8899'}},x.producto||'')),nf(x.cantidad||1),$$(x.precio_unitario),$$(x.monto),x.desc_semana?(x.desc_semana===sem.desde?'Descontado esta semana':'Descontado sem. '+dm(x.desc_semana)):(x.a_descuento?'Por descontar':'Pendiente')];}),['TOTAL',nf(uds),'',$$(tot),'']);
-  function exportar(){if(!window.XLSX){p.toast&&p.toast('El exportador aún no carga');return;}var wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Día','Mensajeros','Registros','Total']].concat(porDia.map(function(x,i){return [DN[i]+' '+dmy(x.d),x.men,x.n,x.t];}))),'Por día');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Mensajero','Días','Registros','Total','Descontado','Pendiente']].concat(men.map(function(r){return [r.k,Object.keys(r.dias).length,r.n,r.t,r.desc,r.pend];}))),'Por mensajero');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Producto','Registros','Unidades','Total']].concat(prod.map(function(r){return [r.k,r.n,r.u,r.t];}))),'Por producto');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Fecha','Mensajero','Producto','Cantidad','Precio unitario','Monto','Descontado semana']].concat((L||[]).map(function(x){return [dmy(String(x.fecha).slice(0,10)),norm(x.mensajero_nombre),x.producto||'',+x.cantidad||1,+x.precio_unitario||0,+x.monto||0,x.desc_semana?dmy(x.desc_semana):''];}))),'Detalle');
+    vista==='dia'?tabla(['Día','Mensajeros','Registros','Total',''],porDia.map(function(x,i){return [h('b',{style:{cursor:'pointer'},onClick:function(){setDSel(dSel===x.d?'':x.d);}},DN[i]+' '+dm(x.d)+(dSel===x.d?' (filtro)':'')),nf(x.men),nf(x.n),$$(x.t),h('div',{style:{width:120,marginLeft:'auto'}},h(Barra,{valor:x.t,max:mxD}))];}),['Semana','',nf(W.length),$$(sum(W)),''])
+    :vista==='blq'?tabla(['Bloque','Registros','Unidades','Total','% del total'],blq.map(function(r){return [h('b',null,r.k),nf(r.n),nf(r.u),$$(r.t),(tot?Math.round(r.t/tot*1000)/10:0)+'%'];}),['TOTAL',nf(F.length),nf(uds),$$(tot),'100%'])
+    :vista==='men'?tabla(['Mensajero','Días','Registros','Total','Descontado','Pendiente'],men.map(function(r){return [r.k,nf(Object.keys(r.dias).length),nf(r.n),$$(r.t),$$(r.desc),rojo(r.pend)];}),['TOTAL · '+men.length,'',nf(F.length),$$(tot),$$(sum(F.filter(function(x){return x.desc_semana;}))),$$(sum(F.filter(function(x){return !x.desc_semana;})))])
+    :vista==='prod'?tabla(['Producto','Bloque','Registros','Unidades','Total'],prod.map(function(r){var b=F.find(function(x){return (x.producto||'Sin producto')===r.k;});return [r.k,nomB(b&&b.bloque),nf(r.n),nf(r.u),$$(r.t)];}),['TOTAL · '+prod.length+' productos','',nf(F.length),nf(uds),$$(tot)])
+    :vista==='nom'?tabla(['Fecha consumo · mensajero · producto','Cant.','Monto','Semana del consumo'],desN.map(function(x){return [h('span',null,h('b',{style:{fontFamily:MONO}},dmy(String(x.fecha).slice(0,10))),' '+norm(x.mensajero_nombre),h('div',{style:{fontSize:11,color:'#7a8899'}},(x.producto||'')+' · '+nomB(x.bloque))),nf(x.cantidad||1),$$(x.monto),enSem(x)?'Esta semana':'Anterior ('+dm(lunesDe(String(x.fecha).slice(0,10)))+')'];}),['TOTAL descontado en esta nómina','',$$(sum(desN)),''])
+    :tabla(['Fecha · mensajero · producto','Cant.','P. unit.','Monto','Estado'],F.map(function(x){return [h('span',null,h('b',{style:{fontFamily:MONO}},dmy(String(x.fecha).slice(0,10))),' '+norm(x.mensajero_nombre),h('div',{style:{fontSize:11,color:'#7a8899'}},(x.producto||'')+' · '+nomB(x.bloque))),nf(x.cantidad||1),$$(x.precio_unitario),$$(x.monto),estadoX(x)];}),['TOTAL',nf(uds),'',$$(tot),'']);
+  // personal (no se descuenta en nómina)
+  var staff={};(S||[]).forEach(function(x){var k=nomStaff(x.mensajero_nombre);var r=staff[k]=staff[k]||{k:k,pend:0,np:0,sem:0,pagSem:0,blq:{}};if(x.estado!=='pagado'){r.pend+=(+x.monto||0);r.np++;var b=nomB(x.bloque);r.blq[b]=(r.blq[b]||0)+(+x.monto||0);}if(enSem(x))r.sem+=(+x.monto||0);if(x.cobrado_fecha&&x.cobrado_fecha>=sem.desde)r.pagSem+=(+x.monto||0);});
+  var staffL=Object.keys(staff).map(function(k){return staff[k];});
+  var panelStaff=h('div',{style:{marginTop:14,border:'1px solid #f1c4c4',background:'#fff7f7',borderRadius:12,padding:12}},
+    h('div',{style:{fontWeight:900,fontSize:13,color:'#8a1c22',marginBottom:8}},'Personal (no se descuenta en nómina) · por pagar '+$$(sum(Sp))),
+    !S?h('div',{style:{color:'#7a8899',fontWeight:700}},'Cargando…'):staffL.length===0?h('div',{style:{color:'#7a8899',fontWeight:700}},'Sin consumos.'):
+    h('div',{style:{display:'flex',gap:10,flexWrap:'wrap'}},staffL.map(function(r){return h('div',{key:r.k,style:{flex:'1 1 260px',background:'#fff',border:'1px solid #f1c4c4',borderRadius:10,padding:'10px 12px'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8}},h('b',null,r.k),h('span',{style:{fontFamily:MONO,fontWeight:900,fontSize:18,color:r.pend?'#b4232a':'#0f7a4a'}},$$(r.pend))),
+      h('div',{style:{fontSize:11.5,color:'#7a8899',fontWeight:600,marginTop:2}},(r.np?r.np+' consumos pendientes · ':'Al día · ')+'esta semana consumió '+$$(r.sem)),
+      Object.keys(r.blq).length?h('div',{style:{fontSize:11.5,fontWeight:700,marginTop:4}},Object.keys(r.blq).map(function(b){return b+' '+$$(r.blq[b]);}).join(' · ')):null,
+      h('div',{style:{display:'flex',gap:6,marginTop:8}},r.pend?h(Btn,{disabled:busy,onClick:function(){marcarStaff(r.k,true);}},'Marcar pagado'):null,r.pagSem?h(Btn,{disabled:busy,onClick:function(){marcarStaff(r.k,false);}},'Volver a pendiente'):null));})));
+  function exportar(){if(!window.XLSX){p.toast&&p.toast('El exportador aún no carga');return;}var wb=XLSX.utils.book_new();var ap=function(n,a){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n);};
+    ap('Por día',[['Día','Mensajeros','Registros','Total']].concat(porDia.map(function(x,i){return [DN[i]+' '+dmy(x.d),x.men,x.n,x.t];})));
+    ap('Por bloque',[['Bloque','Registros','Unidades','Total']].concat(blq.map(function(r){return [r.k,r.n,r.u,r.t];})));
+    ap('Por mensajero',[['Mensajero','Días','Registros','Total','Descontado','Pendiente']].concat(men.map(function(r){return [r.k,Object.keys(r.dias).length,r.n,r.t,r.desc,r.pend];})));
+    ap('Por producto',[['Producto','Registros','Unidades','Total']].concat(prod.map(function(r){return [r.k,r.n,r.u,r.t];})));
+    ap('Descontado nómina',[['Fecha consumo','Mensajero','Producto','Bloque','Monto']].concat(desN.map(function(x){return [dmy(String(x.fecha).slice(0,10)),norm(x.mensajero_nombre),x.producto||'',nomB(x.bloque),+x.monto||0];})));
+    ap('Personal',[['Persona','Fecha','Producto','Bloque','Monto','Estado']].concat((S||[]).map(function(x){return [nomStaff(x.mensajero_nombre),dmy(String(x.fecha).slice(0,10)),x.producto||'',nomB(x.bloque),+x.monto||0,x.estado==='pagado'?'Pagado '+(x.cobrado_fecha?dmy(x.cobrado_fecha):''):'Pendiente'];})));
     XLSX.writeFile(wb,'Consumo semana '+dm(sem.desde)+' al '+dm(sem.hasta)+'.xlsx');}
   return h('div',{onClick:p.onClose,style:{position:'fixed',inset:0,background:'rgba(10,14,20,.55)',zIndex:9999,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'4vh 12px',overflow:'auto'}},
-    h('div',{onClick:function(e){e.stopPropagation();},style:{background:'#f6f7f9',borderRadius:16,width:'min(1000px,100%)',boxShadow:'0 20px 60px rgba(0,0,0,.35)',overflow:'hidden'}},
+    h('div',{onClick:function(e){e.stopPropagation();},style:{background:'#f6f7f9',borderRadius:16,width:'min(1040px,100%)',boxShadow:'0 20px 60px rgba(0,0,0,.35)',overflow:'hidden'}},
       h('div',{style:{background:'linear-gradient(135deg,#12161c,#1f2d3d)',color:'#fff',padding:'16px 20px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}},
         h('div',{style:{flex:1}},h('div',{style:{fontSize:11,fontWeight:800,letterSpacing:1.4,color:CIAN}},'CONSUMO DE LA SEMANA'),h('div',{style:{fontFamily:MONO,fontWeight:900,fontSize:22}},dm(sem.desde)+' → '+dm(sem.hasta))),
         h(Btn,{dark:true,onClick:exportar},'Excel'),h(Btn,{dark:true,onClick:p.onClose},'Cerrar')),
       h('div',{style:{padding:16}},
-        h('div',{style:{display:'flex',gap:10,flexWrap:'wrap',marginBottom:12}},kpi('Total consumido',$$(tot),nf(F.length)+' registros · '+nf(uds)+' unidades'),kpi('Mensajeros',nf(men.length),men.length?'promedio '+$$(tot/men.length)+' c/u':''),kpi('Promedio por día',$$(tot/7),'7 días'),kpi('Descontado esta semana',$$(descSem),desOtra?$$(desOtra)+' en otras semanas':'', '#0f7a4a'),kpi('Pendiente de descontar',$$(pend),'',pend?'#b4232a':TX)),
-        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginBottom:10}},tab('dia','Por día'),tab('men','Por mensajero'),tab('prod','Por producto'),tab('det','Detalle'),
-          h('input',{value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar mensajero o producto',style:{marginLeft:'auto',padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,fontSize:12.5,minWidth:200}}),
+        h('div',{style:{display:'flex',gap:10,flexWrap:'wrap',marginBottom:12}},
+          kpi('Descontado en esta nómina',$$(sum(desN)),nf(desN.length)+' consumos'+(desNant.length?' · '+$$(sum(desNant))+' son de semanas anteriores':''),'#0f7a4a'),
+          kpi('Consumido esta semana',$$(sum(W)),nf(W.length)+' registros · '+(function(){var m={};W.forEach(function(x){m[norm(x.mensajero_nombre)]=1;});return Object.keys(m).length;})()+' mensajeros'),
+          kpi('Mensajeros sin descontar',$$(sum(pendM)),'consumido esta semana, aún no descontado',sum(pendM)?'#b4232a':TX),
+          kpi('Personal por pagar',$$(sum(Sp)),'Luis y Fernando (no va a nómina)',sum(Sp)?'#b4232a':TX),
+          kpi('Promedio por día',$$(sum(W)/7),'')),
+        h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginBottom:10}},tab('dia','Por día'),tab('blq','Por bloque'),tab('men','Por mensajero'),tab('prod','Por producto'),tab('nom','Descontado en nómina'),tab('det','Detalle'),
+          h('input',{value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar mensajero, producto o bloque',style:{marginLeft:'auto',padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,fontSize:12.5,minWidth:200}}),
           dSel?h('button',{type:'button',onClick:function(){setDSel('');},style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+ORO,background:'#fff6dc',fontWeight:800,fontSize:12,cursor:'pointer'}},'Día '+dm(dSel)+' ×'):null),
-        cuerpo)));}
+        cuerpo,panelStaff)));}
 function ArchivoPago(props){var toast=props.toast||function(){};
   var _s=useState(function(){try{var g=localStorage.getItem('archivo_pago_semana');if(g)return g;}catch(e){}var l=lunesDe(hoyCL());return sumar(l,-7);}),lunes=_s[0],setLunes=_s[1];
   var sem=infoSemana(lunes);
@@ -155,12 +194,12 @@ function ArchivoPago(props){var toast=props.toast||function(){};
         r[4]={data:((r[4].data)||[]).filter(function(x){return x.pago_semana===sem.desde;})};
         r[10]=(r[10]||[]).filter(function(x){return x.descontado_semana===sem.desde;});
         r[11]=(r[11]||[]).filter(function(g){return g.pago_semana===sem.desde;});}
-      setConsPend(r[12]||[]);setRulPend(r[13]||[]);setRetPend(r[14]||[]);
+      setConsPend((r[12]||[]).filter(function(x){return !esStaffCons(x.mensajero_nombre);}));setRulPend(r[13]||[]);setRetPend(r[14]||[]);
       var sdL=((r[5].data&&r[5].data.datos)||{}).sinDesc||{};var ot={};((r[9]&&r[9].data)||[]).forEach(function(x){ot[x.codigo]=Math.max(0,(+x.descontado_mensajero_valor||0)-(sdL[x.codigo]?(+sdL[x.codigo].monto||0):0));});
-      sinOtras.current=ot;setSinSis((r[9]&&r[9].data)||[]);setMultSis(r[10]||[]);setRulSis(r[11]||[]);setConsList((r[3].data)||[]);
+      sinOtras.current=ot;setSinSis((r[9]&&r[9].data)||[]);setMultSis(r[10]||[]);setRulSis(r[11]||[]);setConsList(((r[3].data)||[]).filter(function(x){return !esStaffCons(x.mensajero_nombre);}));
       var pn={};(r[8]||[]).forEach(function(x){pn[x.mensajero]=(pn[x.mensajero]||0)+(+x.n||0);});setPrevN(pn);
       setBase(r[0]||[]);setMens((r[1].data)||[]);setClis((r[2].data)||[]);
-      var c={};((r[3].data)||[]).forEach(function(x){var k=norm(x.mensajero_nombre);c[k]=(c[k]||0)+(+x.monto||0);});setConsSis(c);
+      var c={};((r[3].data)||[]).filter(function(x){return !esStaffCons(x.mensajero_nombre);}).forEach(function(x){var k=norm(x.mensajero_nombre);c[k]=(c[k]||0)+(+x.monto||0);});setConsSis(c);
       setRetSis((r[4].data)||[]);setDatos((r[5].data&&r[5].data.datos)||{});setPrev((r[6].data&&r[6].data.datos)||null);
       setEquipos(((r[7].data)||[]).filter(function(u){return (u.equipo||[]).length;}));
       setTimeout(function(){cargado.current=true;},0);
