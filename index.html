@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261218151903;
+window.__MODULES_VERSION=20261218175421;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -9611,22 +9611,31 @@ function AsignacionRider(_ref_ar){
   // 17-12-2026: si al abrir aparece "sesión anterior para recuperar", el video aún no existe; la cámara
   // se enciende recién cuando esa pantalla se cierra (antes quedaba apagada y no dejaba asignar).
   useEffect(()=>{
-    if(modoInput==='camara'&&!sesionRecuperableAsig) iniciarScannerAsig();
-    return ()=>{ detenerScannerAsig(); };
+    const vivo={v:true};
+    if(modoInput==='camara'&&!sesionRecuperableAsig) iniciarScannerAsig(vivo);
+    return ()=>{ vivo.v=false; detenerScannerAsig(); };
   },[modoInput,!!sesionRecuperableAsig]);
 
-  async function iniciarScannerAsig(){
+  // 18-12-2026: cada apertura lleva su marca "vivo"; si la pantalla se cerró o se re-abrió mientras la cámara
+  // arrancaba, esa apertura vieja suelta SOLO su propia cámara y se retira en silencio (antes apagaba la cámara
+  // de la apertura nueva y mandaba al mensajero a escribir el código a mano).
+  async function iniciarScannerAsig(vivo){
+    const muerto=()=>vivo&&!vivo.v;
+    const soltar=(st)=>{try{if(st)st.getTracks().forEach(function(t){t.stop();});}catch(_s){} if(st&&__camActiva===st)__camActiva=null;};
     try{
       if('BarcodeDetector' in window){
         // 17-12-2026: si la apertura reforzada falla, se intenta la forma simple de antes antes de pasar a manual; el error queda registrado
         let stream=null;
-        try{stream=await obtenerStreamCamara(1280,720);stream=await adjuntarCamara(videoRef.current,stream,1280,720);}
-        catch(eCam){try{window.__logErr&&window.__logErr('camara','Asignacion: '+((eCam&&eCam.name)||'')+' '+((eCam&&eCam.message)||eCam));}catch(_l){}
-          try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(_s){}__liberarCamara();
+        try{stream=await obtenerStreamCamara(1280,720);if(muerto()){soltar(stream);return;}stream=await adjuntarCamara(videoRef.current,stream,1280,720);}
+        catch(eCam){soltar(stream);stream=null;if(muerto())return;
+          try{window.__logErr&&window.__logErr('camara','Asignacion: '+((eCam&&eCam.name)||'')+' '+((eCam&&eCam.message)||eCam));}catch(_l){}
           await new Promise(function(r){setTimeout(r,400);});
+          if(muerto())return;
           if(!videoRef.current)throw eCam;
-          stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});__camActiva=stream;
-          videoRef.current.srcObject=stream;try{await videoRef.current.play();}catch(_p){}}
+          stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+          if(muerto()){soltar(stream);return;}
+          __camActiva=stream;videoRef.current.srcObject=stream;try{await videoRef.current.play();}catch(_p){}}
+        if(muerto()){soltar(stream);return;}
         const det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','ean_8','upc_a','data_matrix','pdf417']});
         const canvas=document.createElement('canvas');
         const timer=setInterval(async()=>{
@@ -9654,7 +9663,7 @@ function AsignacionRider(_ref_ar){
           }
         });
       }
-    }catch(e){ try{window.__logErr&&window.__logErr('camara','Asignacion paso a manual: '+((e&&e.name)||'')+' '+((e&&e.message)||e));}catch(_l){} try{toast('No se pudo abrir la cámara ('+((e&&e.name)||'error')+'). Toca Cámara para reintentar o escribe el código.');}catch(_t){} setModoInput('manual'); }
+    }catch(e){ if(muerto())return; try{window.__logErr&&window.__logErr('camara','Asignacion paso a manual: '+((e&&e.name)||'')+' '+((e&&e.message)||e));}catch(_l){} try{toast('No se pudo abrir la cámara ('+((e&&e.name)||'error')+'). Toca Cámara para reintentar o escribe el código.');}catch(_t){} setModoInput('manual'); }
   }
 
   function detenerScannerAsig(){
@@ -11616,7 +11625,7 @@ async function obtenerStreamCamara(ancho,alto,conAudio){
 // Conecta el stream al <video> y confirma que llegan imágenes; si no, reabre la cámara una vez.
 async function adjuntarCamara(video,stream,ancho,alto){
   // 17-12-2026: sin elemento de video (pantalla aún no visible) se lanza error, como antes, para que el escáner reintente o pase a manual
-  if(!video||!video.isConnected){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}__camActiva=null;throw new Error('sin_video');}
+  if(!video||!video.isConnected){try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){}if(__camActiva===stream)__camActiva=null;throw new Error('sin_video');}
   async function conectar(st){video.muted=true;video.setAttribute('muted','');video.setAttribute('playsinline','');video.playsInline=true;video.autoplay=true;video.srcObject=st;
     await new Promise(function(ok){if(video.readyState>=1)return ok();var t=setTimeout(ok,2500);video.onloadedmetadata=function(){clearTimeout(t);ok();};});
     try{await video.play();}catch(e){await new Promise(function(r){setTimeout(r,250);});try{await video.play();}catch(e2){}}
@@ -14075,12 +14084,19 @@ function dispararFoto(){
 async function abrirGrabadora(){
   setErrorCamara('');
   try{
-    const stream=await obtenerStreamCamara(0,0,true);
+    // 18-12-2026: si el micrófono no está permitido o está ocupado, se graba igual sin sonido
+    let stream;
+    try{stream=await obtenerStreamCamara(0,0,true);}
+    catch(eA){try{window.__logErr&&window.__logErr('video','Video con audio no abrió: '+((eA&&eA.name)||'')+' '+((eA&&eA.message)||eA));}catch(_l){}
+      __liberarCamara();await new Promise(r=>setTimeout(r,350));
+      stream=await obtenerStreamCamara(0,0,false);}
     streamRefCamEA.current=stream;
     setShowGrabadora(true);
-    setTimeout(()=>{if(videoRefCamEA.current)videoRefCamEA.current.srcObject=stream;},50);
+    const pegar=(n)=>{const v=videoRefCamEA.current;if(!v){if(n<20)setTimeout(()=>pegar(n+1),60);return;}v.muted=true;v.playsInline=true;v.srcObject=stream;const pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(()=>{});};
+    setTimeout(()=>pegar(0),30);
   }catch(e){
-    setErrorCamara('No se pudo abrir la cámara/micrófono para video: '+e.message);
+    try{window.__logErr&&window.__logErr('video','Video no abrió la cámara: '+((e&&e.name)||'')+' '+((e&&e.message)||e));}catch(_l){}
+    setErrorCamara('No se pudo abrir la cámara para el video ('+((e&&e.name)||'error')+'). Revisa que la app tenga permiso de cámara.');
   }
 }
 function cerrarGrabadora(){
@@ -14095,20 +14111,26 @@ function iniciarGrabacion(){
   if(!stream)return;
   videoChunksRefEA.current=[];
   descartarVideoRefEA.current=false;
-  var mime='video/webm;codecs=vp8,opus';
-  if(!(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(mime)))mime='';
+  if(!window.MediaRecorder){setErrorCamara('Este celular no permite grabar video desde la app. Usa fotos.');try{window.__logErr&&window.__logErr('video','Sin MediaRecorder');}catch(_l){}cerrarGrabadora();return;}
+  var conAudio=stream.getAudioTracks().length>0;
+  var opciones=conAudio?['video/webm;codecs=vp8,opus','video/webm','video/mp4']:['video/webm;codecs=vp8','video/webm','video/mp4'];
+  var mime='';try{for(var i=0;i<opciones.length;i++){if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(opciones[i])){mime=opciones[i];break;}}}catch(_m){}
   try{
-    var rec=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:500000,audioBitsPerSecond:64000}):new MediaRecorder(stream);
+    var rec;
+    try{rec=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:500000,audioBitsPerSecond:64000}):new MediaRecorder(stream);}
+    catch(eR){rec=new MediaRecorder(stream);}
     rec.ondataavailable=function(e){if(e.data&&e.data.size>0)videoChunksRefEA.current.push(e.data);};
     rec.onstop=function(){
       if(descartarVideoRefEA.current){descartarVideoRefEA.current=false;cerrarGrabadora();return;}
-      var blob=new Blob(videoChunksRefEA.current,{type:rec.mimeType||'video/webm'});
+      var blob=new Blob(videoChunksRefEA.current,{type:(rec.mimeType||'video/webm').split(';')[0]});
+      if(!blob.size){setErrorCamara('El video salió vacío. Inténtalo de nuevo o usa fotos.');try{window.__logErr&&window.__logErr('video','Video vacío ('+(rec.mimeType||'sin tipo')+')');}catch(_l){}cerrarGrabadora();return;}
       var url=URL.createObjectURL(blob);
       setVideoGrabado({blob:blob,url:url});
       cerrarGrabadora();
     };
+    rec.onerror=function(ev){try{window.__logErr&&window.__logErr('video','Error grabando: '+((ev&&ev.error&&ev.error.name)||'')+' '+((ev&&ev.error&&ev.error.message)||''));}catch(_l){}};
     mediaRecorderRefEA.current=rec;
-    rec.start();
+    rec.start(1000);
     setGrabando(true);
     setSegsGrabacion(0);
     grabTimerRefEA.current=setInterval(function(){
@@ -14117,7 +14139,7 @@ function iniciarGrabacion(){
         return s+1;
       });
     },1000);
-  }catch(e){setErrorCamara('No se pudo grabar video: '+e.message);}
+  }catch(e){try{window.__logErr&&window.__logErr('video','No se pudo grabar: '+((e&&e.name)||'')+' '+((e&&e.message)||e));}catch(_l){}setErrorCamara('No se pudo grabar video: '+e.message);}
 }
 function detenerGrabacion(){
   if(grabTimerRefEA.current){clearInterval(grabTimerRefEA.current);grabTimerRefEA.current=null;}
@@ -14236,7 +14258,7 @@ if(showGrabadora){
   return/*#__PURE__*/React.createElement("div",{style:{position:'fixed',inset:0,background:'#000',zIndex:99999,display:'flex',flexDirection:'column'}},
     /*#__PURE__*/React.createElement("video",{ref:videoRefCamEA,autoPlay:true,playsInline:true,muted:true,style:{flex:1,width:'100%',objectFit:'cover',background:'#000'}}),
     /*#__PURE__*/React.createElement("div",{style:{position:'absolute',top:0,left:0,right:0,padding:'14px 16px',paddingTop:'max(14px,env(safe-area-inset-top))',display:'flex',justifyContent:'space-between',alignItems:'center',background:'linear-gradient(180deg,rgba(0,0,0,0.6),transparent)'}},
-      /*#__PURE__*/React.createElement("span",{style:{color:grabando?'#ff6b6b':'#fff',fontSize:13,fontWeight:700}},grabando?('🔴 '+segsGrabacion+'s / '+MAX_SEG_VIDEO+'s'):'Video de respaldo (máx '+MAX_SEG_VIDEO+'s)'),
+      /*#__PURE__*/React.createElement("span",{style:{color:grabando?'#ff6b6b':'#fff',fontSize:13,fontWeight:700}},grabando?('GRABANDO '+segsGrabacion+'s / '+MAX_SEG_VIDEO+'s'):'Video de respaldo (máx '+MAX_SEG_VIDEO+'s)'),
       /*#__PURE__*/React.createElement("button",{onClick:cancelarGrabadora,style:{background:'rgba(255,255,255,0.15)',border:'none',borderRadius:20,padding:'8px 18px',color:'#fff',fontWeight:700,fontSize:13,cursor:'pointer'}},"Cancelar")
     ),
     /*#__PURE__*/React.createElement("div",{style:{position:'absolute',bottom:0,left:0,right:0,padding:'20px',paddingBottom:'max(30px,env(safe-area-inset-bottom))',display:'flex',justifyContent:'center',background:'linear-gradient(0deg,rgba(0,0,0,0.6),transparent)'}},
