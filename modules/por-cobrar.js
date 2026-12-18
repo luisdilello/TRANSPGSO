@@ -581,11 +581,40 @@ function PorCobrar(props){
   var _per=useState('semana_ant'),per=_per[0],setPer=_per[1];var _busy=useState(false),busy=_busy[0],setBusy=_busy[1];var _mes=useState(hoyCL().slice(0,7)),mes=_mes[0],setMes=_mes[1];
   function cargar(){db.rpc('por_cobrar_pendientes',{p_desde:'2026-11-01'}).then(function(r){if(r.error){toast('No se pudo cargar: '+r.error.message);setPend([]);return;}setPend(r.data||[]);cargarEvidencias((r.data||[]).map(function(x){return x.codigo;})).then(setEvi).catch(function(){});cargarNotas((r.data||[]).map(function(x){return x.codigo;})).then(setNts).catch(function(){});});
     db.from('rendiciones_cobro').select('*').order('id',{ascending:false}).limit(500).then(function(r){setRens(r.data||[]);});
-    db.from('liquidaciones_cobro').select('*').order('id',{ascending:false}).limit(500).then(function(r){setLiqs(r.data||[]);});}
+    db.from('liquidaciones_cobro').select('*').order('id',{ascending:false}).limit(500).then(function(r){setLiqs(r.data||[]);});
+    // 17-12-2026: cartola para verificar transferencias antes de liquidar
+    db.from('movimientos_banco').select('id,fecha,monto').eq('tipo','abono').gte('fecha','2026-11-01').order('fecha').limit(5000).then(function(r){setBanco(r.data||[]);});
+    db.from('movimientos_banco').select('fecha').order('fecha',{ascending:false}).limit(1).then(function(r){setBancoHasta(((r.data||[])[0]||{}).fecha||'');});
+    db.from('conciliacion_por_cobrar').select('ref,verificado,mov_id,mov_ids,sin_movimiento').then(function(r){var o={};(r.data||[]).forEach(function(x){o[x.ref]=x;});setManC(o);});}
+  var _bk=useState(null),banco=_bk[0],setBanco=_bk[1];var _bh=useState(''),bancoHasta=_bh[0],setBancoHasta=_bh[1];var _mc=useState({}),manC=_mc[0],setManC=_mc[1];
   useEffect(cargar,[]);
   var P=pend||[];
   var porRendir=P.filter(function(x){return x.por_rendir!=null?!!x.por_rendir:(!x.rendicion_id&&destinoDe(x)==='mensajero');});
   var porLiquidar=P.filter(function(x){return !x.liquidacion_id;});
+  // 17-12-2026: cómo llegó el dinero de cada envío (efectivo / transferencia) y si la transferencia aparece en la cartola.
+  // Para liquidar, una transferencia debe estar en la cartola (o marcada "Está OK" en Conciliación); si no, queda para revisión.
+  var verifPago=useMemo(function(){var res={};var renById={};(rens||[]).forEach(function(r){renById[r.id]=r;});
+    var its=[];(rens||[]).forEach(function(r){var tr=/transferencia a transpgso/i.test(r.forma_recibo||'');if(!tr){res['ren:'+r.id]={st:/descuento/i.test(r.forma_recibo||'')?'desc':'efe',forma:r.forma_recibo||'Efectivo'};return;}
+      its.push({ref:'ren:'+r.id,monto:+r.monto_recibido||0,fecha:String(r.fecha||r.created_at||'').slice(0,10)});});
+    porLiquidar.forEach(function(x){if(!x.rendicion_id&&destinoDe(x)==='transpgso'){var f=x.cobro_at?new Date(x.cobro_at).toLocaleDateString('en-CA',{timeZone:'America/Santiago'}):String(x.fecha||'').slice(0,10);its.push({ref:'env:'+x.codigo,monto:valor(x),fecha:f});}});
+    its.sort(function(a,b){return a.fecha<b.fecha?-1:1;});var usados={};
+    its.forEach(function(it){var m=manC[it.ref];if(m){if(m.mov_id)usados[m.mov_id]=1;(m.mov_ids||[]).forEach(function(i){usados[i]=1;});}});
+    its.forEach(function(it){var m=manC[it.ref];if(m&&(m.verificado||m.mov_id||(m.mov_ids||[]).length)){res[it.ref]={st:'ok',forma:'Transferencia'};return;}
+      if(!(it.monto>0)){res[it.ref]={st:'ok',forma:'Transferencia'};return;}
+      var mejor=null,md=1e9;(banco||[]).forEach(function(b){if(usados[b.id]||Math.abs(+b.monto-it.monto)>1)return;var d=(new Date(b.fecha)-new Date(it.fecha))/864e5;if(d<-3||d>7)return;if(Math.abs(d)<md){md=Math.abs(d);mejor=b;}});
+      if(mejor){usados[mejor.id]=1;res[it.ref]={st:'ok',forma:'Transferencia'};return;}
+      var lim=new Date(new Date(it.fecha+'T12:00:00').getTime()+3*864e5).toISOString().slice(0,10);
+      res[it.ref]={st:(!bancoHasta||bancoHasta<lim)?'falta':'no',forma:'Transferencia'};});
+    var out={};porLiquidar.forEach(function(x){if(destinoDe(x)==='cliente')return;var k=x.rendicion_id?'ren:'+x.rendicion_id:(destinoDe(x)==='transpgso'?'env:'+x.codigo:null);if(!k)return;
+      out[x.codigo]=res[k]||(x.rendicion_id&&!renById[x.rendicion_id]?{st:'ok',forma:''}:{st:'falta',forma:'Transferencia'});});
+    return out;},[rens,banco,bancoHasta,manC,pend]);
+  function bloqBanco(x){var v=verifPago[x.codigo];return !!(v&&(v.st==='no'||v.st==='falta'));}
+  function bloq(x){return bloqueadoLiq(x)||bloqBanco(x);}
+  function chipPago(x){var v=verifPago[x.codigo];if(!v)return null;var t,c;
+    if(v.st==='efe'){t='Efectivo';c=K.verde;}else if(v.st==='desc'){t='Descuento en su pago';c=K.ambar;}
+    else if(v.st==='ok'){t=x.rendicion_id?'Transferencia · en cartola':'Transf. destinatario · en cartola';c=K.azul;}
+    else if(v.st==='no'){t='Transferencia · no aparece en cartola';c=K.rojo;}else{t='Transferencia · falta cartola';c=K.ambar;}
+    return h('span',{title:v.st==='no'?'Revísala en Conciliación con la cartola (Está OK o Elegir movimiento)':v.st==='falta'?'Sube la cartola que cubra esta fecha':'',style:{fontSize:10.5,fontWeight:900,color:c,border:'1px solid '+c+'66',background:c+'14',borderRadius:7,padding:'3px 7px',whiteSpace:'nowrap'}},t);}
   var porMen=useMemo(function(){var o={};porRendir.forEach(function(x){var k=x.mensajero||'SIN MENSAJERO';var m=o[k]=o[k]||{men:k,n:0,total:0,maxDias:0,items:[]};m.n++;m.total+=enMano(x);m.trans=(m.trans||0)+(valor(x)-enMano(x));var d=diasDesde(x.cobro_at);if(d!=null&&d>m.maxDias)m.maxDias=d;m.items.push(x);});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return b.maxDias-a.maxDias||b.total-a.total;});},[pend]);
   var porCli=useMemo(function(){var o={};porLiquidar.forEach(function(x){var k=x.cliente||'—';var m=o[k]=o[k]||{cli:k,n:0,total:0,directo:0,sinRendir:0};m.n++;m.total+=valor(x);if(destinoDe(x)==='cliente')m.directo+=valor(x);if(!x.rendicion_id&&destinoDe(x)==='mensajero')m.sinRendir++;});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return (b.total-b.directo)-(a.total-a.directo);});},[pend]);
   var tot=function(L){return L.reduce(function(s,x){return s+valor(x);},0);};
@@ -598,7 +627,7 @@ function PorCobrar(props){
   function elegirMen(k){setSelMen(k);var o={};porRendir.forEach(function(x){if(x.mensajero===k)o[x.codigo]=true;});setSel(o);setRecibido('');setNota('');setFormaRec('Efectivo');setArchivos([]);}
   function marcarPeriodo(cli,p){var hoy=hoyCL(),rg;var pp=p||per;
     if(pp==='semana_ant'){var l=addD(lunes(hoy),-7);rg=[l,addD(l,6)];}else if(pp==='semana'){var l2=lunes(hoy);rg=[l2,addD(l2,6)];}else if(pp==='mes_ant'){var d=new Date(hoy.slice(0,4),+hoy.slice(5,7)-2,1);rg=[ymd(d),ymd(new Date(d.getFullYear(),d.getMonth()+1,0))];}else{rg=[ymd(new Date(hoy.slice(0,4),+hoy.slice(5,7)-1,1)),hoy];}
-    var o={};porLiquidar.forEach(function(x){if(x.cliente===cli&&x.fecha>=rg[0]&&x.fecha<=rg[1]&&!bloqueadoLiq(x))o[x.codigo]=true;});setSel(o);}
+    var o={};porLiquidar.forEach(function(x){if(x.cliente===cli&&x.fecha>=rg[0]&&x.fecha<=rg[1]&&!bloq(x))o[x.codigo]=true;});setSel(o);}
   function elegirCli(k){setSelCli(k);setNota('');marcarPeriodo(k);}
   function irTab(k){setTab(k);setSel({});
     if(k==='rendir'&&!selMen&&porMen[0])elegirMen(porMen[0].men);else if(k==='rendir'&&selMen)elegirMen(selMen);
@@ -615,7 +644,7 @@ function PorCobrar(props){
     if(g.data&&archivos.length){try{var cp=await subirComprobantes('ren',g.data,archivos);if(cp)g.data.comprobantes=cp;}catch(e){toast(e.message);}}
     var dn='';if(g.data){if(w)await verActa('ren',g.data,w);dn=cf.raiz?await guardarSeguro(cf.raiz,'ren',g.data):' · no se guardó en la carpeta (puedes usar Descargar)';}
     toast('Rendición '+(g.data&&g.data.numero)+' registrada'+dn);setSel({});setRecibido('');setNota('');setArchivos([]);setFormaRec('');setSelMen('');cargar();}
-  async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo]&&!bloqueadoLiq(x);});if(!items.length){toast('Marca los paquetes a liquidar');return;}
+  async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo]&&!bloq(x);});if(!items.length){toast('Marca los paquetes a liquidar');return;}
     var total=tot(items),directo=tot(items.filter(function(x){return destinoDe(x)==='cliente';}));var dsc=+String(descM||'').replace(/\D/g,'')||0;
     if(dsc>total-directo){toast('El descuento no puede ser mayor a lo que se le transfiere ('+money(total-directo)+')');return;}if(dsc&&!descC.trim()){toast('Escribe el concepto de la deuda que descuentas');return;}setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
     var r=await db.rpc('crear_liquidacion_cobro',{p:{cliente:selCli,desde:rg[0],hasta:rg[1],codigos:items.map(function(x){return x.codigo;}),total_cobrado:total,directo_cliente:directo,a_transferir:total-directo-dsc,nota:nota,detalle:items,descuento:dsc,descuento_concepto:descC.trim(),descuento_desde:dsc?descMes+'-01':'',descuento_hasta:dsc?finMes(descMes):''}});
@@ -720,7 +749,7 @@ function PorCobrar(props){
           h('b',{style:{fontSize:13}},money(l.a_transferir)),boton('Registrar pago',function(){pagar(l);},null,false,{padding:'5px 9px',fontSize:11.5}));}))));
     var detalleC;
     if(!c)detalleC=caja({padding:'40px 20px',textAlign:'center'},h('div',{style:{color:K.sub,fontWeight:700}},porCli.length?'Elige un cliente de la lista.':'Cuando haya cobros entregados aparecerán aquí.'));
-    else{var itemsC=porLiquidar.filter(function(x){return x.cliente===selCli;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;});var selL=itemsC.filter(function(x){return sel[x.codigo]&&!bloqueadoLiq(x);});
+    else{var itemsC=porLiquidar.filter(function(x){return x.cliente===selCli;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;});var selL=itemsC.filter(function(x){return sel[x.codigo]&&!bloq(x);});
       var dscL=+String(descM||'').replace(/\D/g,'')||0;var totL=tot(selL),dirL=tot(selL.filter(function(x){return destinoDe(x)==='cliente';}));var sinRen=selL.filter(function(x){return !x.rendicion_id&&destinoDe(x)==='mensajero';}).length;var todosC=itemsC.length&&selL.length===itemsC.length;
       detalleC=caja({padding:'16px 18px'},
         h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBottom:12,borderBottom:'1px solid '+K.bd}},avatar(c.cli,'#e8c766'),
@@ -735,10 +764,15 @@ function PorCobrar(props){
           var GR=[['tp','Dinero en TransPgso · listo para transferir','El mensajero ya nos rindió este dinero.',K.azul],
                   ['men','Aún lo tiene el mensajero','Todavía no nos rinde.',K.ambar],
                   ['cliente','El cliente ya lo recibió directo','El destinatario le pagó directo al cliente. Se incluye solo para dejar registro: no se transfiere.',K.verde]];
+          var nRev=itemsC.filter(function(x){return bloqBanco(x);}).length;
           return h('div',null,
+            h('div',{style:{marginTop:14,padding:'10px 14px',borderRadius:12,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',border:'1px solid '+(nRev?K.rojo+'66':K.bd),background:nRev?'rgba(229,115,115,.08)':'rgba(0,0,0,.18)'}},
+              h('div',{style:{flex:1,minWidth:220}},h('div',{style:{fontWeight:900,fontSize:13}},bancoHasta?'Cartola cargada hasta el '+dmy(bancoHasta):'No hay cartola cargada'),
+                h('div',{style:{fontSize:11.5,fontWeight:700,color:K.sub,marginTop:2}},nRev?nRev+' transferencia'+(nRev>1?'s':'')+' sin confirmar en la cartola: no se pueden liquidar hasta subir la cartola o revisarlas en Conciliación.':'Primero sube la cartola: el efectivo se liquida directo y cada transferencia se busca sola en la cartola.')),
+              ccPuede()&&boton('Subir cartola / revisar',function(){setTab('conciliar');},nRev?'prim':null)),
             h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,margin:'16px 0 4px',flexWrap:'wrap'}},
               h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'B'),h('b',{style:{fontSize:13.5}},'Marca los envíos que entran en esta liquidación'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selL.length+' de '+itemsC.length+' marcados')),
-              h('button',{type:'button',onClick:function(){var o={};itemsC.forEach(function(x){o[x.codigo]=!todosC&&!bloqueadoLiq(x);});setSel(o);},style:{background:'none',border:'none',color:K.oro,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},todosC?'Desmarcar todos':'Marcar todos')),
+              h('button',{type:'button',onClick:function(){var o={};itemsC.forEach(function(x){o[x.codigo]=!todosC&&!bloq(x);});setSel(o);},style:{background:'none',border:'none',color:K.oro,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},todosC?'Desmarcar todos':'Marcar todos')),
             h('div',{style:{fontSize:12,color:K.sub,fontWeight:600,marginBottom:10}},'El período de arriba marca solo los envíos de esas fechas. Puedes marcar o desmarcar cualquiera tocándolo.'),
             GR.map(function(g){var its=itemsC.filter(function(x){return dondeDe(x)===g[0];});if(!its.length)return null;var marc=its.filter(function(x){return sel[x.codigo];});var todosG=marc.length===its.length;var lock=g[0]==='men';
               return h('div',{key:g[0],style:{marginBottom:12,borderRadius:14,border:'1px solid '+g[3]+'44',background:'rgba(0,0,0,.14)',overflow:'hidden'}},
@@ -746,14 +780,14 @@ function PorCobrar(props){
                   h('span',{style:{width:10,height:10,borderRadius:'50%',background:g[3],flexShrink:0}}),
                   h('div',{style:{flex:1,minWidth:200}},h('div',{style:{fontWeight:900,fontSize:13.5,color:g[3]}},g[1]+' · '+plural(its.length,'envío')),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},lock?'Solo informativo: no se puede liquidar. Primero Yohana debe recibir la rendición del mensajero (efectivo o transferencia, con su respaldo).':g[2])),
                   h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,lineHeight:1}},money(tot(its))),h('div',{style:{fontSize:11,color:K.sub,fontWeight:700}},marc.length+' marcados')),
-                  lock?h('span',{style:{fontSize:11.5,fontWeight:900,color:g[3],border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px'}},'Bloqueado'):h('button',{type:'button',onClick:function(){var o=Object.assign({},sel);its.forEach(function(x){o[x.codigo]=!todosG;});setSel(o);},style:{background:'none',border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px',color:g[3],fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},todosG?'Quitar todos':'Marcar todos')),
-                h('div',{style:{display:'flex',flexDirection:'column',gap:3,padding:6}},its.map(function(x){var on=!!sel[x.codigo];var fuera=x.fecha<rgP[0]||x.fecha>rgP[1];
+                  lock?h('span',{style:{fontSize:11.5,fontWeight:900,color:g[3],border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px'}},'Bloqueado'):h('button',{type:'button',onClick:function(){var o=Object.assign({},sel);its.forEach(function(x){o[x.codigo]=!todosG&&!bloq(x);});setSel(o);},style:{background:'none',border:'1px solid '+g[3]+'66',borderRadius:8,padding:'5px 9px',color:g[3],fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},todosG?'Quitar todos':'Marcar todos')),
+                h('div',{style:{display:'flex',flexDirection:'column',gap:3,padding:6}},its.map(function(x){var on=!!sel[x.codigo];var fuera=x.fecha<rgP[0]||x.fecha>rgP[1];var lock=g[0]==='men'||bloqBanco(x);
                   return h('div',{key:x.codigo,className:'pc-it pc-fila',onClick:function(){if(lock)return;toggle(x.codigo);},style:{padding:'9px 11px',borderRadius:10,cursor:lock?'not-allowed':'pointer',background:on?K.filaOn:K.fila,border:'1px solid '+(on?'rgba(232,199,102,.4)':'transparent')}},
                     lock?h('div',{title:'Esperando rendición',style:{width:20,height:20,borderRadius:6,display:'grid',placeItems:'center',border:'1.5px dashed rgba(255,255,255,.3)',color:K.dim,fontSize:11,fontWeight:900}},'—'):tick(on),
                     h('div',{style:{minWidth:0}},h('div',{style:{fontFamily:'JetBrains Mono, monospace',fontWeight:700,fontSize:12.5}},x.codigo),h('div',{style:{fontSize:11.5,color:K.sub,fontWeight:700}},dmy(x.fecha)+' · '+tit(x.mensajero))),
                     h('div',{className:'pc-x',style:{fontSize:12.5,fontWeight:700,minWidth:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},tit(x.destinatario)),
-                    h('div',{className:'pc-x'},lock?pill('Esperando rendición',K.ambar):on?pill('Incluido',K.oro,'rgba(232,199,102,.12)'):fuera?pill('Fuera del período',K.dim):pill('No incluido',K.dim)),
-                    h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,textAlign:'right',color:g[0]==='cliente'?K.verde:K.txt}},money(valor(x))),botonEvi(x.codigo,(evi[x.codigo]||[]).length,function(c){setModalEv({codigo:c,info:tit(x.destinatario||'')+' · '+money(valor(x))});},(nts[x.codigo]||[]).length),botonVer(x.codigo));})));}),
+                    h('div',{className:'pc-x'},g[0]==='men'?pill('Esperando rendición',K.ambar):bloqBanco(x)?pill('Revisar en cartola',K.rojo):on?pill('Incluido',K.oro,'rgba(232,199,102,.12)'):fuera?pill('Fuera del período',K.dim):pill('No incluido',K.dim)),
+                    h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,textAlign:'right',color:g[0]==='cliente'?K.verde:K.txt}},money(valor(x))),h('div',{style:{display:'flex',gap:6,alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap'}},chipPago(x),botonEvi(x.codigo,(evi[x.codigo]||[]).length,function(c){setModalEv({codigo:c,info:tit(x.destinatario||'')+' · '+money(valor(x))});},(nts[x.codigo]||[]).length)),botonVer(x.codigo));})));}),
             itemsC.length===0&&h('div',{style:{color:K.sub,fontWeight:700,padding:10}},'Sin paquetes.'));})(),
         h('label',{style:{display:'flex',flexDirection:'column',gap:6,marginTop:14}},eti('Observación (opcional)'),h('input',{value:nota,onChange:function(e){setNota(e.target.value);},placeholder:'Ej: transferencia a cuenta Banco Estado',style:inp})),
         // 16-12-2026: descontar una deuda del cliente con TransPgso. Queda en el acta y como abono en Cobros a Clientes.
