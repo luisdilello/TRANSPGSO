@@ -332,20 +332,28 @@ function ccNum(v){if(typeof v==='number')return v;var s=String(v==null?'':v).tri
   if(s.indexOf(',')>=0&&s.lastIndexOf(',')>s.lastIndexOf('.'))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');var n=parseFloat(s.replace(/-/g,''));return isNaN(n)?NaN:(neg?-n:n);}
 function ccFecha(v){if(v instanceof Date)return ccIso(v);if(typeof v==='number'){var d=new Date(Math.round((v-25569)*86400000));return d.getUTCFullYear()+'-'+ccPad(d.getUTCMonth()+1)+'-'+ccPad(d.getUTCDate());}
   var s=String(v||'').trim();var m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(m){var y=+m[3];if(y<100)y+=2000;return y+'-'+ccPad(+m[2])+'-'+ccPad(+m[1]);}m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;}
-function ccLeerCartola(wb){var mejor=null;
+// 17-12-2026: lee varios formatos de Excel del banco (cartola histórica, últimos movimientos, cargos/abonos,
+// débitos/créditos, giros/depósitos). El archivo "Saldo de Cuentas Corrientes" no trae movimientos: se avisa claro.
+function ccLeerCartola(wb){var mejor=null,esSaldo=false;
+  var esF=function(c){return c==='FECHA'||/^FECHA (CONTABLE|OPERACION|MOVIMIENTO|TRANSACCION)/.test(c)||c==='FECHA MOV'||c==='FEC';},
+      esD=function(c){return /^(DESCRIP|DETALLE|GLOSA|CONCEPTO|TRANSACCION|MOVIMIENTO$|DESCRIPCION MOVIMIENTO)/.test(c);},
+      esM=function(c){return c==='MONTO'||/^MONTO( \(\$\)| \$|$)/.test(c)||c==='IMPORTE';},
+      esC=function(c){return (/^(CARGOS?|GIROS?|DEBITOS?|EGRESOS?)( \(\$\)| \$)?$/.test(c))||(c.indexOf('CARGO')===0&&c.indexOf('ABONO')<0);},
+      esA=function(c){return (/^(ABONOS?|DEPOSITOS?|CREDITOS?|INGRESOS?)( \(\$\)| \$)?$/.test(c))||(c.indexOf('ABONO')===0&&c.indexOf('CARGO')<0);};
   wb.SheetNames.forEach(function(sn){if(mejor)return;var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
-    for(var i=0;i<Math.min(rows.length,60);i++){var r=(rows[i]||[]).map(ccNorm);var iM=r.findIndex(function(c){return c==='MONTO';}),iD=r.findIndex(function(c){return c.indexOf('DESCRIP')===0;}),iF=r.findIndex(function(c){return c==='FECHA';});
-      if(iM>=0&&iD>=0&&iF>=0){mejor={rows:rows,hi:i,cab:r};break;}
-      var iC=r.findIndex(function(c){return c==='CARGOS'||c.indexOf('CARGO')===0&&c.indexOf('ABONO')<0;}),iA=r.findIndex(function(c){return c==='ABONOS'||c.indexOf('ABONO')===0&&c.indexOf('CARGO')<0;});
-      if(iC>=0&&iA>=0&&iD>=0&&iF>=0){mejor={rows:rows,hi:i,cab:r,dos:{c:iC,a:iA}};break;}}});
-  if(!mejor)throw new Error('No encontré las columnas FECHA, DESCRIPCIÓN y MONTO (o CARGOS y ABONOS).');
+    if(rows.slice(0,6).some(function(r){return (r||[]).some(function(c){return /SALDO DE CUENTAS CORRIENTES/.test(ccNorm(c));});}))esSaldo=true;
+    for(var i=0;i<Math.min(rows.length,80);i++){var r=(rows[i]||[]).map(ccNorm);var iD=r.findIndex(esD),iF=r.findIndex(esF);if(iD<0||iF<0)continue;
+      var iC=r.findIndex(esC),iA=r.findIndex(esA);if(iC>=0&&iA>=0){mejor={rows:rows,hi:i,cab:r,dos:{c:iC,a:iA},iD:iD,iF:iF};break;}
+      var iM=r.findIndex(esM);if(iM>=0){mejor={rows:rows,hi:i,cab:r,iD:iD,iF:iF,iM:iM};break;}}});
+  if(!mejor){if(esSaldo)throw new Error('Ese archivo es el "Saldo de Cuentas Corrientes": trae solo el saldo, no los movimientos. En el banco descarga la Cartola o "Últimos movimientos" en Excel.');
+    throw new Error('No encontré las columnas de fecha, descripción y monto (o cargos y abonos) en el archivo.');}
   var c=mejor.cab,col=function(f){return c.findIndex(f);};
-  var iM=col(function(x){return x==='MONTO';}),iD=col(function(x){return x.indexOf('DESCRIP')===0;}),iF=col(function(x){return x==='FECHA';}),iS=col(function(x){return x==='SALDO';}),
-      iDoc=col(function(x){return x.indexOf('DOCUMENTO')>=0;}),iSuc=col(function(x){return x.indexOf('SUCURSAL')>=0;}),iCA=col(function(x){return x.indexOf('CARGO')>=0&&x.indexOf('ABONO')>=0||x==='C/A';}),iMov=col(function(x){return x.indexOf('MOVIMIENTO')>=0&&x.indexOf('DESCRIP')<0;});
+  var iM=mejor.iM!=null?mejor.iM:-1,iD=mejor.iD,iF=mejor.iF,iS=col(function(x){return x==='SALDO'||x.indexOf('SALDO')===0;}),
+      iDoc=col(function(x){return x.indexOf('DOCUMENTO')>=0||x==='N DOC'||x==='NRO DOC';}),iSuc=col(function(x){return x.indexOf('SUCURSAL')>=0||x==='OFICINA';}),iCA=col(function(x){return x.indexOf('CARGO')>=0&&x.indexOf('ABONO')>=0||x==='C/A'||x==='TIPO'||x==='D/C';}),iMov=col(function(x){return x.indexOf('MOVIMIENTO')>=0&&x.indexOf('DESCRIP')<0&&x!==c[iD];});
   var movs=[];
   for(var k=mejor.hi+1;k<mejor.rows.length;k++){var r=mejor.rows[k]||[];var t0=ccNorm(r[0]);if(/^(RESUMEN|SALDOS DIARIOS|TOTAL)/.test(t0))break;var f=ccFecha(r[iF]);var desc=String(r[iD]==null?'':r[iD]).replace(/\s+/g,' ').trim();if(!f||!desc)continue;var m,tipo;
     if(mejor.dos){var vc=ccNum(r[mejor.dos.c]),va=ccNum(r[mejor.dos.a]);if(!isNaN(va)&&va){m=va;tipo='abono';}else if(!isNaN(vc)&&vc){m=vc;tipo='cargo';}else continue;}
-    else{m=ccNum(r[iM]);if(isNaN(m))continue;var ca=ccNorm(iCA>=0?r[iCA]:'');tipo=ca.indexOf('ABONO')===0||ca==='A'?'abono':(ca.indexOf('CARGO')===0||ca==='C'?'cargo':(m<0?'cargo':'abono'));}
+    else{m=ccNum(r[iM]);if(isNaN(m))continue;var ca=ccNorm(iCA>=0?r[iCA]:'');tipo=ca.indexOf('ABONO')===0||ca==='A'||ca==='CREDITO'?'abono':(ca.indexOf('CARGO')===0||ca==='D'||ca==='DEBITO'?'cargo':(m<0?'cargo':'abono'));}
     movs.push({fecha:f,monto:Math.abs(m),tipo:tipo,descripcion:desc,n_documento:iDoc>=0&&r[iDoc]!=null?String(r[iDoc]).trim():null,sucursal:iSuc>=0&&r[iSuc]!=null?String(r[iSuc]).trim():null,
       n_movimiento:iMov>=0&&r[iMov]!=null?String(r[iMov]).trim():null,saldo:iS>=0?ccNum(r[iS]):null});}
   if(!movs.length)throw new Error('El archivo no tiene movimientos.');return movs;}
