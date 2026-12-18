@@ -52,7 +52,9 @@ function leerCartola(wb){
       if(iM>=0&&iD>=0&&iF>=0){mejor={rows:rows,hi:i,cab:r,sheet:sn};break;}
     }
   });
-  if(!mejor)throw new Error('No encontré las columnas MONTO, DESCRIPCIÓN y FECHA en el archivo.');
+  if(!mejor){var esSaldo=wb.SheetNames.some(function(sn){return XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}).slice(0,6).some(function(r){return (r||[]).some(function(c){return /SALDO DE CUENTAS CORRIENTES/.test(norm(c));});});});
+    if(esSaldo)throw new Error('Ese archivo es el "Saldo de Cuentas Corrientes": trae solo el saldo, no los movimientos. En el banco descarga la Cartola o "Últimos movimientos" en Excel.');
+    throw new Error('No encontré las columnas MONTO, DESCRIPCIÓN y FECHA en el archivo.');}
   var c=mejor.cab,col=function(f){return c.findIndex(f);};
   var iM=col(function(x){return x==='MONTO';}),iD=col(function(x){return x.indexOf('DESCRIP')===0;}),iF=col(function(x){return x==='FECHA';}),
       iS=col(function(x){return x==='SALDO';}),iDoc=col(function(x){return x.indexOf('DOCUMENTO')>=0;}),iSuc=col(function(x){return x.indexOf('SUCURSAL')>=0;}),
