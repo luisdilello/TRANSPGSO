@@ -1461,13 +1461,17 @@ function CobrosClientesTab(_ref4){
     var esp=(oficial[r.nombre]&&!oficial[r.nombre].error)?Math.round(oficial[r.nombre].totalAPagar):null;
     var sumL=L.reduce(function(a,f){return a+(+f.monto_leido||0);},0);var alerta=ok&&!L.every(function(f){return f.confirmada;})&&!(esp!=null&&L.every(function(f){return f.monto_leido!=null;})&&Math.abs(sumL-esp)<=1);
     var noLeida=L.filter(function(f){return f.monto_leido==null;}).length;
+    // 18-12-2026: clientes quincenales suben varias facturas: se suman y se comparan con el total del período
+    var parcial=alerta&&!noLeida&&esp!=null&&sumL<esp-1;
     return h('div',{onDragOver:function(e){e.preventDefault();},onDrop:function(e){e.preventDefault();subirFactura(r.nombre,e.dataTransfer.files);},onPaste:function(e){var it=(e.clipboardData&&e.clipboardData.files)||[];if(it.length){e.preventDefault();subirFactura(r.nombre,it);}},tabIndex:0,
       style:{margin:'-16px -16px 14px',padding:'8px 16px',borderRadius:'20px 20px 0 0',background:alerta?'linear-gradient(90deg,#b8740f,#d99a22)':ok?'linear-gradient(90deg,#1f8a52,#2e9d5f)':'linear-gradient(90deg,#b8322b,#d2473c)',color:'#fff',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',outline:'none'}},
-      h('span',{style:{fontSize:11,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase'}},busy?'Leyendo y subiendo factura…':alerta?'Revisar monto de la factura':ok?'Factura cargada':'Falta la factura'),
-      alerta?h('div',{style:{flexBasis:'100%',fontSize:12,fontWeight:700,lineHeight:1.4}},(noLeida?'No pude leer el total de la factura':'La factura dice '+fmt(sumL))+(esp!=null?' · el cobro es '+fmt(esp):'')+'. ',
+      h('span',{style:{fontSize:11,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase'}},busy?'Leyendo y subiendo factura…':parcial?'Facturado en parte':alerta?'Revisar monto de la factura':ok?(L.length>1?L.length+' facturas cargadas':'Factura cargada'):'Falta la factura'),
+      alerta?h('div',{style:{flexBasis:'100%',fontSize:12,fontWeight:700,lineHeight:1.4}},
+        parcial?('Facturado '+fmt(sumL)+' de '+fmt(esp)+' · falta '+fmt(esp-sumL)+'. Sube la otra factura o confirma. '):
+        (noLeida?'No pude leer el total de '+(noLeida>1?noLeida+' facturas':'la factura'):(L.length>1?'Las '+L.length+' facturas suman '+fmt(sumL):'La factura dice '+fmt(sumL)))+(esp!=null?' · el cobro es '+fmt(esp):'')+'. ',
         h('button',{type:'button',onClick:function(){L.forEach(function(f){if(!f.confirmada)confirmarFactura(f);});},style:{background:'#fff',color:'#8a5a06',border:0,borderRadius:999,padding:'3px 12px',fontWeight:900,fontSize:11.5,cursor:'pointer',fontFamily:'inherit',marginLeft:4}},'Confirmo que el monto es correcto')):null,
       ok?L.map(function(f){return h('span',{key:f.id,style:{display:'flex',gap:8,alignItems:'center',fontSize:11.5,fontWeight:700}},
-        h('button',{type:'button',onClick:function(){verFactura(f);},style:{background:'rgba(255,255,255,.18)',border:0,color:'#fff',borderRadius:999,padding:'2px 10px',fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},'Ver'),
+        h('button',{type:'button',onClick:function(){verFactura(f);},style:{background:'rgba(255,255,255,.18)',border:0,color:'#fff',borderRadius:999,padding:'2px 10px',fontWeight:800,fontSize:11.5,cursor:'pointer',fontFamily:'inherit'}},'Ver'+(f.monto_leido!=null?' '+fmt(f.monto_leido):'')),
         h('button',{type:'button',onClick:function(){quitarFactura(f);},style:{background:'none',border:0,color:'rgba(255,255,255,.85)',fontWeight:800,fontSize:11,cursor:'pointer',fontFamily:'inherit',textDecoration:'underline'}},'Quitar'));}):null,
       h('label',{htmlFor:idIn,style:{marginLeft:'auto',fontSize:11.5,fontWeight:900,cursor:'pointer',background:'rgba(255,255,255,.2)',borderRadius:999,padding:'3px 12px'}},ok?'Agregar':'Cargar factura'),
       h('input',{id:idIn,type:'file',accept:'application/pdf,image/*',style:{display:'none'},onChange:function(e){subirFactura(r.nombre,e.target.files);e.target.value='';}}));}
