@@ -136,6 +136,9 @@ function Checklist(props){
   function irAtajo(dest){if(dest==='checklist'){setSel('todos');window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}else if(props.irA)props.irA(dest);}
   var _ir=useState([]),inicios=_ir[0],setInicios=_ir[1];var _iq=useState(''),iq=_iq[0],setIq=_iq[1];var _if=useState('todos'),ifil=_if[0],setIfil=_if[1];var _iz=useState(null),izoom=_iz[0],setIzoom=_iz[1];
   useEffect(function(){var vivo=true;function c(){db.rpc('inicios_ruta_dia',{p_fecha:fecha}).then(function(r){if(vivo&&r&&Array.isArray(r.data))setInicios(r.data);},function(){});}c();var t=setInterval(function(){if(document.visibilityState==='visible')c();},30000);return function(){vivo=false;clearInterval(t);};},[fecha]);
+  // 19-12-2026: carga del día por cliente (Yohana carga en el sistema lo de cada cliente)
+  var _cc=useState(null),cargaCli=_cc[0],setCargaCli=_cc[1];
+  useEffect(function(){var vivo=true;setCargaCli(null);function c(){db.rpc('carga_clientes_dia',{p_fecha:fecha}).then(function(r){if(!vivo)return;if(r&&Array.isArray(r.data))setCargaCli(r.data);else setCargaCli([]);},function(){if(vivo)setCargaCli([]);});}c();var t=setInterval(function(){if(document.visibilityState==='visible')c();},60000);return function(){vivo=false;clearInterval(t);};},[fecha]);
   var notaRef=useRef(null);var editandoNota=useRef(false);
   var sem=lunes(fecha),fin=add(sem,6);
   function k(f,u){return f+'|'+norm(u);}
@@ -264,7 +267,36 @@ function Checklist(props){
         h('img',{src:izoom.captura_url,alt:'Pantallazo de Flex',style:{maxWidth:'92vw',maxHeight:'82vh',borderRadius:12,boxShadow:'0 20px 60px rgba(0,0,0,.6)'}}),
         h('div',{style:{display:'flex',gap:8}},h('a',{href:izoom.captura_url,target:'_blank',rel:'noopener',style:{color:K.oro,fontWeight:800,fontSize:13}},'Abrir en otra pestaña'),
           h('button',{type:'button',onClick:function(){setIzoom(null);},style:{border:'1px solid rgba(255,255,255,.3)',background:'rgba(255,255,255,.1)',color:'#fff',borderRadius:8,padding:'4px 12px',fontWeight:800,cursor:'pointer'}},'Cerrar')))));
-  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,panelInicios,cuerpo,flujo);
+  var panelCarga=(function(){
+    if(sel!=='todos'&&norm(sel)!=='YOHANA VIVAS')return null;
+    var dw=D(fecha).getDay();if(dw===0)return null;
+    var lst=cargaCli||[];
+    var cargados=lst.filter(function(x){return x.cargados>0;}).sort(function(a,b){return b.cargados-a.cargados;});
+    var faltan=lst.filter(function(x){return x.cargados===0&&x.mismo_dia>0;});
+    var noSuelen=lst.filter(function(x){return x.cargados===0&&!x.mismo_dia;});
+    var total=cargados.reduce(function(a,x){return a+x.cargados;},0);
+    var DIAS_PL=['domingos','lunes','martes','miércoles','jueves','viernes','sábados'];
+    var fUlt=function(s){if(!s)return '';var d=D(s);return d.getDate()+'/'+(d.getMonth()+1);};
+    var tarj=function(x,falta){return h('div',{key:x.cliente,style:{padding:'10px 12px',borderRadius:12,minWidth:0,
+        background:falta?'rgba(255,77,77,.14)':'rgba(95,207,146,.10)',border:'1px solid '+(falta?'rgba(255,90,90,.55)':'rgba(95,207,146,.35)'),borderLeft:'4px solid '+(falta?'#ff5a5a':K.verde)}},
+      h('div',{style:{fontWeight:800,fontSize:12.5,color:falta?'#ffb3b3':K.txt,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},tit(x.cliente)),
+      falta?h('div',{style:{marginTop:4}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1,color:'#ff6b6b',lineHeight:1}},'Falta cargar'),
+          h('div',{style:{fontSize:10.5,color:K.sub,marginTop:3}},x.ultima?'Última carga: '+fUlt(x.ultima):''))
+        :h('div',{style:{display:'flex',alignItems:'baseline',gap:6,marginTop:2}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:30,lineHeight:1,color:K.verde}},x.cargados),
+          h('div',{style:{fontSize:10.5,color:K.sub,fontWeight:700}},(x.cargados===1?'paquete':'paquetes')+(x.ultima_carga?' · '+hora(x.ultima_carga):''))));};
+    return h('div',{style:Object.assign({},K.caja,{padding:'14px 16px'})},
+      h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:12}},
+        h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.2,color:'#fff'}},'Carga de clientes'),
+        cargaCli===null?h('div',{style:{fontSize:12,color:K.sub,fontWeight:700}},'Cargando…'):
+        h('div',{style:{fontSize:12,color:K.sub,fontWeight:700}},cargados.length+' cargados · '+total+' paquetes'),
+        cargaCli!==null&&h('div',{style:{marginLeft:'auto',fontSize:12.5,fontWeight:900,padding:'4px 10px',borderRadius:8,background:faltan.length?'rgba(255,77,77,.18)':'rgba(95,207,146,.16)',color:faltan.length?'#ff6b6b':K.verde}},
+          faltan.length?(faltan.length+(faltan.length===1?' cliente falta por cargar':' clientes faltan por cargar')):'Todos los clientes cargados')),
+      cargaCli!==null&&h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))',gap:8}},
+        faltan.map(function(x){return tarj(x,true);}),cargados.map(function(x){return tarj(x,false);})),
+      cargaCli!==null&&noSuelen.length?h('div',{style:{marginTop:10,fontSize:11.5,color:K.dim,fontWeight:700}},'No suelen cargar los '+DIAS_PL[dw]+': '+noSuelen.map(function(x){return tit(x.cliente);}).join(', ')):null,
+      h('div',{style:{marginTop:8,fontSize:10.5,color:K.dim}},'Cuenta los paquetes con fecha de recepción de este día. En rojo, los clientes que suelen cargar este día de la semana y todavía no tienen nada cargado.'));
+  })();
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,panelCarga,panelInicios,cuerpo,flujo);
 }
 window.Checklist=Checklist;
 })();
