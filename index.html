@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261219232351;
+window.__MODULES_VERSION=20261219233051;
 function loadScriptOnce(key, src){
   if(window.__moduleLoaders[key]) return window.__moduleLoaders[key];
   window.__moduleLoaders[key] = new Promise(function(resolve, reject){
@@ -1558,7 +1558,7 @@ async function sincronizarEntregaOffline(payload){
   if(payload.verificarAntes&&payload.creadoTs){
     const{data:ya}=await db.from('envios').select('estado,updated_at').eq('codigo',payload.codigo).maybeSingle();
     if(ya&&ya.estado===payload.estadoFinal&&ya.updated_at&&new Date(ya.updated_at)>=new Date(payload.creadoTs)){
-      if(payload.cobroForma){await db.from('envios').update(Object.assign({cobro_forma:payload.cobroForma,cobro_monto:payload.cobroMonto||null,cobro_at:new Date().toISOString()},payload.cobroDestino?{cobro_destino:payload.cobroDestino}:{})).eq('codigo',payload.codigo);}
+      if(payload.cobroForma){await db.from('envios').update(Object.assign({cobro_forma:payload.cobroForma,cobro_monto:payload.cobroMonto||null,cobro_at:new Date().toISOString()},payload.cobroDestino&&payload.cobroDestino!=='mensajero'?{cobro_cuenta:payload.cobroDestino,cobro_destino:'mensajero'}:{})).eq('codigo',payload.codigo);}
       // 04-11-2026 FIX: el primer intento alcanzó a cambiar el estado pero a veces se cortó antes de
       // dejar la marca en historial_envios (quedaban entregas sin historial). Se completa solo eso.
       const desdeH=new Date(new Date(payload.creadoTs).getTime()-10*60000).toISOString();
@@ -1582,7 +1582,7 @@ async function sincronizarEntregaOffline(payload){
   }
   const ts=new Date().toISOString();
   // Por cobrar: forma de pago que declaró el mensajero (Efectivo / Transferencia), en el mismo update del estado.
-  const cobroUpd=payload.cobroForma?Object.assign({cobro_forma:payload.cobroForma,cobro_monto:payload.cobroMonto||null,cobro_at:ts},payload.cobroDestino?{cobro_destino:payload.cobroDestino}:{}):{};
+  const cobroUpd=payload.cobroForma?Object.assign({cobro_forma:payload.cobroForma,cobro_monto:payload.cobroMonto||null,cobro_at:ts},payload.cobroDestino&&payload.cobroDestino!=='mensajero'?{cobro_cuenta:payload.cobroDestino,cobro_destino:'mensajero'}:{}):{};
   if(payload.fechaProgramada)cobroUpd.fecha_programada=payload.fechaProgramada;
   if(fotosUrls.length>0||videoUrlSubido){
     let intentosAnt=[];
@@ -13302,7 +13302,7 @@ function PorRendirRider(props){var L=props.lista||[],claro=props.claro;var tot=L
         React.createElement('div',{style:{flex:1,minWidth:0}},
           React.createElement('div',{style:{fontFamily:'monospace',fontWeight:700,fontSize:12.5}},x.codigo),
           React.createElement('div',{style:{fontWeight:800,fontSize:13.5,marginTop:2}},x.destinatario||'—'),
-          React.createElement('div',{style:{fontSize:11.5,color:sub,marginTop:2}},[x.cliente,'cobrado el '+dm(x.cobro_at||x.fecha),(FORMA[x.forma]||'Forma sin informar')+(x.destino==='transpgso'?' a TransPgso':x.destino==='cliente'?' al cliente':x.forma==='transferencia'?' a tu cuenta':'')].filter(Boolean).join(' · '))),
+          React.createElement('div',{style:{fontSize:11.5,color:sub,marginTop:2}},[x.cliente,'cobrado el '+dm(x.cobro_at||x.fecha),(FORMA[x.forma]||'Forma sin informar')+((x.cuenta||x.destino)==='transpgso'?' a TransPgso':(x.cuenta||x.destino)==='cliente'?' al cliente':x.forma==='transferencia'?' a tu cuenta':'')].filter(Boolean).join(' · '))),
         React.createElement('div',{style:{textAlign:'right'}},React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:26,lineHeight:1,color:claro?'#b03030':'#ff9a8a'}},'$'+Math.round(+x.monto||0).toLocaleString('es-CL')),
           React.createElement('div',{style:{fontSize:10.5,fontWeight:900,color:d>=3?(claro?'#b03030':'#ff9a8a'):sub}},d>=1?'hace '+d+(d===1?' día':' días'):'hoy')));}),
       React.createElement('div',{style:{flexShrink:0,fontSize:11.5,color:sub,textAlign:'center',padding:'4px 10px 14px'}},'Si ya lo entregaste y sigue aquí, avisa a tu supervisor para que registre la rendición.')));}
@@ -13898,7 +13898,7 @@ function confirmarCobroDOM(monto){
       +'<div style="background:linear-gradient(180deg,#d4002a,#9e0020);color:#fff;padding:16px"><div style="font-size:20px;font-weight:900;letter-spacing:2px">POR COBRAR</div><div style="font-size:40px;font-weight:900;line-height:1.1">'+txt+'</div></div>'
       +'<div style="padding:14px 16px 6px;font-size:15px;color:#222;font-weight:800">¿Cómo recibiste el pago?</div>'
       +'<div style="display:flex;gap:8px;padding:6px 16px 4px">'+op('efectivo','Efectivo','Me pagó en mano')+op('transferencia','Transferencia','Me mostró el comprobante')+'</div>'
-      +'<div data-dest style="display:none;padding:8px 16px 0"><div style="font-size:13.5px;color:#222;font-weight:800;margin-bottom:6px">¿A qué cuenta transfirió?</div><div style="display:flex;gap:6px">'+opD('transpgso','TransPgso')+opD('mensajero','Mi cuenta')+opD('cliente','Del cliente')+'</div></div>'
+      +'<div data-dest style="display:none;padding:8px 16px 0"><div style="font-size:13.5px;color:#222;font-weight:800;margin-bottom:6px">¿A qué cuenta transfirió?</div><div style="display:flex;gap:6px">'+opD('transpgso','TransPgso')+opD('mensajero','Mi cuenta')+opD('cliente','Del cliente')+'</div><div style="font-size:12px;color:#7a5a00;font-weight:700;margin-top:8px;line-height:1.35">Sea cual sea la cuenta, este cobro queda a tu cargo hasta que se lo rindas a Yohana con el comprobante.</div></div>'
       +'<div data-aviso style="font-size:12px;color:#b00020;font-weight:700;min-height:18px;padding:4px 16px 0"></div>'
       +'<div style="display:flex;flex-direction:column;gap:8px;padding:6px 16px 16px"><button data-x="si" style="padding:14px;border:none;border-radius:12px;background:#9aa39a;color:#fff;font-size:15px;font-weight:800;font-family:inherit">Confirmar cobro de '+txt+'</button>'
       +'<button data-x="no" style="padding:12px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#b00020;font-size:14px;font-weight:700;font-family:inherit">No he cobrado</button></div></div>';
