@@ -47,7 +47,10 @@ function filaEnvio(x,mostrarLiq){var k=est(x);
     h('div',{className:'cc-x',style:{fontSize:12,color:C.sub,fontWeight:700}},x.forma?tit(x.forma):''),
     h('div',null,chip(k),mostrarLiq&&x.liq_numero&&(k==='pagado'||k==='directo')?h('div',{style:{fontSize:11,color:C.dim,fontWeight:700,marginTop:3}},x.liq_numero):null),
     h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,textAlign:'right',color:k==='devuelto'?C.dim:C.txt,textDecoration:k==='devuelto'?'line-through':'none'}},money(val(x))),
-    evidencias(x));}
+    // 20-12-2026: los comprobantes de cobro del destinatario no se muestran al cliente (confundían); se ofrece su liquidación
+    x.liq_numero&&(k==='pagado'||k==='directo'||k==='debemos')?boton('Liquidación',function(){verLiquidacion(x.liq_numero);},null,{padding:'6px 10px',fontSize:11.5}):h('span',null));}
+function cabeceraEnvios(){var e={fontSize:10.5,fontWeight:900,letterSpacing:1,textTransform:'uppercase',color:C.oro};
+  return h('div',{className:'cc-fila',style:{padding:'2px 12px 6px'}},h('div',{style:e},'Destinatario · código · fecha'),h('div',{className:'cc-x',style:e},'Cómo pagó'),h('div',{className:'cc-x',style:e},'Estado del dinero'),h('div',{className:'cc-x',style:Object.assign({},e,{textAlign:'right'})},'Monto cobrado'),h('div',{className:'cc-x',style:Object.assign({},e,{textAlign:'right'})},'Documento'));}
 
 function CobrosCliente(props){
   var _p=useState('mes'),per=_p[0],setPer=_p[1];var _d=useState(null),d=_d[0],setD=_d[1];
@@ -121,13 +124,13 @@ function CobrosCliente(props){
             h('div',{style:{minWidth:0}},h('div',{style:{fontWeight:900,fontSize:13.5}},soloDir?'Tus destinatarios te pagaron directo':'Transferencia recibida'),
               h('div',{style:{fontSize:12,color:C.sub,fontWeight:700}},l.numero+' · '+l.n+' envío'+(l.n===1?'':'s')+(+l.directo_cliente&&!soloDir?' · '+money(l.directo_cliente)+' te pagaron directo':'')+(l.pagada_ref?' · '+l.pagada_ref:''))),
             h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,lineHeight:1,color:C.verde}},money(soloDir?l.directo_cliente:l.a_transferir)),h('div',{style:{fontSize:11,fontWeight:800,color:C.verde}},soloDir?'sin transferencia':'transferido')),
-            h('div',{className:'cc-lb',style:{display:'flex',gap:6,justifyContent:'flex-end'}},boton(abierto?'Ocultar':'Ver envíos',function(){setAb(function(o){var n=Object.assign({},o);n[l.numero]=!o[l.numero];return n;});}),boton('Ver liquidación',function(){verLiquidacion(l.numero);},'prim'))),
+            h('div',{className:'cc-lb',style:{display:'flex',gap:6,justifyContent:'flex-end'}},boton(abierto?'Ocultar':'Ver envíos',function(){setAb(function(o){var n=Object.assign({},o);n[l.numero]=!o[l.numero];return n;});}),comps.length?boton('Comprobante'+(comps.length>1?'s':''),function(){abrirArchivos(comps);}):null,boton('Ver liquidación',function(){verLiquidacion(l.numero);},'prim'))),
           abierto&&h('div',{style:{display:'flex',flexDirection:'column',gap:4,marginTop:10}},ev.length?ev.map(function(x){return filaEnvio(x,false);}):h('div',{style:{fontSize:12,color:C.sub}},'Los envíos de esta liquidación son de otro período. Cambia el período arriba para verlos.')));}))),
     // 4. Detalle
     d&&!d.err&&h('div',{id:'cc-detalle',style:C.caja},
       titulo('Todos tus envíos por cobrar',null,h('input',{value:q,onChange:function(e){setQ(e.target.value);},placeholder:'Buscar código o destinatario',style:{padding:'9px 12px',borderRadius:11,border:'1px solid rgba(43,46,32,.16)',fontSize:13,fontFamily:'inherit',minWidth:220}})),
       h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:12}},tabs.map(function(t){var on=filtro===t[0];return h('button',{key:t[0],type:'button',onClick:function(){setFiltro(t[0]);},style:{padding:'7px 12px',borderRadius:999,border:'1px solid '+(on?'#3A3D2E':'rgba(43,46,32,.14)'),background:on?'#3A3D2E':'#fff',color:on?'#f7dd8c':C.sub,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},t[1]+' · '+t[2]);})),
       lista.length===0?h('div',{style:{color:C.sub,fontWeight:700,padding:'10px 0'}},E.length?'No hay envíos en esta pestaña.':'No tienes envíos por cobrar en este período.'):
-      h('div',{style:{display:'flex',flexDirection:'column',gap:5}},lista.map(function(x){return filaEnvio(x,true);}))));}
+      h('div',{style:{display:'flex',flexDirection:'column',gap:5}},cabeceraEnvios(),lista.map(function(x){return filaEnvio(x,true);}))));}
 window.CobrosCliente=CobrosCliente;
 })();
