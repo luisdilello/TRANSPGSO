@@ -34,6 +34,12 @@ async function abrirArchivos(lista){var w=window.open('','_blank');
       +urls.map(function(u){var img=/^image\//.test(u.mime)||/\.(jpe?g|png|webp)$/i.test(u.nombre);return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.06)"><div style="font-weight:700;margin-bottom:8px">'+(u.titulo?u.titulo+' · ':'')+u.nombre.replace(/</g,'&lt;')+'</div>'+(img?'<img src="'+u.url+'" style="max-width:100%;border-radius:8px">':'<a href="'+u.url+'" target="_blank">Abrir documento</a>')+'</div>';}).join('')+'</body>';
     if(w){w.document.open();w.document.write(html);w.document.close();}}
   catch(e){if(w)w.close();alert('No se pudo abrir el comprobante.');}}
+// 20-12-2026: el cliente ve su liquidación completa (mismo documento que emite TransPgso, con los comprobantes en el anexo)
+async function verLiquidacion(numero){var w=window.open('','_blank');if(w){try{w.document.write('<p style="font-family:sans-serif;padding:30px;color:#555">Preparando liquidación…</p>');}catch(e){}}
+  try{if(!window.__actaCobro)await loadScriptOnce('por-cobrar','modules/por-cobrar.js');
+    var r=await db.rpc('mi_liquidacion_cliente',{p_numero:numero});if(r.error||!r.data)throw r.error||new Error('sin datos');
+    await window.__actaCobro.ver('liq',r.data,w);}
+  catch(e){if(w)w.close();alert('No se pudo abrir la liquidación. Intenta de nuevo en un momento.');}}
 function evidencias(x){var ev=x.evidencias||[];return ev.length?boton('Comprobante'+(ev.length>1?'s ('+ev.length+')':''),function(){abrirArchivos(ev.map(function(e){return Object.assign({},e,{_titulo:(e.tipo==='pago'?'Pago':'Cobro')+' · '+x.codigo});}));},null,{padding:'6px 10px',fontSize:11.5}):h('span',null);}
 function filaEnvio(x,mostrarLiq){var k=est(x);
   return h('div',{key:x.codigo,className:'cc-fila',style:{padding:'10px 12px',borderRadius:12,background:C.fila}},
@@ -115,7 +121,7 @@ function CobrosCliente(props){
             h('div',{style:{minWidth:0}},h('div',{style:{fontWeight:900,fontSize:13.5}},soloDir?'Tus destinatarios te pagaron directo':'Transferencia recibida'),
               h('div',{style:{fontSize:12,color:C.sub,fontWeight:700}},l.numero+' · '+l.n+' envío'+(l.n===1?'':'s')+(+l.directo_cliente&&!soloDir?' · '+money(l.directo_cliente)+' te pagaron directo':'')+(l.pagada_ref?' · '+l.pagada_ref:''))),
             h('div',{style:{textAlign:'right'}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,lineHeight:1,color:C.verde}},money(soloDir?l.directo_cliente:l.a_transferir)),h('div',{style:{fontSize:11,fontWeight:800,color:C.verde}},soloDir?'sin transferencia':'transferido')),
-            h('div',{className:'cc-lb',style:{display:'flex',gap:6,justifyContent:'flex-end'}},boton(abierto?'Ocultar':'Ver envíos',function(){setAb(function(o){var n=Object.assign({},o);n[l.numero]=!o[l.numero];return n;});}),comps.length?boton('Comprobante'+(comps.length>1?'s':''),function(){abrirArchivos(comps);},'prim'):null)),
+            h('div',{className:'cc-lb',style:{display:'flex',gap:6,justifyContent:'flex-end'}},boton(abierto?'Ocultar':'Ver envíos',function(){setAb(function(o){var n=Object.assign({},o);n[l.numero]=!o[l.numero];return n;});}),boton('Ver liquidación',function(){verLiquidacion(l.numero);},'prim'))),
           abierto&&h('div',{style:{display:'flex',flexDirection:'column',gap:4,marginTop:10}},ev.length?ev.map(function(x){return filaEnvio(x,false);}):h('div',{style:{fontSize:12,color:C.sub}},'Los envíos de esta liquidación son de otro período. Cambia el período arriba para verlos.')));}))),
     // 4. Detalle
     d&&!d.err&&h('div',{id:'cc-detalle',style:C.caja},

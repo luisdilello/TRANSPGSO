@@ -910,4 +910,6 @@ function PorCobrar(props){
   return h('div',{style:{color:K.txt}},cabecera,cuerpo,modal&&h(ModalComprobantes,{key:modal.a.id+modal.tipo,m:modal,toast:toast,onClose:function(){setModal(null);},onCambio:cargar}),modalEv&&h(ModalEvidencia,{key:modalEv.codigo,codigo:modalEv.codigo,info:modalEv.info,tipo:tab==='liquidar'?'pago':'cobro',toast:toast,onClose:function(){setModalEv(null);},onCambio:function(){var cs=(pend||[]).map(function(x){return x.codigo;});cargarEvidencias(cs).then(setEvi).catch(function(){});cargarNotas(cs).then(setNts).catch(function(){});}}));
 }
 window.PorCobrar=PorCobrar;
+// 20-12-2026: el portal del cliente abre la liquidación completa con este mismo formato
+window.__actaCobro={ver:verActa};
 })();
