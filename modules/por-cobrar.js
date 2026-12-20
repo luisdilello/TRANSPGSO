@@ -194,11 +194,21 @@ var CSS='.pc-md{display:grid;grid-template-columns:minmax(250px,320px) 1fr;gap:1
 
 // 19-12-2026: si el acta tiene varios paquetes, cada comprobante se asigna al paquete que corresponde
 // (antes quedaba en todos y un pantallazo de $7.990 aparecía en el paquete de $15.990).
-function SelectorArchivos(p){var ref=React.useRef(null);var L=p.archivos||[];var P=(p.paquetes||[]).filter(function(x){return x&&x.codigo;});var _rf=useState(0),_rr=_rf[1];
+// 19-12-2026: también se puede pegar el comprobante copiado (Ctrl+V o botón Pegar), sin descargarlo.
+var __pegaPila=[];
+function archivosDePortapapeles(items){var out=[];for(var i=0;i<(items||[]).length;i++){var it=items[i];if(it.kind==='file'){var f=it.getAsFile();if(f&&/^image\/|pdf/.test(f.type)){var ext=(f.type.split('/')[1]||'png').replace('jpeg','jpg');out.push(new File([f],'comprobante_pegado_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'_'+i+'.'+ext,{type:f.type}));}}}return out;}
+if(!window.__pegaPCInst){window.__pegaPCInst=true;document.addEventListener('paste',function(e){if(!__pegaPila.length)return;var fs=archivosDePortapapeles(e.clipboardData&&e.clipboardData.items);if(!fs.length)return;e.preventDefault();__pegaPila[__pegaPila.length-1].current(fs);});}
+function SelectorArchivos(p){var ref=React.useRef(null);var L=p.archivos||[];
+  var agregarRef=React.useRef(null);agregarRef.current=function(fs){p.setArchivos((p.archivos||[]).concat(fs));};
+  React.useEffect(function(){__pegaPila.push(agregarRef);return function(){var i=__pegaPila.indexOf(agregarRef);if(i>=0)__pegaPila.splice(i,1);};},[]);
+  function pegarBoton(){if(!(navigator.clipboard&&navigator.clipboard.read)){alert('Usa Ctrl+V para pegar la imagen copiada.');return;}
+    navigator.clipboard.read().then(function(its){var ps=[];its.forEach(function(it){var t=(it.types||[]).filter(function(x){return /^image\//.test(x)||/pdf/.test(x);})[0];if(t)ps.push(it.getType(t).then(function(b){var ext=(t.split('/')[1]||'png').replace('jpeg','jpg');return new File([b],'comprobante_pegado_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext,{type:t});}));});
+      if(!ps.length){alert('No hay una imagen copiada. Copia el comprobante y vuelve a intentar.');return;}Promise.all(ps).then(function(fs){agregarRef.current(fs);});},function(){alert('El navegador no dio permiso para leer lo copiado. Haz clic aquí y presiona Ctrl+V.');});}var P=(p.paquetes||[]).filter(function(x){return x&&x.codigo;});var _rf=useState(0),_rr=_rf[1];
   return h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:6}},
     h('input',{ref:ref,type:'file',multiple:true,accept:'image/*,application/pdf',style:{display:'none'},onChange:function(e){var f=[].slice.call(e.target.files||[]);p.setArchivos(L.concat(f));e.target.value='';}}),
     boton('Adjuntar comprobante',function(){ref.current&&ref.current.click();}),
-    L.length===0&&h('span',{style:{fontSize:12,color:K.dim,fontWeight:700}},p.texto||'Foto o PDF'),
+    boton('Pegar imagen copiada',pegarBoton),
+    L.length===0&&h('span',{style:{fontSize:12,color:K.dim,fontWeight:700}},(p.texto||'Foto o PDF')+' · o copia la imagen y presiona Ctrl+V'),
     L.map(function(f,i){return h('span',{key:i,style:{display:'inline-flex',alignItems:'center',gap:6,padding:'5px 6px 5px 10px',borderRadius:999,background:'rgba(232,199,102,.12)',border:'1px solid '+K.bdOro,fontSize:12,fontWeight:800,color:K.txt,maxWidth:260}},
       h('span',{style:{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},f.name),
       P.length>1&&h('select',{value:f.__cod||'',title:'Paquete al que corresponde este comprobante',onChange:function(e){f.__cod=e.target.value;_rr(function(n){return n+1;});},style:{fontSize:11.5,fontWeight:800,padding:'3px 5px',borderRadius:7,border:'1px solid '+(f.__cod?K.bdOro:'#ff7a7a'),background:'rgba(0,0,0,.35)',color:f.__cod?K.oro:'#ffb3b3',fontFamily:'inherit',maxWidth:200}},
