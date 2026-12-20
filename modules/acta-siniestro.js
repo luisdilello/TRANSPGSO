@@ -5,7 +5,7 @@
 (function(){
 var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useMemo=React.useMemo;
 var A=window.__app||{};var db=A.db;
-var EMPRESA={nombre:'TransPgso SpA',rut:'78.143.701-8',dir:'Exposición 902, Santiago Centro',correo:'contacto@transpgso.cl',fono:'+56 9 4211 2940',web:'www.transpgso.cl'};
+var EMPRESA={nombre:'TransPgso SpA',rut:'78.143.701-8',dir:'Exposición 1170, Santiago Centro',correo:'contacto@transpgso.cl',fono:'+56 9 4211 2940',web:'www.transpgso.cl'};
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function dmy(s){if(!s)return '—';var p=String(s).slice(0,10).split('-');return p[2]+'-'+p[1]+'-'+p[0];}

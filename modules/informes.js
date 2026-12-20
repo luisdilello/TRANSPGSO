@@ -72,7 +72,7 @@ function tablaHTML(columnas,filas,filaTotal,compacta){
   return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+'<tr>'+columnas.map(th).join('')+'</tr>'+trs+'</table></div>';
 }
 function piePaginaHTML(texto){
-  return '<div style="font-size:10px;color:#999;text-align:center;padding:10px 16px 24px;line-height:1.6">TransPgso SpA · RUT 78.143.701-8 · Exposición 902, Santiago · contacto@transpgso.cl'+(texto?'<br/>'+texto:'')+'</div>';
+  return '<div style="font-size:10px;color:#999;text-align:center;padding:10px 16px 24px;line-height:1.6">TransPgso SpA · RUT 78.143.701-8 · Exposición 1170, Santiago · contacto@transpgso.cl'+(texto?'<br/>'+texto:'')+'</div>';
 }
 function abrirVentanaHTML(ventana,html){
   var w=ventana||window.open('','_blank');
