@@ -407,8 +407,12 @@ function estiloBaseHTML(titulo){
   return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5"/><meta name="theme-color" content="#C8A84B"/><title>'+escHTML(titulo)+'</title><style>*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}body{font-family:"DM Sans",system-ui,sans-serif;background:#F9F6EE;color:#444}</style></head><body>';
 }
 function headerReciboHTML(subtitulo,badge){
-  return '<div style="background:#fff;border-bottom:3px solid #C8A84B;padding:14px 16px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(168,132,48,.15)"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="display:flex;align-items:center;gap:10px"><img src="'+LOGO_B64+'" style="height:42px;width:auto;object-fit:contain"/><div><div style="font-weight:900;font-size:16px;color:#A0842A">TransPgso SpA</div><div style="font-size:10px;color:#888;letter-spacing:1.5px;text-transform:uppercase">'+escHTML(subtitulo)+'</div></div></div>'+(badge?'<span style="background:#FDF8EC;border:1.5px solid #C8A84B;color:#A0842A;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap">'+escHTML(badge)+'</span>':'')+'</div></div>';
+  // 20-12-2026: encabezado de marca común (cabeceraPGSO en index.html)
+  var tipo=escHTML(subtitulo).replace(/ · /g,'<br>');
+  if(window.cabeceraPGSO)return '<div class="encabezado" style="max-width:980px;margin:0 auto;padding:16px 16px 0">'+window.cabeceraPGSO({tipo:tipo,numero:badge?escHTML(badge):'',fecha:window.fechaLargaPGSO?window.fechaLargaPGSO():'',logo:LOGO_B64})+'</div>';
+  return '<div style="padding:14px 16px;font-weight:900;color:#A0842A">TransPgso SpA · '+escHTML(subtitulo)+'</div>';
 }
+
 function tarjetaHTML(tituloSeccion,icono,contenidoHTML){
   return '<div style="background:#fff;border-radius:14px;border:1.5px solid #EDE3C8;box-shadow:0 2px 12px rgba(168,132,48,.09);overflow:hidden;margin-bottom:16px"><div style="background:linear-gradient(135deg,#FDF8EC,#F5F0E0);padding:12px 18px;border-bottom:2px solid #C8A84B;display:flex;align-items:center;gap:8px"><span style="width:3px;height:16px;background:#C8A84B;border-radius:2px;flex-shrink:0;display:block"></span><span style="font-weight:700;font-size:14px;color:#A0842A">'+icono+' '+escHTML(tituloSeccion)+'</span></div><div style="padding:16px">'+contenidoHTML+'</div></div>';
 }

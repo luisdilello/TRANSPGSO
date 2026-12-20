@@ -1111,7 +1111,7 @@ tbody td{padding:8px 10px;border-bottom:1px solid #f0e8d0;font-size:12px;vertica
 .aviso{background:#fff;border:1px solid #e2d6ae;border-radius:10px;padding:16px 18px;font-size:12px;line-height:1.65;color:#3a3d2e;}
 .aviso b{color:#2b2e20;}
 @media print{body{padding:14px;background:#fff;}}</style></head><body>
-<div class="hdr"><div class="brand">TRANSPGSO</div><div class="sub">Aviso de reagenda de entregas · Cliente: <b>${cliente}</b> · ${fechaReporte}</div></div>
+${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Aviso de<br>reagenda',numero:fechaReporte,extra:'Cliente: '+cliente}):''}
 <table><thead><tr><th>Código</th><th>Destinatario</th><th>Dirección</th><th>Última reagenda</th><th>Situación</th><th>Motivo</th></tr></thead><tbody>${filas}</tbody></table>
 ${AVISO_POLITICA_REINTENTOS}
 </body></html>`;
@@ -1185,7 +1185,7 @@ thead th{color:#C8A84B;padding:8px 10px;font-size:10px;letter-spacing:1px;text-t
 tbody td{padding:8px 10px;border-bottom:1px solid #f0e8d0;font-size:12px;vertical-align:top;}
 .resumen{font-size:12px;color:#3a3d2e;margin-bottom:16px;}
 @media print{body{padding:14px;background:#fff;}}</style></head><body>
-<div class="hdr"><div class="brand">TRANSPGSO</div><div class="sub">Informe de piezas no entregadas · ${fechaReporte} ${horaReporte}</div></div>
+${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Piezas no<br>entregadas',numero:fechaReporte+' '+horaReporte}):''}
 <div class="resumen"><b>${items.length}</b> pieza${items.length>1?'s':''} sin entregar al momento de generar este informe.</div>
 <table><thead><tr><th>Código</th><th>Cliente</th><th>Destinatario</th><th>Teléfono</th><th>Dirección</th><th>Mensajero</th><th>Fecha Recepción</th><th>Situación</th><th>Motivo</th></tr></thead><tbody>${filas}</tbody></table>
 </body></html>`;
@@ -2071,9 +2071,7 @@ sincronizando?/*#__PURE__*/React.createElement("div",{className:'ge-cards',style
               thead th{color:#C8A84B;padding:7px 8px;font-size:9px;letter-spacing:1px;text-transform:uppercase;}
               tbody td{padding:6px 8px;border-bottom:1px solid #f0e8d0;font-size:10px;}
               @media print{body{padding:14px;background:#fff;}}</style></head><body>
-              <div class="hdr"><div class="logo"><img src="${logoSrc}" onerror="this.style.display='none'"/>
-              <div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">LISTADO DE ENVÍOS</div></div></div>
-              <div style="text-align:right;font-size:11px"><strong>${filtrados.length}</strong> envíos · ${new Date().toLocaleDateString('es-CL')}</div></div>
+              ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Listado<br>de envíos',numero:filtrados.length+' envíos',fecha:window.fechaLargaPGSO?window.fechaLargaPGSO():''}):''}
               <table><thead><tr><th>#</th><th>Código</th><th>Cliente</th><th>Destinatario</th><th>Dirección</th><th>Comuna</th><th>Mensajero</th><th>Estado</th><th>Monto</th></tr></thead>
               <tbody>${filas}</tbody></table>
               <script>window.onload=()=>{window.print()}<\/script></body></html>`);win.document.close();},onExcel:async()=>{const headers=['#','Código','Cliente','Destinatario','Teléfono','Dirección','Comuna','Mensajero','Estado','Monto por cobrar','Fecha Recepción','Fecha Entrega','Colecta','Nota'];

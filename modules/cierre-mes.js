@@ -136,12 +136,7 @@ useEffect(()=>{
       .utilidad-box{background:#2b2e20;color:#C8A84B;border-radius:10px;padding:20px;text-align:center;margin-top:20px;}
       @media print{body{padding:16px;background:#fff;}}
     </style></head><body>
-    <div class="header">
-      <div class="logo"><img src="${logoSrc}" onerror="this.style.display='none'"/>
-        <div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">DASHBOARD FINANCIERO</div></div>
-      </div>
-      <div style="text-align:right"><div style="font-size:14px;font-weight:700">Mes: ${mes}</div></div>
-    </div>
+    ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Dashboard<br>financiero',numero:'Mes '+mes,fecha:window.fechaLargaPGSO?window.fechaLargaPGSO():''}):''}
     <div class="kpi-grid">
       <div class="kpi"><div class="kpi-val" style="color:#1a6b3a">${fmtCLP(ingresoNeto)}</div><div class="kpi-label">Ingreso Neto Real</div></div>
       <div class="kpi"><div class="kpi-val" style="color:#b03030">${fmtCLP(totalGastosFijos+totalGastosVar)}</div><div class="kpi-label">Total Gastos</div></div>
@@ -196,9 +191,7 @@ useEffect(()=>{
               table{width:100%;border-collapse:collapse;}thead tr{background:#2b2e20;}thead th{color:#C8A84B;padding:7px 8px;font-size:9px;letter-spacing:1px;text-transform:uppercase;}
               tbody td{padding:6px 8px;border-bottom:1px solid #f0e8d0;}tfoot tr{background:#2b2e20;}tfoot td{color:#C8A84B;padding:7px 8px;font-weight:700;}
               @media print{body{padding:14px;background:#fff;}}</style></head><body>
-              <div class="hdr"><div class="logo"><img src="${logoSrc}" onerror="this.style.display='none'"/>
-              <div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">LIQUIDACIÓN MENSUAL — ${mes}</div></div></div>
-              <div style="text-align:right;font-size:11px;color:#4a4d3a">Generado: ${new Date().toLocaleString('es-CL')}</div></div>
+              ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Liquidación<br>mensual',numero:'Mes '+mes,extra:'Generado: '+new Date().toLocaleString('es-CL')}):''}
               <table><thead><tr><th>Cliente</th><th>Normal</th><th>Grande</th><th>+18kg</th><th>Colina</th><th>P.Hurtado</th><th>Extra $</th><th>Retiros $</th><th>Bruto</th><th>IVA</th><th>Neto</th></tr></thead>
               <tbody>${filas}</tbody>
               <tfoot><tr><td>TOTALES</td><td colspan="7"></td><td style="text-align:right">$${Math.round(totLiq.bruto).toLocaleString('es-CL')}</td><td style="text-align:right">$${Math.round(totLiq.iva).toLocaleString('es-CL')}</td><td style="text-align:right">$${Math.round(totLiq.neto).toLocaleString('es-CL')}</td></tr></tfoot></table>
@@ -216,9 +209,7 @@ useEffect(()=>{
               table{width:100%;border-collapse:collapse;}thead tr{background:#2b2e20;}thead th{color:#C8A84B;padding:8px 10px;font-size:9px;letter-spacing:1px;text-transform:uppercase;}
               tbody td{padding:7px 10px;border-bottom:1px solid #f0e8d0;}tfoot tr{background:#2b2e20;}tfoot td{color:#C8A84B;padding:8px 10px;font-weight:700;}
               @media print{body{padding:14px;background:#fff;}}</style></head><body>
-              <div class="hdr"><div class="logo"><img src="${logoSrc}" onerror="this.style.display='none'"/>
-              <div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">RESUMEN MENSAJEROS — ${mes}</div></div></div>
-              <div style="text-align:right;font-size:11px;color:#4a4d3a">Generado: ${new Date().toLocaleString('es-CL')}</div></div>
+              ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Resumen<br>mensajeros',numero:'Mes '+mes,extra:'Generado: '+new Date().toLocaleString('es-CL')}):''}
               <table><thead><tr><th>#</th><th>Mensajero</th><th>Sem 1</th><th>Sem 2</th><th>Sem 3</th><th>Sem 4</th><th>Total Mes</th></tr></thead>
               <tbody>${filas}</tbody>
               <tfoot><tr><td></td><td>TOTALES</td>${semTots.map(t=>`<td style="text-align:right">$${t.toLocaleString('es-CL')}</td>`).join('')}<td style="text-align:right">$${totalMensajeros.toLocaleString('es-CL')}</td></tr></tfoot></table>

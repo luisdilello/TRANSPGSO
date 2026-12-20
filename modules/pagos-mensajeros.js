@@ -1142,7 +1142,7 @@ function construirHTMLResumenCobros(periodoLabel,resumen,totales){
     +'tfoot td{padding:10px;font-weight:900;border-top:2px solid #C8A84B;background:#FDF8EC;}'
     +'.nota{font-size:11px;color:#7a7d6a;line-height:1.6}'
     +'@media print{body{padding:14px;background:#fff;}}</style></head><body>'
-    +'<div class="hdr"><div class="brand">TRANSPGSO</div><div class="sub">Resumen de Cobros a Clientes · '+periodoLabel+'</div></div>'
+    +(window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Resumen de<br>cobros',numero:periodoLabel,fecha:window.fechaLargaPGSO?window.fechaLargaPGSO():''}):'')
     +'<table><thead><tr><th>Cliente</th><th style="text-align:center">Recibidos</th><th style="text-align:center">Entregados</th><th style="text-align:center">Efectividad</th><th style="text-align:right">Neto</th><th style="text-align:right">IVA</th><th style="text-align:right">Total a Cobrar</th></tr></thead><tbody>'+filas+'</tbody>'
     +'<tfoot><tr><td>TOTALES</td><td style="text-align:center">'+totales.total+'</td><td style="text-align:center">'+totales.entregados+'</td><td style="text-align:center">'+efTotal+'</td><td style="text-align:right">'+fmtCLP(totales.montoNeto)+'</td><td style="text-align:right">'+fmtCLP(totales.iva)+'</td><td style="text-align:right">'+fmtCLP(totales.montoTotal)+'</td></tr></tfoot></table>'
     +'<div class="nota">Este resumen es una vista rápida por período: no incluye ajustes manuales, descuentos por siniestro ya aplicados ni cobros de retiro. Para emitir el Recibo de Cobro oficial de un cliente en particular (con esos ajustes incluidos), usa Calendario de Cobros.</div>'
@@ -4002,19 +4002,7 @@ const fmtCLP=n=>`$${Math.round(n).toLocaleString('es-CL')}`;function exportarCom
     </style>
     </head><body>
     <div class="sheet">
-      <div class="topbar"></div>
-      <div class="pad">
-        <div class="header">
-          <div class="logo">
-            <img src="${logoSrc}" onerror="this.style.display='none'"/>
-            <div><div class="brand">TRANSPGSO</div><div class="brand-sub">Last Mile Delivery</div></div>
-          </div>
-          <div style="text-align:right">
-            <div class="titulo">Detalle de Pago</div>
-            <div class="meta">Semana <b>${semana}</b></div>
-            <div class="meta">Pago: <b>${new Date(fechaPago+'T12:00:00').toLocaleDateString('es-CL')}</b></div>
-          </div>
-        </div>
+      <div class="pad">${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Detalle<br>de pago',numero:'Semana '+semana,fecha:'Pago: '+new Date(fechaPago+'T12:00:00').toLocaleDateString('es-CL')}):''}
 
         <div class="mens-row">
           <div>
@@ -4129,25 +4117,7 @@ const fmtCLP=n=>`$${Math.round(n).toLocaleString('es-CL')}`;function exportarCom
 
     </head><body>
 
-    <div class="header">
-
-      <div class="logo">
-
-        <img src="${logoSrc}" onerror="this.style.display='none'"/>
-
-        <div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">RESUMEN SEMANAL DE PAGO</div></div>
-
-      </div>
-
-      <div style="text-align:right">
-
-        <div style="font-size:13px;font-weight:700">Semana: ${semana}</div>
-
-        <div style="font-size:11px;color:#7a7d6a;margin-top:3px">Fecha de pago: ${new Date(fechaPago+'T12:00:00').toLocaleDateString('es-CL')}</div>
-
-      </div>
-
-    </div>
+    ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Resumen<br>semanal de pago',numero:'Semana '+semana,fecha:'Fecha de pago: '+new Date(fechaPago+'T12:00:00').toLocaleDateString('es-CL')}):''}
 
     <div class="kpi-grid">
 
@@ -4343,25 +4313,7 @@ const fmtCLP=n=>`$${Math.round(n).toLocaleString('es-CL')}`;function exportarCom
 
                     @media print{body{padding:14px;background:#fff;}}</style></head><body>
 
-                    <div class="hdr">
-
-                      <div class="logo"><img src="${logoSrc}" onerror="this.style.display='none'"/>
-
-                      <div><div class="brand">TRANSPGSO</div>
-
-                      <div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">${titulos[pagosFiltro].toUpperCase()} — ${semana}</div></div></div>
-
-                      <div style="text-align:right">
-
-                        <div style="font-size:20px;font-weight:900;color:${colores[pagosFiltro]}">${filtrados.length}</div>
-
-                        <div style="font-size:9px;color:#7a7d6a;letter-spacing:1px">MENSAJEROS</div>
-
-                        <div style="font-size:13px;font-weight:700;margin-top:4px;color:#1a6b3a">$${Math.round(totalFiltrado).toLocaleString('es-CL')}</div>
-
-                      </div>
-
-                    </div>
+                    ${window.cabeceraPGSO?window.cabeceraPGSO({tipo:titulos[pagosFiltro],numero:'Semana '+semana,extra:filtrados.length+' mensajeros · $'+Math.round(totalFiltrado).toLocaleString('es-CL')}):''}
 
                     <table><thead><tr><th>#</th><th>Mensajero</th><th>Envíos</th><th>Pago Bruto</th>
 

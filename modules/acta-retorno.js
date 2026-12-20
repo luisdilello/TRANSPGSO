@@ -52,8 +52,7 @@ function htmlActa(d){
   +'</style></head><body>'
   +'<div class="acc"><button onclick="window.print()">Descargar PDF / Imprimir</button><button class="sec" onclick="window.close()">Cerrar</button></div>'
   +'<div class="hoja">'
-  +'<div class="cab"><div class="marca"><img src="'+origen+'/logo.jpg" alt="TransPgso"><div><h1>TRANSPGSO</h1><p>'+esc(EMPRESA.nombre)+' · RUT '+EMPRESA.rut+'<br>'+esc(EMPRESA.dir)+'<br>'+EMPRESA.correo+' · '+EMPRESA.fono+'</p></div></div>'
-  +'<div class="doc"><div class="tipo">Acta de retorno</div><div class="num">N° '+esc(a.numero)+'</div><p>Fecha del retorno: <b>'+largo(a.fecha)+'</b><br>Emitida: '+emitido+'</p></div></div>'
+  +(window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Acta de<br>retorno',numero:'N° '+esc(a.numero),fecha:'Fecha del retorno: '+largo(a.fecha),extra:'Emitida: '+emitido}):'')
   +'<div class="bloque"><h2>Cliente</h2><div class="cli">'+dato('Cliente',c.nombre||a.cliente)+dato('Razón social',c.razon_social)+dato('RUT',c.rut)+dato('Dirección',[c.direccion,tit(c.comuna)].filter(Boolean).join(', '))+dato('Contacto',c.contacto)+dato('Correo',c.correo)+'</div></div>'
   +'<div class="bloque"><h2>Resumen</h2><div class="kpis"><div class="kpi dest"><b>'+F.length+'</b><span>Paquetes devueltos</span></div><div class="kpi"><b>'+nCom+'</b><span>Comunas</span></div><div class="kpi"><b>'+conInt+'</b><span>Con intento de entrega</span></div><div class="kpi"><b style="font-size:16px;line-height:1.15;padding-top:6px">'+esc(motivos[0]?motivos[0][0]:'—')+'</b><span>Motivo principal</span></div></div></div>'
   +(verMot?'<div class="bloque"><h2>Motivos de la devolución</h2><table><thead><tr><th>Motivo</th><th style="text-align:center">Paquetes</th><th>Proporción</th></tr></thead><tbody>'+resumen+'</tbody></table></div>':'')

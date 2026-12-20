@@ -114,11 +114,14 @@ var CSS=''
 +'@page{size:A4;margin:14mm 14mm 16mm 14mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-size:8pt;color:#8a8d7a}}}';
 
 function encabezadoHTML(tipo,folio,fechaDoc){
+  // 20-12-2026: encabezado de marca común (cabeceraPGSO en index.html), versión plana para html2pdf
+  if(window.cabeceraPGSO)return window.cabeceraPGSO({tipo:esc(tipo),numero:folio?t('folio')+' '+esc(folio):'',fecha:t('fecha')+': '+esc(fechaDoc),extra:t('emitido')+': '+esc(ahora()),logo:LOGO,plano:true});
   return '<div class="enc"><div class="marca"><img src="'+LOGO+'"/><div><div class="emp">'+EMPRESA.nombre+'</div>'
     +'<div class="emp-d">RUT '+EMPRESA.rut+' · Last Mile Delivery<br/>'+EMPRESA.dir+'<br/>'+EMPRESA.mail+' · '+EMPRESA.web+'</div></div></div>'
     +'<div class="tipo"><div class="t">'+esc(tipo)+'</div>'+(folio?'<div class="folio">'+t('folio')+' '+esc(folio)+'</div>':'')
     +'<div class="f">'+t('fecha')+': '+esc(fechaDoc)+'<br/>'+t('emitido')+': '+esc(ahora())+'</div></div></div>';
 }
+
 function metaHTML(pares){
   var celdas=pares.map(function(p){return '<td'+(p[2]?' colspan="'+p[2]+'"':'')+'><span class="l">'+esc(p[0])+'</span><span class="v">'+(p[3]?p[1]:esc(p[1]==null||p[1]===''?'—':p[1]))+'</span></td>';});
   var filas=[],fila=[],ancho=0;

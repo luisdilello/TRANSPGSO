@@ -91,8 +91,7 @@ function htmlActa(a,borrador){
   +'</style></head><body>'
   +'<div class="acc"><button onclick="window.print()">Descargar PDF / Imprimir</button><button class="sec" onclick="window.close()">Cerrar</button></div>'
   +'<div class="hoja">'+sello
-  +'<div class="cab"><div class="marca"><img src="'+origen+'/logo.jpg" alt="TransPgso"><div><h1>TRANSPGSO</h1><p>'+esc(EMPRESA.nombre)+' · RUT '+EMPRESA.rut+'<br>'+esc(EMPRESA.dir)+'<br>'+EMPRESA.correo+' · '+EMPRESA.fono+'</p></div></div>'
-  +'<div class="doc"><div class="tipo">Informe de siniestro</div><div class="num">N° '+esc(a.numero||'BORRADOR')+'</div><p>Santiago, '+largo(a.fecha||hoyCL())+'<br>Emitido: '+emitido+'</p></div></div>'
+  +(window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Informe de<br>siniestro',numero:'N° '+esc(a.numero||'BORRADOR'),fecha:'Santiago, '+largo(a.fecha||hoyCL()),extra:'Emitido: '+emitido}):'')
   +'<div class="dest"><span>Dirigido a</span><b>'+esc(a.dirigido_a||'—')+'</b>'+(a.dirigido_cargo?'<i>'+esc(a.dirigido_cargo)+'</i>':'')+'</div>'
   +'<div class="ref"><b>Referencia:</b> informe de siniestro de '+plural(F.length,'pieza')+' · '+esc(nombreSit(a))+'</div>'
   +'<div class="bloque"><h2>1. Datos del siniestro</h2><div class="datos">'+dato('Situación',nombreSit(a))+dato('Fecha del hecho',a.fecha_hecho?largo(a.fecha_hecho):'')+dato('Lugar',a.lugar)+dato('Mensajero a cargo',a.mensajero?tit(a.mensajero):'')+dato('Piezas involucradas',String(F.length))+dato('Valor declarado',hayValor?money(total):'')+'</div></div>'

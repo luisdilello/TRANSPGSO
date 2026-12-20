@@ -892,8 +892,7 @@ function Analitica(){
       +'table{width:100%;border-collapse:collapse;margin-top:10px;}thead tr{background:#2b2e20;}thead th{color:#C8A84B;padding:8px 10px;font-size:9px;letter-spacing:1.2px;text-transform:uppercase;text-align:left;}'
       +'.footer{text-align:center;padding:16px;font-size:10px;color:#888;border-top:2px solid #EDE3C8;margin-top:22px;}'
       +'@media print{body{padding:14px;background:#fff;}}</style></head><body>'
-      +'<div class="hdr"><div class="logo">'+(logoSrc?'<img src="'+logoSrc+'" onerror="this.style.display=\'none\'"/>':'')+'<div><div class="brand">TRANSPGSO</div><div style="font-size:9px;color:#7a7d6a;letter-spacing:2px">REPORTE DE PIEZAS CON ATRASO EN ENTREGA</div></div></div>'
-      +'<span style="background:#FDF8EC;border:1.5px solid #C8A84B;color:#A0842A;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap">'+periodoLabel.toUpperCase()+'</span></div>'
+      +(window.cabeceraPGSO?window.cabeceraPGSO({tipo:'Piezas con<br>atraso',numero:periodoLabel.toUpperCase(),fecha:window.fechaLargaPGSO?window.fechaLargaPGSO():''}):'')
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px">'
       +'<div style="font-size:14px;font-weight:700;color:#2b2e20">Mensajero: '+m.nombre+'</div>'
       +'<div style="font-size:11px;color:#7a7d6a">Generado: '+new Date().toLocaleString('es-CL')+'</div></div>'
