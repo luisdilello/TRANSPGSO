@@ -156,7 +156,7 @@ function excelActa(tipo,a){var ex=A.exportToExcel;if(!ex)return;var F=a.detalle|
 
 // ── UI (v2, 18-11-2026): misma línea visual del sistema (caja oscura oliva/oro), flujo en 3 pasos
 // y vista maestro-detalle: a la izquierda quién debe, a la derecha sus paquetes ya marcados y el cierre.
-var K={txt:'#f1ecda',sub:'rgba(233,228,210,.68)',dim:'rgba(233,228,210,.45)',oro:'#e8c766',fila:'rgba(255,255,255,.045)',filaOn:'rgba(232,199,102,.13)',bd:'rgba(255,255,255,.09)',bdOro:'rgba(200,168,75,.45)',
+var K={txt:'#f1ecda',sub:'rgba(240,235,218,.86)',dim:'rgba(240,235,218,.64)',oro:'#e8c766',fila:'rgba(255,255,255,.045)',filaOn:'rgba(232,199,102,.13)',bd:'rgba(255,255,255,.09)',bdOro:'rgba(200,168,75,.45)',
   rojo:'#ff9b8f',verde:'#8fe0a8',ambar:'#f7c55a',azul:'#9cc6ff',
   caja:{borderRadius:20,background:'radial-gradient(120% 160% at 15% 0%,#3a3f2b 0%,#23271a 50%,#15180f 100%)',border:'1px solid rgba(200,168,75,.35)',boxShadow:'0 18px 38px rgba(20,22,15,.25), inset 0 1px 0 rgba(255,255,255,.07)',color:'#f1ecda',padding:'18px 20px'}};
 var DESTK={mensajero:['En su poder',K.ambar],transpgso:['Transfirió a TransPgso',K.azul],cliente:['Pagó directo al cliente',K.verde]};
@@ -165,8 +165,8 @@ function boton(t,on,tipo,dis,st){var p=tipo==='prim',d=tipo==='peligro';
   return h('button',{type:'button',onClick:on,disabled:!!dis,style:Object.assign({padding:'8px 14px',borderRadius:10,border:'1px solid '+(p?'#f7dd8c':d?'rgba(255,155,143,.45)':'rgba(200,168,75,.45)'),
     background:p?'linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829)':d?'rgba(176,48,48,.15)':'rgba(255,255,255,.06)',color:p?'#1a1d13':d?K.rojo:K.txt,
     fontWeight:800,fontSize:12.5,cursor:dis?'default':'pointer',opacity:dis?.45:1,boxShadow:p?'0 3px 0 #6d531a':'none',whiteSpace:'nowrap',fontFamily:'inherit'},st||{})},t);}
-function eti(t){return h('div',{style:{fontSize:10.5,fontWeight:900,letterSpacing:1.3,textTransform:'uppercase',color:K.oro}},t);}
-function titulo(t,s){return h('div',{style:{marginBottom:10}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:1.3,lineHeight:1}},t),s&&h('div',{style:{fontSize:12,fontWeight:700,color:K.sub,marginTop:3}},s));}
+function eti(t){return h('div',{style:{fontSize:12.5,fontWeight:900,letterSpacing:1.2,textTransform:'uppercase',color:'#f7dd8c'}},t);}
+function titulo(t,s){return h('div',{style:{marginBottom:10}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:27,letterSpacing:1.3,lineHeight:1,color:'#fff'}},t),s&&h('div',{style:{fontSize:13,fontWeight:700,color:K.sub,marginTop:4}},s));}
 function plural(n,s,p){return n+' '+(n===1?s:(p||s+'s'));}
 function iniciales(n){var p=String(n||'').trim().split(/\s+/);return ((p[0]||'')[0]||'')+((p[1]||'')[0]||'');}
 function avatar(n,col){return h('div',{style:{width:38,height:38,borderRadius:12,flex:'0 0 38px',display:'grid',placeItems:'center',fontFamily:'Bebas Neue',fontSize:18,letterSpacing:1,
@@ -694,10 +694,10 @@ function PorCobrar(props){
   // ── Cabecera + los 3 pasos (son también las pestañas) ──
   var paso=function(k,n,t,monto,det,alerta){var on=tab===k;return h('button',{key:k,type:'button',onClick:function(){irTab(k);},style:{textAlign:'left',cursor:'pointer',fontFamily:'inherit',color:K.txt,
       borderRadius:16,padding:'13px 15px',background:on?'linear-gradient(180deg,rgba(232,199,102,.18),rgba(232,199,102,.06))':'rgba(255,255,255,.04)',border:'1px solid '+(on?'#e8c766':K.bd),boxShadow:on?'0 0 0 3px rgba(232,199,102,.12)':'none'}},
-    h('div',{style:{display:'flex',alignItems:'center',gap:9}},h('span',{style:{width:24,height:24,borderRadius:8,display:'grid',placeItems:'center',fontFamily:'Bebas Neue',fontSize:16,background:on?'#e8c766':'rgba(255,255,255,.1)',color:on?'#1a1d13':K.txt}},n),
-      h('span',{style:{fontWeight:900,fontSize:13.5}},t),alerta&&h('span',{style:{marginLeft:'auto'}},alerta)),
+    h('div',{style:{display:'flex',alignItems:'center',gap:9}},h('span',{style:{width:28,height:28,borderRadius:8,display:'grid',placeItems:'center',fontFamily:'Bebas Neue',fontSize:19,background:on?'#e8c766':'rgba(255,255,255,.1)',color:on?'#1a1d13':K.txt}},n),
+      h('span',{style:{fontWeight:900,fontSize:16,color:'#fff'}},t),alerta&&h('span',{style:{marginLeft:'auto'}},alerta)),
     h('div',{style:{fontFamily:'Bebas Neue',fontSize:32,lineHeight:1,marginTop:8,color:on?'#f7dd8c':K.txt}},monto),
-    h('div',{style:{fontSize:12,fontWeight:700,color:K.sub,marginTop:2}},det));};
+    h('div',{style:{fontSize:13,fontWeight:700,color:K.sub,marginTop:3}},det));};
   var cabecera=caja({marginBottom:14},
     h('style',null,CSS),
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:12,flexWrap:'wrap',marginBottom:14}},
@@ -735,7 +735,7 @@ function PorCobrar(props){
           h('div',{style:{textAlign:'right'}},eti('Debe entregar en mano'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:40,lineHeight:1,color:'#f7dd8c'}},money(m.total)),m.trans>0&&h('div',{style:{fontSize:12,fontWeight:800,color:'#7fb2ff',marginTop:2}},'+ '+money(m.trans)+' en transferencias a verificar'))),
         // Paso a: revisar paquetes
         h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,margin:'14px 0 8px'}},
-          h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'A'),h('b',{style:{fontSize:13.5}},'Revisa los paquetes que te entrega'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selI.length+' de '+m.items.length+' marcados')),
+          h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:'#1a1d13',background:'#f7dd8c',borderRadius:7,padding:'2px 9px'}},'A'),h('b',{style:{fontSize:17,color:'#fff',letterSpacing:.2}},'Revisa los paquetes que te entrega'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selI.length+' de '+m.items.length+' marcados')),
           h('button',{type:'button',onClick:function(){var o={};m.items.forEach(function(x){o[x.codigo]=!todos;});setSel(o);},style:{background:'none',border:'none',color:K.oro,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},todos?'Desmarcar todos':'Marcar todos')),
         h('div',{style:{display:'flex',flexDirection:'column',gap:4}},Object.keys(grupos).sort().map(function(g){var dd=diasDesde(g+'T12:00:00');
           return h('div',{key:g},h('div',{style:{fontSize:11,fontWeight:900,letterSpacing:1,color:K.dim,textTransform:'uppercase',margin:'6px 2px 4px'}},'Cobrado el '+dmy(g)+(dd>=1?' · hace '+plural(dd,'día'):' · hoy')),
@@ -747,7 +747,7 @@ function PorCobrar(props){
                 h('div',{className:'pc-x'},sinInf?pill(x.cobro_forma==='transferencia'?'Transferencia sin cuenta':'Forma sin informar',K.ambar,'rgba(247,197,90,.1)'):(x.cobro_cuenta||destinoDe(x))==='transpgso'?pill('Dice: transf. a TransPgso','#7fb2ff','rgba(31,95,168,.18)'):(x.cobro_cuenta||destinoDe(x))==='cliente'?pill('Dice: transf. al cliente','#7fe0a8','rgba(31,107,64,.18)'):pill(formaTxt(x),K.sub)),
                 h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,textAlign:'right'}},money(valor(x))),botonEvi(x.codigo,(evi[x.codigo]||[]).length,function(c){setModalEv({codigo:c,info:tit(x.destinatario||'')+' · '+money(valor(x))});},(nts[x.codigo]||[]).length),botonVer(x.codigo));}));})),
         // Paso b: confirmar monto y forma
-        h('div',{style:{display:'flex',alignItems:'center',gap:8,margin:'18px 0 10px'}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'B'),h('b',{style:{fontSize:13.5}},'Confirma cuánto te entregó y cómo')),
+        h('div',{style:{display:'flex',alignItems:'center',gap:8,margin:'18px 0 10px'}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:'#1a1d13',background:'#f7dd8c',borderRadius:7,padding:'2px 9px'}},'B'),h('b',{style:{fontSize:17,color:'#fff',letterSpacing:.2}},'Confirma cuánto te entregó y cómo')),
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(290px,1fr))',gap:12}},
           h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Monto recibido'),h('input',{value:recibido===''?'':Number(recibido).toLocaleString('es-CL'),placeholder:money(esp),inputMode:'numeric',onChange:function(e){setRecibido(e.target.value.replace(/\D/g,''));},style:Object.assign({},inp,{fontSize:18,fontFamily:'Bebas Neue',letterSpacing:1})}),
             h('span',{style:{fontSize:11.5,color:K.dim,fontWeight:700}},'Déjalo vacío si entregó exacto')),
@@ -787,7 +787,7 @@ function PorCobrar(props){
         h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBottom:12,borderBottom:'1px solid '+K.bd}},avatar(c.cli,'#e8c766'),
           h('div',{style:{flex:1,minWidth:180}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:1.2,lineHeight:1}},c.cli),h('div',{style:{fontSize:12.5,fontWeight:700,color:K.sub,marginTop:3}},plural(c.n,'cobro')+' pendiente'+(c.n>1?'s':'')+' de liquidar')),
           h('div',{style:{textAlign:'right'}},eti('Pendiente total'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:40,lineHeight:1,color:'#f7dd8c'}},money(c.total-c.directo)))),
-        h('div',{style:{display:'flex',alignItems:'center',gap:8,margin:'14px 0 8px'}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'A'),h('b',{style:{fontSize:13.5}},'Elige qué período le pagas')),
+        h('div',{style:{display:'flex',alignItems:'center',gap:8,margin:'14px 0 8px'}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:'#1a1d13',background:'#f7dd8c',borderRadius:7,padding:'2px 9px'}},'A'),h('b',{style:{fontSize:17,color:'#fff',letterSpacing:.2}},'Elige qué período le pagas')),
         h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}},[['semana_ant','Semana pasada'],['semana','Esta semana'],['mes_ant','Mes pasado'],['mes','Este mes']].map(function(o){var on=per===o[0];
             return h('button',{key:o[0],type:'button',onClick:function(){setPer(o[0]);marcarPeriodo(selCli,o[0]);},style:{padding:'9px 13px',borderRadius:10,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit',border:'1px solid '+(on?'#e8c766':'rgba(255,255,255,.14)'),background:on?'rgba(232,199,102,.18)':'rgba(0,0,0,.2)',color:on?'#f7dd8c':K.sub}},o[1]);}),
           h('span',{style:{fontSize:12.5,color:K.sub,fontWeight:700,marginLeft:4}},dmy(rg[0])+' al '+dmy(rg[1]))),
@@ -803,7 +803,7 @@ function PorCobrar(props){
                 h('div',{style:{fontSize:11.5,fontWeight:700,color:K.sub,marginTop:2}},nRev?nRev+' transferencia'+(nRev>1?'s':'')+' sin confirmar en la cartola: no se pueden liquidar hasta subir la cartola o revisarlas en Conciliación.':'Primero sube la cartola: el efectivo se liquida directo y cada transferencia se busca sola en la cartola.')),
               ccPuede()&&boton('Subir cartola / revisar',function(){setTab('conciliar');},nRev?'prim':null)),
             h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,margin:'16px 0 4px',flexWrap:'wrap'}},
-              h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:15,color:'#1a1d13',background:'#e8c766',borderRadius:6,padding:'1px 7px'}},'B'),h('b',{style:{fontSize:13.5}},'Marca los envíos que entran en esta liquidación'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selL.length+' de '+itemsC.length+' marcados')),
+              h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('span',{style:{fontFamily:'Bebas Neue',fontSize:19,color:'#1a1d13',background:'#f7dd8c',borderRadius:7,padding:'2px 9px'}},'B'),h('b',{style:{fontSize:17,color:'#fff',letterSpacing:.2}},'Marca los envíos que entran en esta liquidación'),h('span',{style:{fontSize:12,color:K.sub,fontWeight:700}},selL.length+' de '+itemsC.length+' marcados')),
               h('button',{type:'button',onClick:function(){var o={};itemsC.forEach(function(x){o[x.codigo]=!todosC&&!bloq(x);});setSel(o);},style:{background:'none',border:'none',color:K.oro,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit'}},todosC?'Desmarcar todos':'Marcar todos')),
             h('div',{style:{fontSize:12,color:K.sub,fontWeight:600,marginBottom:10}},'El período de arriba marca solo los envíos de esas fechas. Puedes marcar o desmarcar cualquiera tocándolo.'),
             GR.map(function(g){var its=itemsC.filter(function(x){return dondeDe(x)===g[0];});if(!its.length)return null;var marc=its.filter(function(x){return sel[x.codigo];});var todosG=marc.length===its.length;var lock=g[0]==='men';
