@@ -80,7 +80,7 @@ async function subirComprobantes(tipo,a,files){var last=null;
     var path=TIPO_DB[tipo]+'/'+a.numero+'/'+Date.now()+'_'+i+'_'+limpio;
     var up=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});if(up.error)throw new Error('No se pudo subir '+f.name+': '+up.error.message);
     var r=await db.rpc('comprobante_cobro',{p_tipo:TIPO_DB[tipo],p_id:a.id,p_accion:'agregar',p_item:{path:path,nombre:files[i].name,tipo:f.type,size:f.size}});if(r.error)throw new Error(r.error.message);last=r.data;
-    if(tipo==='ren'){var cods=a.codigos||(a.detalle||[]).map(function(x){return x.codigo;});if(cods.length){var ev=await db.from('evidencias_cobro').insert(cods.map(function(c){return {codigo:c,tipo:'rendicion',path:path,nombre:files[i].name+' · '+a.numero,mime:f.type,size:f.size};}));if(ev.error)throw new Error('El comprobante quedó en el acta, pero no en los paquetes: '+ev.error.message);}}}
+    if(tipo==='ren'){var cods=a.codigos||(a.detalle||[]).map(function(x){return x.codigo;});if(files[i].__cod&&files[i].__cod!=='*'&&cods.indexOf(files[i].__cod)>=0)cods=[files[i].__cod];if(cods.length){var ev=await db.from('evidencias_cobro').insert(cods.map(function(c){return {codigo:c,tipo:'rendicion',path:path,nombre:files[i].name+' · '+a.numero,mime:f.type,size:f.size};}));if(ev.error)throw new Error('El comprobante quedó en el acta, pero no en los paquetes: '+ev.error.message);}}}
   return last;}
 async function urlsComprobantes(a){var L=a.comprobantes||[];if(!L.length)return [];var r=await db.storage.from(BUCKET).createSignedUrls(L.map(function(x){return x.path;}),60*60*24*7);
   return L.map(function(x,i){return Object.assign({},x,{url:(r.data&&r.data[i]&&r.data[i].signedUrl)||''});});}
@@ -190,13 +190,17 @@ var CSS='.pc-md{display:grid;grid-template-columns:minmax(250px,320px) 1fr;gap:1
   +'@media (max-width:900px){.pc-md{grid-template-columns:1fr}.cc-fila{grid-template-columns:1fr!important}.pc-pasos{grid-template-columns:1fr}.pc-fila{grid-template-columns:24px 1fr auto auto auto}.pc-fila .pc-x{display:none}.pc-fila2{grid-template-columns:24px 1fr 80px auto 52px}.pc-fila2 .pc-x{display:none}}@media (min-width:901px) and (max-width:1350px){.pc-fila2{grid-template-columns:24px minmax(120px,1fr) minmax(100px,1fr) 84px 84px 130px 84px 190px 120px 48px;gap:8px}}'
   +'.pc-it{transition:background .12s}.pc-it:hover{background:rgba(255,255,255,.07)!important}.pc-seg button{flex:1}';
 
-function SelectorArchivos(p){var ref=React.useRef(null);var L=p.archivos||[];
+// 19-12-2026: si el acta tiene varios paquetes, cada comprobante se asigna al paquete que corresponde
+// (antes quedaba en todos y un pantallazo de $7.990 aparecía en el paquete de $15.990).
+function SelectorArchivos(p){var ref=React.useRef(null);var L=p.archivos||[];var P=(p.paquetes||[]).filter(function(x){return x&&x.codigo;});var _rf=useState(0),_rr=_rf[1];
   return h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:6}},
     h('input',{ref:ref,type:'file',multiple:true,accept:'image/*,application/pdf',style:{display:'none'},onChange:function(e){var f=[].slice.call(e.target.files||[]);p.setArchivos(L.concat(f));e.target.value='';}}),
     boton('Adjuntar comprobante',function(){ref.current&&ref.current.click();}),
     L.length===0&&h('span',{style:{fontSize:12,color:K.dim,fontWeight:700}},p.texto||'Foto o PDF'),
     L.map(function(f,i){return h('span',{key:i,style:{display:'inline-flex',alignItems:'center',gap:6,padding:'5px 6px 5px 10px',borderRadius:999,background:'rgba(232,199,102,.12)',border:'1px solid '+K.bdOro,fontSize:12,fontWeight:800,color:K.txt,maxWidth:260}},
       h('span',{style:{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},f.name),
+      P.length>1&&h('select',{value:f.__cod||'',title:'Paquete al que corresponde este comprobante',onChange:function(e){f.__cod=e.target.value;_rr(function(n){return n+1;});},style:{fontSize:11.5,fontWeight:800,padding:'3px 5px',borderRadius:7,border:'1px solid '+(f.__cod?K.bdOro:'#ff7a7a'),background:'rgba(0,0,0,.35)',color:f.__cod?K.oro:'#ffb3b3',fontFamily:'inherit',maxWidth:200}},
+        h('option',{value:''},'¿De qué paquete?'),h('option',{value:'*'},'Todos los paquetes'),P.map(function(x){return h('option',{key:x.codigo,value:x.codigo},x.codigo+(x.monto!=null?' · $'+Math.round(+x.monto).toLocaleString('es-CL'):''));})),
       h('button',{type:'button',onClick:function(){p.setArchivos(L.filter(function(_,j){return j!==i;}));},style:{border:'none',background:'rgba(255,255,255,.1)',color:K.txt,borderRadius:999,width:20,height:20,cursor:'pointer',fontWeight:900,lineHeight:1}},'×'));}));}
 function ModalComprobantes(p){var m=p.m,a=m.a,liq=m.tipo==='liq';var toast=p.toast;
   var _c=useState(null),comp=_c[0],setComp=_c[1];var _f=useState([]),arch=_f[0],setArch=_f[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];
@@ -226,7 +230,7 @@ function ModalComprobantes(p){var m=p.m,a=m.a,liq=m.tipo==='liq';var toast=p.toa
         h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Fecha de la transferencia'),h('input',{type:'date',value:fecha,onChange:function(e){setFecha(e.target.value);},style:Object.assign({},inp,{colorScheme:'dark'})})),
         h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('N° de operación'),h('input',{value:refe,onChange:function(e){setRefe(e.target.value);},placeholder:'Ej: 004512339',style:inp}))),
       eti(pagando?'Comprobante de la transferencia (o el N° de operación)':'Adjuntar nuevos'),
-      h(SelectorArchivos,{archivos:arch,setArchivos:setArch,texto:'Foto o PDF del comprobante'}),
+      h(SelectorArchivos,{archivos:arch,setArchivos:setArch,paquetes:m.tipo==='ren'?(a.detalle||[]).map(function(x){return {codigo:x.codigo,monto:x.monto!=null?x.monto:x.cobro_monto};}):null,texto:'Foto o PDF del comprobante'}),
       h('div',{style:{marginTop:16}},eti('En el acta'+(comp&&comp.length?' ('+comp.length+')':'')),
         comp==null?h('div',{style:{color:K.sub,fontWeight:700,marginTop:8}},'Cargando…'):comp.length===0?h('div',{style:{color:K.dim,fontWeight:700,marginTop:8,fontSize:13}},'Aún no hay comprobantes en esta acta.'):
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))',gap:10,marginTop:8}},comp.map(function(c){var img=/^image\//.test(c.tipo||'');
@@ -606,23 +610,29 @@ function PorCobrar(props){
   var verifPago=useMemo(function(){var res={};var renById={};(rens||[]).forEach(function(r){renById[r.id]=r;});
     var its=[];(rens||[]).forEach(function(r){var tr=/transferencia a transpgso/i.test(r.forma_recibo||'');if(!tr){res['ren:'+r.id]={st:/descuento/i.test(r.forma_recibo||'')?'desc':'efe',forma:r.forma_recibo||'Efectivo'};return;}
       its.push({ref:'ren:'+r.id,monto:+r.monto_recibido||0,fecha:String(r.fecha||r.created_at||'').slice(0,10)});});
-    porLiquidar.forEach(function(x){if(!x.rendicion_id&&destinoDe(x)==='transpgso'){var f=x.cobro_at?new Date(x.cobro_at).toLocaleDateString('en-CA',{timeZone:'America/Santiago'}):String(x.fecha||'').slice(0,10);its.push({ref:'env:'+x.codigo,monto:valor(x),fecha:f});}});
+    porLiquidar.forEach(function(x){if(destinoDe(x)==='transpgso'){var f=x.cobro_at?new Date(x.cobro_at).toLocaleDateString('en-CA',{timeZone:'America/Santiago'}):String(x.fecha||'').slice(0,10);its.push({ref:'env:'+x.codigo,monto:valor(x),fecha:f});}});
     its.sort(function(a,b){return a.fecha<b.fecha?-1:1;});var usados={};
     its.forEach(function(it){var m=manC[it.ref];if(m){if(m.mov_id)usados[m.mov_id]=1;(m.mov_ids||[]).forEach(function(i){usados[i]=1;});}});
     its.forEach(function(it){var m=manC[it.ref];if(m&&(m.verificado||m.mov_id||(m.mov_ids||[]).length)){res[it.ref]={st:'ok',forma:'Transferencia'};return;}
       if(!(it.monto>0)){res[it.ref]={st:'ok',forma:'Transferencia'};return;}
       var mejor=null,md=1e9;(banco||[]).forEach(function(b){if(usados[b.id]||Math.abs(+b.monto-it.monto)>1)return;var d=(new Date(b.fecha)-new Date(it.fecha))/864e5;if(d<-3||d>7)return;if(Math.abs(d)<md){md=Math.abs(d);mejor=b;}});
       if(mejor){usados[mejor.id]=1;res[it.ref]={st:'ok',forma:'Transferencia'};return;}
+      // 19-12-2026: el mensajero pudo pagar una rendición con varias transferencias (una por paquete):
+      // se busca una combinación de 2 a 4 movimientos de la cartola que sume el total.
+      var cand=(banco||[]).filter(function(b){if(usados[b.id]||!(+b.monto>0)||+b.monto>it.monto+1)return false;var d=(new Date(b.fecha)-new Date(it.fecha))/864e5;return d>=-3&&d<=7;}).slice(0,40);
+      var combo=null;(function busca(ini,acc,suma){if(combo||acc.length>4)return;if(acc.length>=2&&Math.abs(suma-it.monto)<=1){combo=acc.slice();return;}
+        for(var j=ini;j<cand.length&&!combo;j++){var ns=suma+(+cand[j].monto);if(ns>it.monto+1)continue;acc.push(cand[j]);busca(j+1,acc,ns);acc.pop();}})(0,[],0);
+      if(combo){combo.forEach(function(b){usados[b.id]=1;});res[it.ref]={st:'ok',forma:'Transferencia ('+combo.length+' movimientos)'};return;}
       var lim=new Date(new Date(it.fecha+'T12:00:00').getTime()+3*864e5).toISOString().slice(0,10);
       res[it.ref]={st:(!bancoHasta||bancoHasta<lim)?'falta':'no',forma:'Transferencia'};});
-    var out={};porLiquidar.forEach(function(x){if(destinoDe(x)==='cliente')return;var k=x.rendicion_id?'ren:'+x.rendicion_id:(destinoDe(x)==='transpgso'?'env:'+x.codigo:null);if(!k)return;
+    var out={};porLiquidar.forEach(function(x){if(destinoDe(x)==='cliente')return;var k=destinoDe(x)==='transpgso'?'env:'+x.codigo:(x.rendicion_id?'ren:'+x.rendicion_id:null);if(!k)return;
       out[x.codigo]=res[k]||(x.rendicion_id&&!renById[x.rendicion_id]?{st:'ok',forma:''}:{st:'falta',forma:'Transferencia'});});
     return out;},[rens,banco,bancoHasta,manC,pend]);
   function bloqBanco(x){var v=verifPago[x.codigo];return !!(v&&(v.st==='no'||v.st==='falta'));}
   function bloq(x){return bloqueadoLiq(x)||bloqBanco(x);}
   function chipPago(x){var v=verifPago[x.codigo];if(!v)return null;var t,c;
     if(v.st==='efe'){t='Efectivo';c=K.verde;}else if(v.st==='desc'){t='Descuento en su pago';c=K.ambar;}
-    else if(v.st==='ok'){t=x.rendicion_id?'Transf. · en cartola':'Transf. dest. · en cartola';c=K.azul;}
+    else if(v.st==='ok'){t=(x.rendicion_id&&destinoDe(x)!=='transpgso')?'Transf. · en cartola':'Transf. dest. · en cartola';c=K.azul;}
     else if(v.st==='no'){t='Transf. · no está en cartola';c=K.rojo;}else{t='Transf. · falta cartola';c=K.ambar;}
     return h('span',{title:v.st==='no'?'Revísala en Conciliación con la cartola (Está OK o Elegir movimiento)':v.st==='falta'?'Sube la cartola que cubra esta fecha':'',style:{fontSize:10.5,fontWeight:900,color:c,border:'1px solid '+c+'66',background:c+'14',borderRadius:7,padding:'3px 7px',whiteSpace:'nowrap'}},t);}
   var porMen=useMemo(function(){var o={};porRendir.forEach(function(x){var k=x.mensajero||'SIN MENSAJERO';var m=o[k]=o[k]||{men:k,n:0,total:0,maxDias:0,items:[]};m.n++;m.total+=enMano(x);m.trans=(m.trans||0)+(valor(x)-enMano(x));var d=diasDesde(x.cobro_at);if(d!=null&&d>m.maxDias)m.maxDias=d;m.items.push(x);});return Object.keys(o).map(function(k){return o[k];}).sort(function(a,b){return b.maxDias-a.maxDias||b.total-a.total;});},[pend]);
@@ -647,6 +657,7 @@ function PorCobrar(props){
   async function rendir(){var items=porRendir.filter(function(x){return x.mensajero===selMen&&sel[x.codigo];});if(!items.length){toast('Marca los paquetes que está rindiendo');return;}
     if(!formaRec){toast('Indica cómo lo entrega: efectivo o transferencia');return;}
     if(formaRec!==FORMA_SIN_RESPALDO&&!archivos.length){toast(formaRec==='Efectivo'?'Adjunta la foto del efectivo recibido':'Adjunta el comprobante de la transferencia');return;}
+    if(items.length>1&&archivos.some(function(f){return !f.__cod;})){toast('Indica a qué paquete corresponde cada comprobante (o "Todos los paquetes")');return;}
     var esp=totMano(items),rec=recibido===''?esp:+String(recibido).replace(/\D/g,'');setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
     var r=await db.rpc('crear_rendicion_cobro',{p:{mensajero:selMen,codigos:items.map(function(x){return x.codigo;}),total_esperado:esp,monto_recibido:rec,forma_recibo:formaRec,nota:nota,detalle:items}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo registrar: '+r.error.message);return;}
@@ -732,7 +743,7 @@ function PorCobrar(props){
           h('div',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Cómo lo entrega (obligatorio)'),h('div',{className:'pc-seg',style:{display:'flex',gap:6,flexWrap:'wrap'}},[['Efectivo','Efectivo'],['Transferencia a TransPgso','Transf. a TransPgso'],['Transferencia directa al cliente','Pagó directo al cliente'],['Descuento en su pago','Desc. en su pago']].map(function(o){var on=formaRec===o[0];
             return h('button',{key:o[0],type:'button',onClick:function(){setFormaRec(o[0]);},style:{padding:'10px 8px',borderRadius:10,fontWeight:800,fontSize:12.5,cursor:'pointer',fontFamily:'inherit',border:'1px solid '+(on?'#e8c766':'rgba(255,255,255,.14)'),background:on?'rgba(232,199,102,.18)':'rgba(0,0,0,.2)',color:on?'#f7dd8c':K.sub}},o[1]);}))),
           h('label',{style:{display:'flex',flexDirection:'column',gap:6,gridColumn:'1 / -1'}},eti('Observación (opcional)'),h('input',{value:nota,onChange:function(e){setNota(e.target.value);},placeholder:'Ej: faltó un billete, lo trae mañana',style:inp}))),
-        h('div',{style:{marginTop:12}},eti(formaRec==='Transferencia directa al cliente'?'Comprobante del pago al cliente (obligatorio)':formaRec==='Transferencia a TransPgso'?'Comprobante de la transferencia del mensajero (obligatorio)':formaRec==='Efectivo'?'Foto del efectivo recibido (obligatorio)':formaRec===FORMA_SIN_RESPALDO?'Respaldo (opcional)':'Respaldo (obligatorio)'),h(SelectorArchivos,{archivos:archivos,setArchivos:setArchivos,texto:formaRec==='Transferencia directa al cliente'?'Adjunta la transferencia que el mensajero hizo directo al vendedor':formaRec==='Transferencia a TransPgso'?'Adjunta la transferencia que el mensajero hizo a TransPgso':'Foto del efectivo recibido u otro respaldo'}),
+        h('div',{style:{marginTop:12}},eti(formaRec==='Transferencia directa al cliente'?'Comprobante del pago al cliente (obligatorio)':formaRec==='Transferencia a TransPgso'?'Comprobante de la transferencia del mensajero (obligatorio)':formaRec==='Efectivo'?'Foto del efectivo recibido (obligatorio)':formaRec===FORMA_SIN_RESPALDO?'Respaldo (opcional)':'Respaldo (obligatorio)'),h(SelectorArchivos,{archivos:archivos,setArchivos:setArchivos,paquetes:porRendir.filter(function(x){return x.mensajero===selMen&&sel[x.codigo];}).map(function(x){return {codigo:x.codigo,monto:valor(x)};}),texto:formaRec==='Transferencia directa al cliente'?'Adjunta la transferencia que el mensajero hizo directo al vendedor':formaRec==='Transferencia a TransPgso'?'Adjunta la transferencia que el mensajero hizo a TransPgso':'Foto del efectivo recibido u otro respaldo'}),
           h('div',{style:{fontSize:11.5,color:K.dim,marginTop:6,fontWeight:700}},formaRec==='Transferencia directa al cliente'?'Estos paquetes quedan como pagados directo al cliente y no se le vuelven a transferir en la liquidación.':'El comprobante del pago de TransPgso al cliente se adjunta después, en el paso Liquidar.')),
         // Paso c: emitir
         h('div',{style:{marginTop:16,padding:'14px 16px',borderRadius:14,background:'rgba(0,0,0,.25)',border:'1px solid '+K.bdOro,display:'flex',alignItems:'center',gap:16,flexWrap:'wrap'}},
