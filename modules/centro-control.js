@@ -6,7 +6,7 @@
 var A=window.__app||{};var db=A.db;var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useRef=React.useRef;
 var ORO='#e8c766',TXT='#f1ecda',SUAVE='rgba(240,235,218,.78)';
 var AG=[
-  {k:'manana',n:'Supervisor de la Mañana',corto:'Mañana',hor:'Lun a sáb · 7:17',col:'#f2c14e',rol:'Carga por cliente, entregas, efectividad, atrasados y por cobrar.'},
+  {k:'manana',n:'Supervisor de la Mañana',corto:'Mañana',hor:'7:17 · 18:13 · cierre 23:45',col:'#f2c14e',rol:'Tres informes al día: mañana, salida a ruta e informe de cierre (exportable en PDF o HTML).'},
   {k:'dinero',n:'Vigilante del Dinero',corto:'Dinero',hor:'Todos los días · 22:13',col:'#5fcf92',rol:'Por cobrar sin rendir, cartola, liquidaciones, cuadre de pagos y facturas.'},
   {k:'app',n:'Supervisor de la App',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
   {k:'clientes',n:'Supervisor de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
