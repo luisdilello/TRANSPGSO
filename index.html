@@ -778,7 +778,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261220210946;
+window.__MODULES_VERSION=20261220213114;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -799,7 +799,7 @@ function cabeceraPGSO(o){o=o||{};var E=EMPRESA_PGSO;var logo=o.logo||((location&
   return css+'<div class="pgcab"><img class="pg-logo" src="'+logo+'" alt="TransPgso"'+(/^data:/.test(logo)?' style="background:#fff;padding:6px 10px"':'')+'><div><div class="pg-marca">TransPgso</div><div class="pg-lema">LAST MILE DELIVERY</div>'
     +(o.sinDatos?'':'<div class="pg-dat"><b>'+E.n+'</b> · RUT '+E.rut+'<br>'+E.dir+'<br>'+E.mail+' · '+E.fono+'</div>')+'</div>'
     +'<div class="pg-der">'+(o.tipo?'<div class="pg-tipo">'+o.tipo+'</div>':'')+(o.numero?'<span class="pg-num">'+o.numero+'</span>':'')+(o.fecha?'<div class="pg-fch">'+o.fecha+'</div>':'')+(o.extra?'<div class="pg-extra">'+o.extra+'</div>':'')+'</div></div>';}
-window.cabeceraPGSO=cabeceraPGSO;window.EMPRESA_PGSO=EMPRESA_PGSO;
+window.cabeceraPGSO=cabeceraPGSO;window.EMPRESA_PGSO=EMPRESA_PGSO;try{window.loadScriptOnce=window.loadScriptOnce||loadScriptOnce;}catch(e){}
 function fechaLargaPGSO(d){try{var x=d?new Date(String(d).length===10?d+'T12:00:00':d):new Date();return 'Santiago, '+x.toLocaleDateString('es-CL',{timeZone:'America/Santiago',day:'numeric',month:'long',year:'numeric'});}catch(e){return '';}}
 window.fechaLargaPGSO=fechaLargaPGSO;
 function loadScriptOnce(key, src){

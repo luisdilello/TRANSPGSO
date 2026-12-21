@@ -1375,4 +1375,19 @@ function Informes(props){
 }
 
 window.Informes=Informes;
+// 20-12-2026: el Supervisor de la Mañana (Centro de control) exporta el informe de cierre oficial de un día.
+window.__informeCierre={
+  html:async function(dia,analisis){
+    var res=await traerDias([dia,sumarDias(dia,-1)]);var prev=res.pop();
+    var ex=null;try{var rx=await db.rpc('informe_cierre_extra',{p_desde:dia,p_hasta:dia});if(!rx.error)ex=rx.data;}catch(_e){}
+    var cfg=CFG_ALERTAS_DEFAULT;try{var rc=await db.from('configuracion').select('valor').eq('clave','informe_cierre_alertas').maybeSingle();if(rc&&rc.data&&rc.data.valor)cfg=Object.assign({},CFG_ALERTAS_DEFAULT,rc.data.valor);}catch(_e){}
+    var rn=await db.from('informe_cierre_notas').select('id,created_at,fecha,autor,texto').eq('fecha',dia).order('created_at',{ascending:true});
+    var per=limitesPeriodo('dia',dia,dia.slice(0,7),dia,dia);var t=agregarDias(res);
+    var html=htmlInformeCierre(res,t,(rn&&rn.data)||[],per,'Supervisor de la Mañana',calcularAlertas(res,t,agregarDias([prev]),cfg),{extra:ex});
+    if(analisis){var i=html.search(/<body[^>]*>/i);if(i>=0){var j=html.indexOf('>',i)+1;html=html.slice(0,j)+'<div style="max-width:1100px;margin:16px auto 0;padding:16px 22px;border-radius:14px;border:1px solid rgba(200,168,75,.5);background:#fffaf0;font-family:system-ui,sans-serif;font-size:13.5px;line-height:1.55;color:#2b2e20"><div style="font-weight:900;letter-spacing:1px;text-transform:uppercase;font-size:11px;color:#9a7a26;margin-bottom:6px">Análisis del supervisor</div>'+analisis+'</div>'+html.slice(j);}}
+    return {html:html,nombre:nombreArchivoInforme('DE CIERRE',dia,dia)};
+  },
+  abrir:function(w,html){abrirVentanaHTML(w,html);},
+  descargar:function(nombre,html){descargarHTML(nombre,html);}
+};
 })();
