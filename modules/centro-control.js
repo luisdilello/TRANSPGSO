@@ -271,6 +271,7 @@ function Oficina(props){
 
 // ---------- Chat ----------
 function Chat(props){var ag=props.ag;
+  var _lu=useState(false),esLuis=_lu[0],setEsLuis=_lu[1];useEffect(function(){db.rpc('es_superadmin_activo').then(function(r){setEsLuis(!!(r&&r.data===true));},function(){});},[]);
   var _m=useState(null),msgs=_m[0],setMsgs=_m[1];var _t=useState(''),txt=_t[0],setTxt=_t[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];
   var _ta=useState(null),tareas=_ta[0],setTareas=_ta[1];var fin=useRef(null);
   function cargar(){db.from('agentes_chat').select('rol,texto,usuario,created_at').eq('agente',ag.k).order('created_at',{ascending:false}).limit(30).then(function(r){setMsgs((r.data||[]).reverse());});
@@ -285,7 +286,7 @@ function Chat(props){var ag=props.ag;
     catch(e){setMsgs(function(L){return (L||[]).concat([{rol:'assistant',texto:'No pude responder ahora ('+String(e.message||e).slice(0,120)+'). Intenta de nuevo.',created_at:new Date().toISOString()}]);});}
     setBusy(false);props.onTrab&&props.onTrab(false);}
   async function quitar(t){var r=await db.from('agentes_instrucciones').update({activa:false,quitada_at:new Date().toISOString()}).eq('id',t.id);if(r.error){props.toast&&props.toast('No se pudo quitar');return;}props.toast&&props.toast('Tarea quitada');cargar();}
-  var sug=['¿Qué es lo más urgente hoy?','Resúmeme tu último informe','Agrega una tarea: …','¿Qué tareas extra tienes?'];
+  var sug=esLuis?['¿Qué es lo más urgente hoy?','Resúmeme tu último informe','Agrega una tarea: …','¿Qué tareas extra tienes?']:['¿Qué es lo más urgente hoy?','Resúmeme tu último informe','¿Qué tareas extra tienes?'];
   return h('div',{style:{display:'grid',gap:10}},
     h('div',{style:{display:'flex',alignItems:'center',gap:12}},
       h('div',{style:{width:44,height:44,borderRadius:14,background:'radial-gradient(circle at 35% 30%,'+ag.col+',#2b2e20)',boxShadow:'0 4px 0 #6d531a, 0 0 18px '+ag.col+'66',flexShrink:0}}),
@@ -293,7 +294,7 @@ function Chat(props){var ag=props.ag;
         h('div',{style:{fontSize:12,color:SUAVE,marginTop:3}},ag.rol+' · '+ag.hor))),
     tareas&&tareas.length?h('div',{style:{padding:'8px 10px',borderRadius:12,background:'rgba(232,199,102,.08)',border:'1px dashed rgba(232,199,102,.35)'}},
       h('div',{style:{fontSize:10.5,fontWeight:900,letterSpacing:1.2,color:ORO,textTransform:'uppercase',marginBottom:4}},'Tareas extra que revisa en cada informe'),
-      tareas.map(function(t){return h('div',{key:t.id,style:{display:'flex',gap:8,alignItems:'center',fontSize:12.5,padding:'3px 0'}},h('span',{style:{color:ORO,fontWeight:900}},'#'+t.id),h('span',{style:{flex:1}},t.texto),h('button',{onClick:function(){quitar(t);},style:{border:'1px solid rgba(255,120,120,.5)',background:'transparent',color:'#ff9a9a',borderRadius:7,fontSize:11,fontWeight:800,padding:'2px 8px',cursor:'pointer',fontFamily:'inherit'}},'Quitar'));})):null,
+      tareas.map(function(t){return h('div',{key:t.id,style:{display:'flex',gap:8,alignItems:'center',fontSize:12.5,padding:'3px 0'}},h('span',{style:{color:ORO,fontWeight:900}},'#'+t.id),h('span',{style:{flex:1}},t.texto),esLuis&&h('button',{onClick:function(){quitar(t);},style:{border:'1px solid rgba(255,120,120,.5)',background:'transparent',color:'#ff9a9a',borderRadius:7,fontSize:11,fontWeight:800,padding:'2px 8px',cursor:'pointer',fontFamily:'inherit'}},'Quitar'));})):null,
     h('div',{ref:fin,style:{height:330,overflowY:'auto',display:'flex',flexDirection:'column',gap:8,padding:'10px 4px'}},
       msgs===null?h('div',{style:{color:SUAVE}},'Cargando…'):!msgs.length?h('div',{style:{color:SUAVE,fontSize:13,lineHeight:1.5}},'Pregúntale lo que necesites saber de su área, o pídele que revise algo nuevo en cada informe. Solo consulta datos: no mueve dinero ni cambia envíos.'):
       msgs.map(function(m,i){var yo=m.rol==='user';return h('div',{key:i,style:{alignSelf:yo?'flex-end':'flex-start',maxWidth:'88%',padding:'9px 12px',borderRadius:14,fontSize:13.5,lineHeight:1.45,
