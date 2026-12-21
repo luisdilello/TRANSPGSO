@@ -6,16 +6,27 @@
 var A=window.__app||{};var db=A.db;var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useRef=React.useRef;
 var ORO='#e8c766',TXT='#f1ecda',SUAVE='rgba(240,235,218,.78)';
 var AG=[
-  {k:'manana',n:'Supervisor de la Mañana',corto:'Mañana',hor:'7:17 · 18:13 · cierre 23:45',col:'#f2c14e',rol:'Tres informes al día: mañana, salida a ruta e informe de cierre (exportable en PDF o HTML).'},
-  {k:'dinero',n:'Vigilante del Dinero',corto:'Dinero',hor:'Todos los días · 22:13',col:'#5fcf92',rol:'Por cobrar sin rendir, cartola, liquidaciones, cuadre de pagos y facturas.'},
-  {k:'app',n:'Supervisor de la App',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
-  {k:'clientes',n:'Supervisor de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
-  {k:'redes',n:'Creativo de Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'},
-  {k:'correos',n:'Supervisor de Correos',corto:'Correos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'}];
+  {k:'manana',n:'Informe de Operación',corto:'Operación',hor:'7:17 · 18:13 · cierre 23:45',col:'#f2c14e',rol:'Informe de cierre completo tres veces al día: mañana (cierre de ayer), salida a ruta y cierre final. Exportable en PDF o HTML.'},
+  {k:'dinero',n:'Control de Dinero',corto:'Dinero',hor:'Todos los días · 22:13',col:'#5fcf92',rol:'Por cobrar sin rendir, cartola, liquidaciones, cuadre de pagos y facturas.'},
+  {k:'app',n:'Control App Mensajeros',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
+  {k:'clientes',n:'Análisis de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
+  {k:'redes',n:'Contenido para Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'},
+  {k:'correos',n:'Gastos por Correo',corto:'Gastos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'}];
 var AGK={};AG.forEach(function(a){AGK[a.k]=a;});
 var NIV={ok:['Todo en orden','#5fcf92','rgba(95,207,146,.14)'],atencion:['Revisar','#f7dd8c','rgba(247,221,140,.14)'],alerta:['Alerta','#ff7a7a','rgba(255,90,90,.16)']};
 var caja={borderRadius:20,background:'radial-gradient(120% 160% at 15% 0%,#3a3f2b 0%,#23271a 50%,#15180f 100%)',border:'1px solid rgba(200,168,75,.35)',boxShadow:'0 18px 38px rgba(20,22,15,.25), inset 0 1px 0 rgba(255,255,255,.07)',color:TXT,padding:'18px 20px'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+// Día del informe de cierre oficial: el de la mañana muestra el cierre de ayer; salida a ruta y cierre, el de hoy.
+function diaCierre(x){if(x.momento!=='manana')return x.dia;var d=new Date(x.dia+'T12:00:00');d.setDate(d.getDate()-1);return d.toISOString().slice(0,10);}
+function CierreEmbebido(p){var _s=useState(null),doc=_s[0],setDoc=_s[1];var _e=useState(''),err=_e[0],setErr=_e[1];var ifr=useRef(null);
+  useEffect(function(){var vivo=true;setDoc(null);setErr('');
+    (window.loadScriptOnce?window.loadScriptOnce('informes','modules/informes.js'):Promise.resolve()).then(function(){if(!window.__informeCierre)throw new Error('módulo de informes no disponible');return window.__informeCierre.html(p.dia);})
+      .then(function(r){if(vivo)setDoc(r.html);}).catch(function(e){if(vivo)setErr(e&&e.message||String(e));});return function(){vivo=false;};},[p.dia]);
+  function ajustar(){try{var f=ifr.current;var hgt=f.contentWindow.document.documentElement.scrollHeight;f.style.height=Math.min(Math.max(hgt+20,600),20000)+'px';}catch(e){}}
+  return h('div',{style:{marginTop:14}},
+    h('div',{style:{fontSize:11,fontWeight:900,letterSpacing:1.2,textTransform:'uppercase',color:'#e8c766',marginBottom:8}},'Informe de cierre completo · '+p.dia.split('-').reverse().join('-')),
+    err?h('div',{style:{color:'#ff7b70',fontWeight:700}},'No se pudo armar el informe: '+err):!doc?h('div',{style:{color:'rgba(233,228,210,.66)',fontWeight:700}},'Armando el informe de cierre…'):
+    h('iframe',{ref:ifr,srcDoc:doc,onLoad:function(){ajustar();setTimeout(ajustar,800);setTimeout(ajustar,2500);},style:{width:'100%',height:900,border:0,borderRadius:14,background:'#fff'}}));}
 function md(t){var L=String(t||'').split('\n'),o=[],enL=false,tabla=[];
   function inl(x){return esc(x).replace(/\*\*(.+?)\*\*/g,'<b style="color:#fff">$1</b>');}
   function cerrarL(){if(enL){o.push('</ul>');enL=false;}}
@@ -316,7 +327,7 @@ function CentroControl(props){
   function bajar(nombre,html){var b=new Blob([html],{type:'text/html'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=nombre+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},2000);}
   function exportarInf(x,pdf){var html=docInforme(x,pdf);if(!pdf)return bajar(nomArch(x),html);var w=window.open('','_blank');if(!w)return bajar(nomArch(x),html);w.document.open();w.document.write(html);w.document.close();}
   function cierreOficial(x,pdf){var w=pdf?window.open('','_blank'):null;if(w)w.document.write('<p style="font-family:sans-serif;padding:30px">Generando informe de cierre…</p>');
-    (window.loadScriptOnce?window.loadScriptOnce('informes','modules/informes.js'):Promise.resolve()).then(function(){if(!window.__informeCierre)throw new Error('módulo de informes no disponible');return window.__informeCierre.html(x.dia,md(x.contenido));})
+    (window.loadScriptOnce?window.loadScriptOnce('informes','modules/informes.js'):Promise.resolve()).then(function(){if(!window.__informeCierre)throw new Error('módulo de informes no disponible');return window.__informeCierre.html(diaCierre(x),md(x.contenido));})
     .then(function(r){if(pdf){window.__informeCierre.abrir(w,r.html.replace('</body>','<script>window.onload=function(){setTimeout(function(){window.print();},900);};<\/script></body>'));}else window.__informeCierre.descargar(r.nombre+'.html',r.html);})
     .catch(function(e){try{w&&w.close();}catch(_){}alert('No se pudo generar: '+(e&&e.message||e));});}
   function marcarLeido(x){if(x.leido)return;db.from('informes_asistente').update({leido:true}).eq('id',x.id).then(function(){setLista(function(L){return (L||[]).map(function(y){return y.id===x.id?Object.assign({},y,{leido:true}):y;});});});}
@@ -352,9 +363,10 @@ function CentroControl(props){
           h('span',{style:{fontSize:12,color:ORO,fontWeight:800}},ab?'Ocultar':'Ver')),
         ab&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},
           btnX('PDF',function(){exportarInf(x,true);}),btnX('HTML',function(){exportarInf(x,false);}),
-          x.momento==='cierre'&&x.dia?btnX('Informe de cierre completo · PDF',function(){cierreOficial(x,true);},1):null,
-          x.momento==='cierre'&&x.dia?btnX('Informe de cierre completo · HTML',function(){cierreOficial(x,false);},1):null),
-        ab&&h('div',{style:{marginTop:12,paddingTop:12,borderTop:'1px solid rgba(255,255,255,.08)',fontSize:13.5},dangerouslySetInnerHTML:{__html:md(x.contenido)}}));}));
+          x.tipo==='manana'&&x.dia?btnX('Informe de cierre completo · PDF',function(){cierreOficial(x,true);},1):null,
+          x.tipo==='manana'&&x.dia?btnX('Informe de cierre completo · HTML',function(){cierreOficial(x,false);},1):null),
+        ab&&h('div',{style:{marginTop:12,paddingTop:12,borderTop:'1px solid rgba(255,255,255,.08)',fontSize:13.5},dangerouslySetInnerHTML:{__html:md(x.contenido)}}),
+        ab&&x.tipo==='manana'&&x.dia?h(CierreEmbebido,{dia:diaCierre(x)}):null);}));
 }
 window.CentroControl=CentroControl;
 })();
