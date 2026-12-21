@@ -578,6 +578,42 @@ function ReportarMensajeroModal(props){var h=React.createElement,toast=props.toa
         h('button',{type:'button',className:'btn-secondary',disabled:busy,onClick:props.onClose},'Cancelar'),
         h('button',{type:'button',className:'btn-primary',disabled:busy,onClick:enviar},busy?'Enviando…':'Reportar'))));}
 function normalizarReportes(arr){return (arr||[]).map(function(r){return r&&!r.codigo?Object.assign({},r,{codigo:'Directo',_directo:true}):r;});}
+// 20-12-2026: faltas que detecta el agente Supervisión de Mensajeros. Nada llega a Incidencias sin que
+// una persona (Liz, Hiram, Fernando, Yohana o Luis) lo confirme; al confirmar se crea el reporte normal
+// a nombre de quien confirma, y sigue el flujo de siempre (Pieza gestionada -> banco -> Luis decide).
+function SugeridosPanel(props){var h=React.createElement,toast=props.toast;
+  var _l=useState(null),lista=_l[0],setLista=_l[1];var _ab=useState(true),abierto=_ab[0],setAb=_ab[1];var _b=useState(0),busy=_b[0],setBusy=_b[1];
+  function cargar(){db.from('reportes_sugeridos').select('*').eq('estado_revision','pendiente').order('fecha',{ascending:false}).order('mensajero').limit(500).then(function(r){setLista((r&&r.data)||[]);},function(){setLista([]);});}
+  useEffect(function(){cargar();},[]);
+  async function yo(){try{var q=await db.rpc('mi_nombre_staff');return (q&&q.data)||'';}catch(e){return '';}}
+  async function confirmar(x){setBusy(x.id);try{var n=await yo();
+      var fotos=(x.evidencias||[]).filter(function(u){return typeof u==='string'&&/^https?:/.test(u);});
+      var ins=await db.from('reportes_operador').insert({fecha:x.fecha,codigo:x.codigo||null,mensajero:x.mensajero,cliente:x.cliente||null,comuna:x.comuna||null,estado:x.estado||null,motivo:x.motivo,comentario:x.comentario||null,reportado_por:n||null,evidencias:fotos.length?fotos:null}).select('id').single();
+      if(ins.error)throw ins.error;
+      var up=await db.from('reportes_sugeridos').update({estado_revision:'confirmado',revisado_por:n||null,revisado_at:new Date().toISOString(),reporte_id:ins.data.id}).eq('id',x.id);if(up.error)throw up.error;
+      toast&&toast('Reportado: '+(x.codigo||x.mensajero));cargar();props.onCambio&&props.onCambio();}catch(e){toast&&toast('No se pudo: '+(e.message||e));}setBusy(0);}
+  async function descartar(x){setBusy(x.id);var n=await yo();var up=await db.from('reportes_sugeridos').update({estado_revision:'descartado',revisado_por:n||null,revisado_at:new Date().toISOString()}).eq('id',x.id);setBusy(0);if(up.error){toast&&toast('No se pudo: '+up.error.message);return;}cargar();}
+  if(!lista||!lista.length)return null;
+  var porMen={};lista.forEach(function(x){(porMen[x.mensajero]=porMen[x.mensajero]||[]).push(x);});
+  return h('div',{style:{border:'2px solid #C8A84B',borderRadius:14,padding:'12px 14px',marginBottom:14,background:'linear-gradient(180deg,#fffaf0,#fff)'}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:10,cursor:'pointer'},onClick:function(){setAb(!abierto);}},
+      h('b',{style:{fontSize:15}},'Detectadas por el sistema'),
+      h('span',{style:{background:'#3A3D2E',color:'#fff',borderRadius:999,padding:'2px 10px',fontWeight:800,fontSize:12}},lista.length+' por revisar'),
+      h('span',{style:{fontSize:12,color:'var(--text-soft)'}},'Revisa la prueba y confirma solo lo que corresponda. Al confirmar queda reportado a tu nombre.'),
+      h('span',{style:{marginLeft:'auto',fontWeight:800}},abierto?'Ocultar':'Ver')),
+    abierto&&Object.keys(porMen).sort(function(a,b){return porMen[b].length-porMen[a].length;}).map(function(m){
+      return h('div',{key:m,style:{marginTop:12}},h('div',{style:{fontWeight:900,fontSize:13,marginBottom:6}},m+' · '+porMen[m].length),
+        porMen[m].map(function(x){var fotos=(x.evidencias||[]).filter(function(u){return typeof u==='string'&&/^https?:/.test(u);});
+          return h('div',{key:x.id,style:{display:'flex',gap:10,alignItems:'flex-start',flexWrap:'wrap',padding:'8px 10px',borderRadius:10,background:'#fff',border:'1px solid rgba(43,46,32,.1)',marginBottom:6}},
+            h('div',{style:{flex:'1 1 320px',minWidth:0}},
+              h('div',{style:{fontWeight:800,fontSize:13}},(x.codigo||'Sin código')+' · '+dmy(x.fecha)+(x.cliente?' · '+x.cliente:'')+(x.comuna?' · '+x.comuna:'')),
+              h('div',{style:{fontSize:12.5,color:'#8a6d1f',fontWeight:800,marginTop:2}},x.motivo),
+              x.comentario&&h('div',{style:{fontSize:12.5,marginTop:2}},x.comentario)),
+            fotos.length?h('div',{style:{display:'flex',gap:4}},fotos.slice(0,4).map(function(u,i){return h('a',{key:i,href:u,target:'_blank',rel:'noopener'},h('img',{src:u,style:{width:54,height:54,objectFit:'cover',borderRadius:6,border:'1px solid #ddd'}}));})):null,
+            h('div',{style:{display:'flex',gap:6}},
+              h('button',{className:'btn-primary',disabled:busy===x.id,style:{padding:'6px 12px',fontSize:12},onClick:function(){confirmar(x);}},'Confirmar y reportar'),
+              h('button',{className:'btn-secondary',disabled:busy===x.id,style:{padding:'6px 12px',fontSize:12},onClick:function(){descartar(x);}},'Descartar')));}));}));
+}
 window.__ReportarMensajeroModal=ReportarMensajeroModal;window.__normalizarReportes=normalizarReportes;
 function ReportesOperadorPanel(props){
   var fecha=props.fecha, toast=props.toast, esAdmin=props.esAdmin;
@@ -869,6 +905,7 @@ function ReportesOperadorPanel(props){
       React.createElement('select',{className:'form-input',value:filtroMens,onChange:function(e){setFiltroMens(e.target.value);},style:{width:260,padding:'4px 8px',fontSize:12}},
         React.createElement('option',{value:''},'Todos ('+rows.length+')'),
         mensOrd.map(function(m){return React.createElement('option',{key:m,value:m},m+' ('+porMens[m]+')');}))),
+    historial&&React.createElement(SugeridosPanel,{toast:toast,onCambio:cargar}),
     (modo!=='dia')&&rows.length>0&&tableroIncidencias(),
     React.createElement('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}},
       React.createElement('button',{className:'btn-primary',style:btn,disabled:!lista.length,onClick:function(){copiarTexto(codigosTxt(),toast,'Códigos copiados ('+lista.length+')');}},'Copiar códigos'),

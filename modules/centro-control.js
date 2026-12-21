@@ -11,7 +11,8 @@ var AG=[
   {k:'app',n:'Control App Mensajeros',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
   {k:'clientes',n:'Análisis de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
   {k:'redes',n:'Contenido para Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'},
-  {k:'correos',n:'Gastos por Correo',corto:'Gastos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'}];
+  {k:'correos',n:'Gastos por Correo',corto:'Gastos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'},
+  {k:'mensajeros',n:'Supervisión de Mensajeros',corto:'Mensajeros',hor:'Todos los días · 23:20',col:'#ff6b9a',rol:'Revisa cada entrega del día: fotos, GPS, ráfagas, cambios raros. Deja faltas sugeridas para que Liz las confirme.'}];
 var AGK={};AG.forEach(function(a){AGK[a.k]=a;});
 var NIV={ok:['Todo en orden','#5fcf92','rgba(95,207,146,.14)'],atencion:['Revisar','#f7dd8c','rgba(247,221,140,.14)'],alerta:['Alerta','#ff7a7a','rgba(255,90,90,.16)']};
 var caja={borderRadius:20,background:'radial-gradient(120% 160% at 15% 0%,#3a3f2b 0%,#23271a 50%,#15180f 100%)',border:'1px solid rgba(200,168,75,.35)',boxShadow:'0 18px 38px rgba(20,22,15,.25), inset 0 1px 0 rgba(255,255,255,.07)',color:TXT,padding:'18px 20px'};
@@ -111,7 +112,7 @@ function Oficina(props){
       scene.add(new T.HemisphereLight('#ffeccc','#0a0b0c',0.35));
       var sun=new T.DirectionalLight('#ffe4b8',0.9);sun.position.set(14,24,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);var sc=sun.shadow.camera;sc.left=-22;sc.right=22;sc.top=22;sc.bottom=-22;sun.shadow.bias=-0.0003;sun.shadow.normalBias=0.02;scene.add(sun);
       var luna=new T.DirectionalLight('#6f8fd6',0.35);luna.position.set(22,10,-4);scene.add(luna);
-      var n=AG.length, cols=3, rows=2, sx=7.4, sz=7.0;
+      var n=AG.length, cols=4, rows=2, sx=7.0, sz=7.0;
       var ancho=Math.max(cols*sx,12), fondo=Math.max(rows*sz,10);
       var X0=-ancho/2-3, X1=ancho/2+3, Z0=-fondo/2-3, Z1=fondo/2+3;
       var M_=function(o){return new T.MeshStandardMaterial(o);};
@@ -160,8 +161,8 @@ function Oficina(props){
       var matTop=M_({color:'#f2efe8',roughness:0.25,metalness:0.05}),matMetal=M_({color:'#1b1c1e',roughness:0.3,metalness:0.85}),matOro=M_({color:'#c8a84b',roughness:0.25,metalness:0.9}),matSilla=M_({color:'#1f2226',roughness:0.6}),matMalla=M_({color:'#2b3036',roughness:0.9});
       var matRobot=M_({color:'#c8a84b',roughness:0.22,metalness:0.92}),matRobotOsc=M_({color:'#2b2e20',roughness:0.35,metalness:0.7});
       var puestos=[],clic=[];
-      AG.forEach(function(a,i){var c=i%3,r=i<3?0:1;
-        var g=new T.Group();g.position.set((c-1)*sx,0,(r-0.5)*sz+0.4);scene.add(g);
+      AG.forEach(function(a,i){var c=i%4,r=i<4?0:1;
+        var g=new T.Group();g.position.set((c-1.5)*sx,0,(r-0.5)*sz+0.4);scene.add(g);
         var top=new T.Mesh(new T.BoxGeometry(3,0.07,1.45),matTop);top.position.y=0.78;top.castShadow=true;top.receiveShadow=true;g.add(top);
         var canto=new T.Mesh(new T.BoxGeometry(3.02,0.02,1.47),matOro);canto.position.y=0.745;g.add(canto);
         [-1.4,1.4].forEach(function(xx){var pt=new T.Mesh(new T.BoxGeometry(0.07,0.75,1.3),matMetal);pt.position.set(xx,0.375,0);pt.castShadow=true;g.add(pt);});
