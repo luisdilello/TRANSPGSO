@@ -10,7 +10,8 @@ var AG=[
   {k:'dinero',n:'Vigilante del Dinero',corto:'Dinero',hor:'Todos los días · 22:13',col:'#5fcf92',rol:'Por cobrar sin rendir, cartola, liquidaciones, cuadre de pagos y facturas.'},
   {k:'app',n:'Supervisor de la App',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
   {k:'clientes',n:'Supervisor de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
-  {k:'redes',n:'Creativo de Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'}];
+  {k:'redes',n:'Creativo de Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'},
+  {k:'correos',n:'Supervisor de Correos',corto:'Correos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'}];
 var AGK={};AG.forEach(function(a){AGK[a.k]=a;});
 var NIV={ok:['Todo en orden','#5fcf92','rgba(95,207,146,.14)'],atencion:['Revisar','#f7dd8c','rgba(247,221,140,.14)'],alerta:['Alerta','#ff7a7a','rgba(255,90,90,.16)']};
 var caja={borderRadius:20,background:'radial-gradient(120% 160% at 15% 0%,#3a3f2b 0%,#23271a 50%,#15180f 100%)',border:'1px solid rgba(200,168,75,.35)',boxShadow:'0 18px 38px rgba(20,22,15,.25), inset 0 1px 0 rgba(255,255,255,.07)',color:TXT,padding:'18px 20px'};
@@ -148,7 +149,7 @@ function Oficina(props){
       var matTop=M_({color:'#f2efe8',roughness:0.25,metalness:0.05}),matMetal=M_({color:'#1b1c1e',roughness:0.3,metalness:0.85}),matOro=M_({color:'#c8a84b',roughness:0.25,metalness:0.9}),matSilla=M_({color:'#1f2226',roughness:0.6}),matMalla=M_({color:'#2b3036',roughness:0.9});
       var matRobot=M_({color:'#c8a84b',roughness:0.22,metalness:0.92}),matRobotOsc=M_({color:'#2b2e20',roughness:0.35,metalness:0.7});
       var puestos=[],clic=[];
-      AG.forEach(function(a,i){var c=i<3?i:(i-3)+0.5,r=i<3?0:1;
+      AG.forEach(function(a,i){var c=i%3,r=i<3?0:1;
         var g=new T.Group();g.position.set((c-1)*sx,0,(r-0.5)*sz+0.4);scene.add(g);
         var top=new T.Mesh(new T.BoxGeometry(3,0.07,1.45),matTop);top.position.y=0.78;top.castShadow=true;top.receiveShadow=true;g.add(top);
         var canto=new T.Mesh(new T.BoxGeometry(3.02,0.02,1.47),matOro);canto.position.y=0.745;g.add(canto);

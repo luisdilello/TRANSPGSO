@@ -65,6 +65,10 @@ function CierreTotal(p){
   var _v=useState({cli:false,sem:true,fij:true,var:true,chk:true}),abre=_v[0],setAbre=_v[1];
   var _pg=useState(''),prog=_pg[0],setProg=_pg[1];var _cz=useState(false),panelCierre=_cz[0],setPanelCierre=_cz[1];var _mo=useState(''),motivo=_mo[0],setMotivo=_mo[1];
   var _ql=useState(''),yo=_ql[0],setYo=_ql[1];useEffect(function(){quienSoy().then(setYo);},[]);
+  // 20-12-2026: gastos que el supervisor de correos registra solo (Anthropic, etc.)
+  var _gc=useState([]),gc=_gc[0],setGc=_gc[1];var _gr=useState(0),gcRec=_gr[0],setGcRec=_gr[1];
+  useEffect(function(){var vivo=true;db.from('gastos_variables_correo').select('*').eq('mes',mes).order('fecha').then(function(r){if(vivo)setGc((r&&r.data)||[]);});return function(){vivo=false;};},[mes,gcRec]);
+  function gcCambiar(id,obj){setGc(function(a){return a.map(function(x){return x.id===id?Object.assign({},x,obj):x;});});db.from('gastos_variables_correo').update(obj).eq('id',id).then(function(r){if(r.error)alert(r.error.message);});}
   useEffect(function(){try{localStorage.setItem('cierre_total_mes',mes);}catch(e){}},[mes]);
   var desde=mes+'-01',hasta=finMes(mes),sems=semanasDelMes(mes),semsSol=semanasSolapadas(mes);
 
@@ -173,7 +177,12 @@ function CierreTotal(p){
     var gSocio=D.gastos.filter(function(x){return x.imputacion==='socio';}).reduce(function(a,x){return a+(+x.monto||0);},0);
     var excl=cfg.exclGastos?true:false;
     var neto=function(m,f){return f?Math.round(m/1.19):m;};var ivaDe=function(m,f){return f?m-Math.round(m/1.19):0;};
-    var fij=(F.fijos||[]),vari=(F.variables||[]);
+    var fij=(F.fijos||[]);var gcV=(gc||[]).filter(function(x){return !x.descartado;});
+    var variTodo=(F.variables||[]).map(function(x){return {monto:+x.monto||0,factura:!!x.factura,tipo:x.tipo||'empresa'};}).concat(gcV.map(function(x){return {monto:+x.monto||0,factura:!!x.factura,tipo:x.tipo};}));
+    var vari=variTodo.filter(function(x){return x.tipo!=='adelanto';});
+    var adel=variTodo.filter(function(x){return x.tipo==='adelanto';}).reduce(function(a,x){return a+x.monto;},0);
+    var sueldoLuis=fij.filter(function(x){return /luis\s+di\s*lello/i.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);
+    var adelSueldo=Math.min(adel,sueldoLuis),adelGan=adel-adelSueldo;
     var fijBruto=fij.reduce(function(a,x){return a+(+x.monto||0);},0),fijNeto=fij.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),fijIva=fijBruto-fijNeto;
     var varBruto=vari.reduce(function(a,x){return a+(+x.monto||0);},0),varNeto=vari.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),varIva=varBruto-varNeto;
     var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0),gIva=excl?0:gEmp.reduce(function(a,x){return a+ivaDe(+x.monto||0,x.tipo_doc==='factura');},0),gNeto=gBruto-gIva;
@@ -238,10 +247,10 @@ function CierreTotal(p){
     add('semban',semBan.length?'warn':'ok','Pago a mensajeros = transferencias del banco',semBan.length?semBan.map(function(x){return dmy(x.desde)+': archivo '+$$(x.total)+' vs banco '+$$(x.banco);}).join(' · '):'Cada semana con cargos asignados en Conciliación coincide con el Archivo de Pago.');
     if(devSinDatos.length)add('dev','warn','Costo de mensajeros completo',devSinDatos.map(function(x){return dmy(x.desde)+' al '+dmy(x.hasta);}).join(' · ')+': semana con días del mes sin datos de pago. Ábrela en el Archivo de Pago.');
     return {chk:chk,ivaMes:ivaMes,ivaHoy:ivaHoy,ivaPost:ivaPost,ivaAnt:ivaAnt,prevPost:prevPost,ivaModo:ivaModo,porCobrarCli:porCobrarCli,entregasMes:entregasMes,devRows:devRows.map(function(x){return {desde:x.desde,hasta:x.hasta,parte:x.parte,semana:x.semana,extra:x.extra,entMes:x.entMes};}),ajCli:ajCli,totalCli:totalCli,pagadoCli:pagadoCli,retExtra:retExtra,sinExtra:sinExtra,cli:cli,netoCli:netoCli,ivaDeb:ivaDeb,sinCli:sinCli,retCobro:retCobro,retPago:retPago,semRows:semRows,pagoEntregas:pagoEntregas,extras:extras,ex:ex,exConDetalle:exConDetalle,consumo:consumo,sinMen:sinMen,multas:multas,pagadoMens:pagadoMens,
-      oper:oper,gEmp:gEmp,gSocio:gSocio,gBruto:gBruto,gNeto:gNeto,gIva:gIva,fijBruto:fijBruto,fijNeto:fijNeto,fijIva:fijIva,varBruto:varBruto,varNeto:varNeto,varIva:varIva,
+      oper:oper,gEmp:gEmp,gSocio:gSocio,gBruto:gBruto,gNeto:gNeto,gIva:gIva,fijBruto:fijBruto,fijNeto:fijNeto,fijIva:fijIva,adel:adel,sueldoLuis:sueldoLuis,adelSueldo:adelSueldo,adelGan:adelGan,varBruto:varBruto,varNeto:varNeto,varIva:varIva,
       ingresos:ingresos,costoMens:costoMens,egresos:egresos,resultado:resultado,margen:ingresos?resultado/ingresos:0,ivaCred:ivaCred,rem:rem,ivaPagar:ivaPagar,ppmBase:ppmBase,ppm:ppm,hon:hon,f29:f29,
       cobradoCaja:cobradoCaja,salidas:salidas,caja:caja,bancoAb:ab,bancoCg:cg,cats:cats,entregas:S('entregas'),faltan:semRows.filter(function(x){return x.fuente==='ninguna'||x.fuente==='antiguo';}).length};
-  },[D,F,p.clientes]);
+  },[D,F,p.clientes,gc]);
   // Mes cerrado: se muestran los números congelados al cerrar (snapshot). Lo que cambió después se ve como aviso y pasa al mes siguiente.
   var C=(F&&F.cerrado&&F.snapshot&&F.snapshot.C)?F.snapshot.C:Clive;
 
@@ -446,7 +455,7 @@ function CierreTotal(p){
       h('tr',{className:'t'},h('td',null,'Total'),h('td',null),h('td',{className:'r'},c.entregas.toLocaleString('es-CL')),h('td',{className:'r'},$$(c.pagoEntregas)),h('td',{className:'r'},$$(c.extras)),h('td',{className:'r'},$$(c.consumo)),h('td',{className:'r'},$$(c.sinMen)),h('td',{className:'r'},$$(c.multas)),h('td',{className:'r'},$$(c.pagadoMens)),h('td',null),h('td',null),h('td',null),h('td',null)))),
     h('div',{style:{fontSize:11,color:SUAVE,marginTop:8}},'La semana se trae sola del Archivo de Pago cada vez que se abre allá. Si una semana no tiene resumen, se usa lo publicado al marcar Pagado o el cierre semanal antiguo; el monto manual reemplaza todo.')):null);
 
-  function lista(k,titulo,items,tot){var add=function(){cambiar(function(n){n[k]=n[k]||[];n[k].push({id:Date.now(),concepto:'',monto:0,factura:false});});};
+  function lista(k,titulo,items,tot){if(k==='variables')return listaVar(items,tot);var add=function(){cambiar(function(n){n[k]=n[k]||[];n[k].push({id:Date.now(),concepto:'',monto:0,factura:false});});};
     return h('div',{className:'ct-card'},tg(k==='fijos'?'fij':'var',titulo,(items||[]).length+' conceptos',$$(tot)),abre[k==='fijos'?'fij':'var']?h('div',null,
       h('table',{className:'ct-tab'},h('thead',null,h('tr',null,h('th',null,'Concepto'),h('th',{style:{textAlign:'right'}},'Monto'),h('th',{style:{textAlign:'center'}},'Factura'),h('th',null))),
         h('tbody',null,(items||[]).map(function(x,i){return h('tr',{key:x.id||i},h('td',null,inp(x.concepto,function(v){cambiar(function(n){n[k][i].concepto=v;});},{ph:'Concepto'})),
@@ -454,6 +463,43 @@ function CierreTotal(p){
           h('td',{style:{textAlign:'center'}},h('input',{type:'checkbox',disabled:cerr,checked:!!x.factura,title:'Con factura: el IVA va como crédito y el gasto se cuenta neto',onChange:function(e){var v=e.target.checked;cambiar(function(n){n[k][i].factura=v;});}})),
           h('td',{style:{textAlign:'right'}},cerr?null:h('button',{className:'ct-btn',style:{padding:'3px 9px',color:ROJO},onClick:function(){cambiar(function(n){n[k].splice(i,1);});}},'×')));}),
           h('tr',{className:'t'},h('td',null,'Total'),h('td',{className:'r'},$$(tot)),h('td',null),h('td',null)))),
+      cerr?null:h('button',{className:'ct-btn g',style:{marginTop:10},onClick:add},'+ Agregar')):null);}
+
+  function subirFoto(i,files){var fs=[].slice.call(files||[]).filter(function(f){return f&&/^image\/|pdf$/.test(f.type);});if(!fs.length)return;
+    Promise.all(fs.map(function(f){var ext=(f.name&&f.name.split('.').pop())||(f.type==='application/pdf'?'pdf':'png');var ruta='cierre-variables/'+mes+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.'+ext;
+      return db.storage.from('gastos-empresa').upload(ruta,f,{contentType:f.type,upsert:false}).then(function(r){if(r.error)throw r.error;return ruta;});}))
+    .then(function(rs){cambiar(function(n){var it=n.variables[i];it.fotos=(it.fotos||[]).concat(rs);});}).catch(function(e){alert('No se pudo subir: '+(e.message||e));});}
+  function verFoto(ruta){db.storage.from('gastos-empresa').createSignedUrl(ruta,600).then(function(r){if(r.error){alert(r.error.message);return;}window.open(r.data.signedUrl,'_blank');});}
+  function tipoSel(v,on,dis){return h('div',{style:{display:'inline-flex',borderRadius:999,border:'1px solid rgba(43,46,32,.14)',overflow:'hidden'}},[['empresa','Empresa'],['adelanto','Adelanto mío']].map(function(o){var a=(v||'empresa')===o[0];return h('button',{key:o[0],type:'button',disabled:dis,onClick:function(){on(o[0]);},style:{border:0,padding:'5px 10px',fontSize:11.5,fontWeight:800,cursor:dis?'default':'pointer',fontFamily:'inherit',background:a?(o[0]==='adelanto'?'#b7791f':'#2b2e20'):'#fff',color:a?'#fff':SUAVE}},o[1]);}));}
+  function listaVar(items,tot){items=items||[];var add=function(){cambiar(function(n){n.variables=n.variables||[];n.variables.push({id:Date.now(),concepto:'',monto:0,factura:false,tipo:'empresa',fotos:[]});});};
+    var gcV=gc||[];var n=items.length+gcV.filter(function(x){return !x.descartado;}).length;
+    var totTxt=$$(tot)+(c.adel?' · adelantos '+$$(c.adel):'');
+    return h('div',{className:'ct-card'},tg('var','Gastos variables',n+' conceptos',totTxt),abre['var']?h('div',null,
+      h('div',{className:'ct-scroll'},h('table',{className:'ct-tab'},h('thead',null,h('tr',null,h('th',null,'Concepto'),h('th',null,'Tipo'),h('th',{style:{textAlign:'right'}},'Monto'),h('th',{style:{textAlign:'center'}},'Factura'),h('th',null,'Respaldo'),h('th',null))),
+        h('tbody',null,items.map(function(x,i){var fotos=x.fotos||[];return h('tr',{key:x.id||i},
+          h('td',null,inp(x.concepto,function(v){cambiar(function(n){n.variables[i].concepto=v;});},{ph:'Concepto'})),
+          h('td',null,tipoSel(x.tipo,function(v){cambiar(function(n){n.variables[i].tipo=v;});},cerr)),
+          h('td',{className:'r'},inp(x.monto,function(v){cambiar(function(n){n.variables[i].monto=v===''?0:v;});},{n:1})),
+          h('td',{style:{textAlign:'center'}},h('input',{type:'checkbox',disabled:cerr||x.tipo==='adelanto',checked:!!x.factura&&x.tipo!=='adelanto',title:'Con factura: el IVA va como crédito y el gasto se cuenta neto',onChange:function(e){var v=e.target.checked;cambiar(function(n){n.variables[i].factura=v;});}})),
+          h('td',null,h('div',{style:{display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}},
+            fotos.map(function(f,k){return h('span',{key:f,style:{display:'inline-flex',alignItems:'center',gap:2}},h('button',{type:'button',className:'ct-btn',style:{padding:'3px 9px',fontSize:11},onClick:function(){verFoto(f);}},'Ver '+(k+1)),cerr?null:h('button',{type:'button',title:'Quitar',className:'ct-btn',style:{padding:'3px 7px',fontSize:11,color:ROJO},onClick:function(){cambiar(function(n){n.variables[i].fotos=(n.variables[i].fotos||[]).filter(function(z){return z!==f;});});}},'×'));}),
+            cerr?null:h('label',{className:'ct-btn',style:{padding:'3px 10px',fontSize:11,cursor:'pointer'}},'Subir',h('input',{type:'file',accept:'image/*,application/pdf',multiple:true,style:{display:'none'},onChange:function(e){subirFoto(i,e.target.files);e.target.value='';}})),
+            cerr?null:h('input',{placeholder:'o pega aquí (Ctrl+V)',onPaste:function(e){var fs=[].slice.call((e.clipboardData&&e.clipboardData.files)||[]);if(fs.length){e.preventDefault();subirFoto(i,fs);}},onChange:function(){},value:'',style:{width:120,fontSize:11,padding:'4px 8px',borderRadius:999,border:'1px dashed rgba(43,46,32,.25)',background:'transparent',fontFamily:'inherit'}}))),
+          h('td',{style:{textAlign:'right'}},cerr?null:h('button',{className:'ct-btn',style:{padding:'3px 9px',color:ROJO},onClick:function(){cambiar(function(n){n.variables.splice(i,1);});}},'×')));}),
+        gcV.map(function(x){var off=x.descartado;return h('tr',{key:'gc'+x.id,style:{opacity:off?0.45:1}},
+          h('td',null,h('div',{style:{fontWeight:700}},x.concepto),h('div',{style:{fontSize:11,color:SUAVE}},'Registrado desde el correo · '+dmy(x.fecha)+(x.monto_original&&x.moneda_original&&x.moneda_original!=='CLP'?' · '+x.moneda_original+' '+x.monto_original:'')+(x.cuenta_correo?' · '+x.cuenta_correo:''))),
+          h('td',null,tipoSel(x.tipo,function(v){gcCambiar(x.id,{tipo:v});},cerr||off)),
+          h('td',{className:'r',style:{fontWeight:700}},$$(x.monto)),
+          h('td',{style:{textAlign:'center'}},h('input',{type:'checkbox',disabled:cerr||off||x.tipo==='adelanto',checked:!!x.factura&&x.tipo!=='adelanto',onChange:function(e){gcCambiar(x.id,{factura:e.target.checked});}})),
+          h('td',{style:{fontSize:11,color:SUAVE}},'Correo'),
+          h('td',{style:{textAlign:'right'}},cerr?null:h('button',{className:'ct-btn',style:{padding:'3px 9px',fontSize:11},onClick:function(){gcCambiar(x.id,{descartado:!off});}},off?'Volver a contar':'No contar')));}),
+        h('tr',{className:'t'},h('td',null,'Total gasto de la empresa'),h('td',null),h('td',{className:'r'},$$(tot)),h('td',null),h('td',null),h('td',null)),
+        c.adel?h('tr',{className:'t'},h('td',{style:{color:'#b7791f'}},'Total adelantos tuyos'),h('td',null),h('td',{className:'r',style:{color:'#b7791f'}},$$(c.adel)),h('td',null),h('td',null),h('td',null)):null))),
+      c.adel?h('div',{style:{marginTop:12,padding:'12px 14px',borderRadius:14,background:'#fbf3e2',border:'1px solid rgba(183,121,31,.3)',fontSize:12.5,lineHeight:1.6}},
+        h('div',{style:{fontWeight:800,fontSize:13.5,marginBottom:4}},'Tus adelantos del mes'),
+        c.sueldoLuis?h('div',null,'Sueldo '+$$(c.sueldoLuis)+' − adelantos '+$$(c.adelSueldo)+' = ',h('b',null,$$(c.sueldoLuis-c.adelSueldo)+' por pagarte')):h('div',null,'No hay un sueldo tuyo en Gastos fijos este mes.'),
+        c.adelGan?h('div',null,'Se descuentan de tu ganancia: ',h('b',{style:{color:ROJO}},$$(c.adelGan)),' · ganancia después de PPM ',h('b',null,$$(c.resultado-c.ppm-c.adelGan))):null,
+        h('div',{style:{fontSize:11,color:SUAVE,marginTop:4}},'Los adelantos no se cuentan como gasto de la empresa: son parte de tu sueldo o de tu ganancia.')):null,
       cerr?null:h('button',{className:'ct-btn g',style:{marginTop:10},onClick:add},'+ Agregar')):null);}
 
   var regEl=c.gEmp.length?h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'Gastos registrados en Conciliación'),h('span',null,c.gEmp.length+' gastos con respaldo'),h('label',{style:{marginLeft:'auto',fontSize:12,cursor:'pointer'}},h('input',{type:'checkbox',disabled:cerr,checked:!cfg.exclGastos,onChange:function(e){var v=!e.target.checked;cambiar(function(n){n.cfg=n.cfg||{};n.cfg.exclGastos=v;});}}),' incluir en el cierre')),
