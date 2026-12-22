@@ -1389,6 +1389,9 @@ window.__informeCierre={
       var bloque=listo?'<div style="max-width:980px;margin:0 auto;padding:0 16px">'+analisis+'</div>':'<div style="max-width:1100px;margin:16px auto 0;padding:16px 22px;border-radius:14px;border:1px solid rgba(200,168,75,.5);background:#fffaf0;font-family:system-ui,sans-serif;font-size:13.5px;line-height:1.55;color:#2b2e20">'+analisis+'</div>';
       var e=html.indexOf('<div class="encabezado"'),fin=-1;
       if(e>=0){var d=0,re=/<(\/?)div\b/g,m;re.lastIndex=e;while((m=re.exec(html))){d+=m[1]?-1:1;if(d===0){fin=html.indexOf('>',m.index)+1;break;}}}
+      // los botones Imprimir / Descargar quedan junto al encabezado, arriba del análisis
+      var ba=fin>0?html.indexOf('<div class="barra-acciones"',fin):-1;
+      if(ba>=0&&ba-fin<40){var d2=0,re2=/<(\/?)div\b/g,m2;re2.lastIndex=ba;while((m2=re2.exec(html))){d2+=m2[1]?-1:1;if(d2===0){fin=html.indexOf('>',m2.index)+1;break;}}}
       if(fin>0)html=html.slice(0,fin)+bloque+html.slice(fin);
       else{var i=html.search(/<body[^>]*>/i);if(i>=0){var j=html.indexOf('>',i)+1;html=html.slice(0,j)+bloque+html.slice(j);}}}
     return {html:html,nombre:nombreArchivoInforme('DE CIERRE',dia,dia)};
