@@ -1168,6 +1168,7 @@ function construirHTMLResumenCobros(periodoLabel,resumen,totales){
 // 08-11-2026: Calendario Cobros (antes entrada aparte del menú) vive ahora como vista dentro de Cobros a Clientes (solo Super Admin).
 function cacheDB(){if(cacheDB.p)return cacheDB.p;cacheDB.p=new Promise(function(ok){try{var rq=indexedDB.open('transpgso_cobros',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('kv');};rq.onsuccess=function(){ok(rq.result);};rq.onerror=function(){ok(null);};}catch(e){ok(null);}});return cacheDB.p;}
 function cacheLeer(k){k='v2:'+k;return cacheDB().then(function(d){if(!d)return null;return new Promise(function(ok){try{var r=d.transaction('kv','readonly').objectStore('kv').get(k);r.onsuccess=function(){ok(r.result||null);};r.onerror=function(){ok(null);};}catch(e){ok(null);}});});}
+function contarPeriodo(desde,hasta){return db.from('envios').select('id',{count:'exact',head:true}).neq('estado','eliminado').gte('fecha',desde).lte('fecha',hasta).then(function(r){return r&&!r.error&&typeof r.count==='number'?r.count:null;},function(){return null;});}
 function cacheGuardar(k,v){k='v2:'+k;return cacheDB().then(function(d){if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').put(v,k);}catch(e){}});}
 function huellaEnvios(lista){var hsh=5381,str;(lista||[]).slice().sort(function(a,b){return a.codigo<b.codigo?-1:a.codigo>b.codigo?1:0;}).forEach(function(e){str=e.codigo+':'+e.estado+':'+(e.comuna||'')+':'+(e.peso||0)+':'+(e.seccion||'')+':'+(e.tuvo_siniestro?1:0)+':'+(+e.monto>0?1:0)+';';for(var i=0;i<str.length;i++)hsh=((hsh<<5)+hsh+str.charCodeAt(i))|0;});return (lista||[]).length+'#'+hsh;}
 // 14-12-2026: MOTOR ÚNICO DE COBRO. Lo usan Cobros a Clientes y el Cierre de Mes: mismos envíos (caché persistente +
@@ -1191,7 +1192,9 @@ function cargarEnviosPeriodo(desde,hasta,forzar){
         if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.monto!==e.monto||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
         else if(ant){delete mapa[e.codigo];cambio=true;}});
       var data=cambio?Object.keys(mapa).map(function(k){return mapa[k];}):base.data;
-      CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);return data;});}
+      // 21-12-2026: los envíos BORRADOS no aparecen como cambio; si el total del período no calza, se recarga entero.
+      return contarPeriodo(desde,hasta).then(function(n){if(n!==null&&n!==data.length)return completo();
+      CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);return data;});});}
   if(forzar)return completo();
   var mem=CC.env[kE];
   // Si ya hay en memoria un período que CONTIENE este (p.ej. el mes completo para una quincena), se parte de ahí filtrado.
@@ -1321,8 +1324,9 @@ function CobrosClientesTab(_ref4){
           if(dentro){if(!ant||ant.estado!==e.estado||ant.comuna!==e.comuna||ant.peso!==e.peso||ant.seccion!==e.seccion||ant.tuvo_siniestro!==e.tuvo_siniestro||ant.monto!==e.monto||ant.cliente!==e.cliente||ant.fecha!==e.fecha)cambio=true;mapa[e.codigo]=e;}
           else if(ant){delete mapa[e.codigo];cambio=true;}});
         var data=cambio?Object.keys(mapa).map(function(k){return mapa[k];}):base.data;
+        return contarPeriodo(periodo.desde,periodo.hasta).then(function(n){if(n!==null&&n!==data.length)return completo();
         CC.env[kE]={data:data,sync:maxUpd(L)>base.sync?maxUpd(L):base.sync,ts:Date.now()};cacheGuardar('env:'+kE,CC.env[kE]);
-        if(!cancelado){if(cambio)setEnvios(data);setCargando(false);}});}
+        if(!cancelado){if(cambio)setEnvios(data);setCargando(false);}});});}
     (forzar?Promise.resolve(null):(mem&&mem.data?Promise.resolve(mem):Promise.all([cacheLeer('env:'+kE),cacheLeer('of:'+kE)]).then(function(x){if(x[1])Object.assign(CC.of,x[1]);return x[0];})))
       .then(function(base){if(cancelado)return;
         if(base&&base.data&&base.sync){CC.env[kE]=base;setEnvios(base.data);setCargando(false);return delta(base);}
@@ -1360,7 +1364,9 @@ function CobrosClientesTab(_ref4){
     return function(){cancelado=true;};
   },[periodo.desde,periodo.hasta]);
 
-  var resumen=React.useMemo(function(){return calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente);},[envios,clientes,tarifasSeccionPorCliente]);
+  // 21-12-2026: clientes desactivados en Gestión de Clientes no aparecen en Cobros a Clientes.
+  var resumen=React.useMemo(function(){var inact={};(clientes||[]).forEach(function(c){if(c&&c.activo===false)inact[String(c.nombre||'').trim().toUpperCase()]=1;});
+    return calcularResumenCobrosClientes(envios,clientes,tarifasSeccionPorCliente).filter(function(r){return !inact[String(r.nombre||'').trim().toUpperCase()];});},[envios,clientes,tarifasSeccionPorCliente]);
   // ── 14-12-2026: TOTAL OFICIAL. La tarjeta ya no estima: cada cliente se calcula con generarReciboCobro
   // en modo 'calculo' (el MISMO cálculo del Detalle de cobro: tarifas por tipo, secciones, IVA, siniestros
   // descontados del período, retiros del período y ajuste por cancelados de períodos ya pagados). Se
