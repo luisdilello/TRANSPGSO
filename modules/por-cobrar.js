@@ -153,7 +153,9 @@ async function descargarActas(L,toast){var raiz=await carpetaPC(true,toast);if(!
   toast(L.length===1&&ok?'Guardado en '+ult:ok+' acta'+(ok!==1?'s':'')+' guardada'+(ok!==1?'s':'')+' en la carpeta'+(err?' · '+err+' con error: '+msg:''));}
 // 16-12-2026: al emitir, el acta se guarda sí o sí en su carpeta. Si ya hay permiso no pregunta;
 // si no, pide la carpeta en ese mismo clic (y entonces el acta no se abre en otra pestaña: queda en la carpeta).
-async function carpetaParaEmitir(toast){if(!window.showDirectoryPicker)return {raiz:null,pidio:false};var hd=HPC;if(!hd){try{hd=await idbPC('get');HPC=hd;}catch(e){}}
+async function carpetaParaEmitir(toast){if(!window.showDirectoryPicker)return {raiz:null,pidio:false};
+  // 22-12-2026: solo en el equipo de Luis se pide la carpeta; Yohana y el resto registran sin que aparezca el selector.
+  if(!((A.perfil||{}).esSuperAdmin))return {raiz:null,pidio:false};var hd=HPC;if(!hd){try{hd=await idbPC('get');HPC=hd;}catch(e){}}
   if(hd){try{if((await hd.queryPermission({mode:'readwrite'}))==='granted')return {raiz:hd,pidio:false};}catch(e){}}
   var r=await carpetaPC(true,toast);return {raiz:(r&&r!=='descargas')?r:null,pidio:true};}
 async function guardarSeguro(raiz,tipo,a){try{return ' · guardada en '+(await guardarActaPC(raiz,tipo,a));}catch(e){return ' · no se pudo guardar en la carpeta: '+(e&&(e.message||e.name));}}
