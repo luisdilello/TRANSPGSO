@@ -413,5 +413,6 @@ function Firmas(props){
     }));
 }
 
+window.FirmasGestionEntrega = GestionEntregaModal; // la usa Seguimiento en vivo (misma regla de fotos y estados)
 window.Firmas = Firmas;
 })();

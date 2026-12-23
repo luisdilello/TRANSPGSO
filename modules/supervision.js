@@ -18,6 +18,7 @@ var SECCIONES={
   pagos:['Pagos y Cobros','Trabajando en pagos y cobros'],
   siniestros:['Siniestros','Gestionando siniestros'],
   firmas:['Firmas Operadores','Firmando entregas'],
+  'seguimiento-vivo':['Seguimiento en vivo','Supervisando la ruta en vivo'],
   'firmas-vivo':['Firmas en Vivo','Revisando evidencias en vivo'],
   incidencias:['Incidencias','Revisando incidencias'],
   informes:['Informes','Preparando informes'],

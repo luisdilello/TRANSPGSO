@@ -462,5 +462,5 @@ function montarFlujo(T,cont,cnt,ui){
     etiquetas();});
   E.start();return E;
 }
-window.__cc3dMotor={crearEscena:crearEscena,montarFlujo:montarFlujo,proyectar:proyectar};
+window.__cc3dMotor={crearEscena:crearEscena,montarFlujo:montarFlujo,proyectar:proyectar,fondo:fondo,rbox:rbox,unir:unir,pintada:pintada};
 })();
