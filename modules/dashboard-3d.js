@@ -502,7 +502,7 @@ function CentroControl3D(props){
         try{refE.current&&refE.current.repintar&&refE.current.repintar();}catch(e){}},function(){});}
     c();var iv=setInterval(c,300000);return function(){vivo=false;clearInterval(iv);};},[]);
   R.useEffect(function(){if(props.cliente)return;var db=window.__app&&window.__app.db;if(!db)return;var vivo=true;
-    function c(){db.rpc('dinero_por_rendir').then(function(r){if(vivo&&r&&r.data){setPorRendir(r.data);window.__ccPorRendir=r.data;try{refE.current&&refE.current.repintar&&refE.current.repintar();}catch(e){}}},function(){});}
+    function c(){db.rpc('dinero_por_rendir').then(function(r){if(vivo&&r&&r.data){var D=r.data;if(props.mensajero){var nm=function(x){return String(x||'').toUpperCase().replace(/,/g,' ').replace(/\s+/g,' ').trim();},L=(D.mensajeros||[]).filter(function(x){return nm(x.m)===nm(props.mensajero);});D={mensajeros:L,n:L.reduce(function(a,x){return a+(+x.n||0);},0),total:L.reduce(function(a,x){return a+(+x.total||0);},0)};}setPorRendir(D);window.__ccPorRendir=D;try{refE.current&&refE.current.repintar&&refE.current.repintar();}catch(e){}}},function(){});}
     c();var iv=setInterval(c,300000);return function(){vivo=false;clearInterval(iv);};},[]);
   R.useEffect(function(){var iv=setInterval(function(){setTick2(function(x){return x+1;});},30000);return function(){clearInterval(iv);};},[]);
   var refNodo=R.useRef(setNodoSel);refNodo.current=setNodoSel;

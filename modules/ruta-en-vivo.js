@@ -43,6 +43,10 @@ function MensajeroVivo(p){
     var id=setInterval(function(){if(!document.hidden)cargar();},20000);return function(){clearInterval(id);};
   },[nombre,p.dia]);
   var paq=(det&&det.paquetes)||[];
+  // Abierto desde la ficha de KPI o desde Seguimiento en vivo no llega el resumen: se calcula con sus propios paquetes.
+  if(f.sal==null&&paq.length){var cE=function(L){return paq.filter(function(x){return L.indexOf(x.estado_final)>=0;}).length;},nE=cE(['entregado']),nR=cE(['reprogramado','en_bodega_fecha']),nC=cE(['cancelado','en_bodega_cancelado','retorno','siniestro']),nF=paq.filter(function(x){return x.estado_final;}).length;
+    var tsE=paq.map(function(x){return x.ts_entrega;}).filter(Boolean).sort(),tsS=paq.map(function(x){return x.ts_salida;}).filter(Boolean).sort();
+    f=Object.assign({sal:paq.length,ent:nE,rep:nR,can:nC,cerr:nF,pend:paq.length-nF,pE:nE/paq.length*100,pO:nE+nR+nC?nE/(nE+nR+nC)*100:null,primera_salida:tsS[0]||null,ultima_entrega:tsE[tsE.length-1]||null,hEnt:tsE.length&&p.esHoy?(Date.now()-new Date(tsE[tsE.length-1]))/3600000:null},f);}
   var envios=R.useMemo(function(){return paq.map(function(x){return {codigo:x.codigo,estado:x.estado,comuna:x.comuna,mensajero:x.mensajero,cliente:x.cliente,destinatario:x.destinatario,direccion:x.direccion,fecha:x.fecha,lat:x.lat,lng:x.lng};});},[det]);
   var ahora=new Date();
   var ent=paq.filter(function(x){return x.ts_entrega;});
@@ -95,7 +99,7 @@ function MensajeroVivo(p){
           h('div',{style:{position:'absolute',left:0,top:0,bottom:0,width:cerrPct+'%',background:'rgba(232,199,102,.35)',transition:'width .8s'}}),
           h('div',{style:{position:'absolute',left:0,top:0,bottom:0,width:entPct+'%',background:'linear-gradient(90deg,#2e7d4f,#36c47f)',boxShadow:'0 0 14px rgba(54,196,127,.6)',borderRadius:9,transition:'width .8s'}}),
           f.esperado!=null&&f.estado!=='terminado'&&h('div',{style:{position:'absolute',top:0,bottom:0,left:f.esperado+'%',width:3,background:'#ff5a5a',boxShadow:'0 0 8px #ff5a5a'}})))),
-    listo3d&&window.__dash3d?h(window.__dash3d.CentroControl3D,{key:nombre,envios:envios,titulo:'Ruta de '+tit(nombre),subtitulo:'Sus '+paq.length+' paquetes del día en tiempo real: de la bodega a la entrega'}):h('div',{style:Object.assign({},caja,{padding:30,textAlign:'center'})},'Cargando vista 3D…'),
+    listo3d&&window.__dash3d?h(window.__dash3d.CentroControl3D,{key:nombre,envios:envios,mensajero:nombre,titulo:'Ruta de '+tit(nombre),subtitulo:'Sus '+paq.length+' paquetes del día en tiempo real: de la bodega a la entrega'}):h('div',{style:Object.assign({},caja,{padding:30,textAlign:'center'})},'Cargando vista 3D…'),
     h('div',{className:'mv-2',style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}},
       h('div',{style:Object.assign({},caja,{padding:'14px 16px'})},
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:1.6,color:'#fff',marginBottom:10}},'Entregas por hora'),
