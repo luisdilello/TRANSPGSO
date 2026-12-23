@@ -615,7 +615,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 .dashx button:focus-visible{outline:2px solid #c8a84b;outline-offset:2px}
 .dashx .dx-col{cursor:pointer}
 .dashx .dx-col:hover{z-index:5}
-.dashx .dx-col .dx-rise{transition:filter .2s}
+.dashx .dx-col .dx-rise{transition:filter .2s;clip-path:inset(-40px -14px -4px -14px)}
 .dashx .dx-col:hover .dx-rise{filter:brightness(1.18)}
 /* columna cilíndrica: cada estado es un tramo con su tapa */
 .dashx .dx-seg{position:relative;border-radius:0 0 50% 50%/0 0 6px 6px;margin-bottom:-6px;padding-bottom:6px;box-sizing:content-box;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;background:linear-gradient(90deg,color-mix(in srgb,var(--s) 52%,#0c0e08),var(--s) 34%,color-mix(in srgb,var(--s) 78%,#fff) 52%,var(--s) 70%,color-mix(in srgb,var(--s) 45%,#0c0e08))}
@@ -799,7 +799,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261223013640;
+window.__MODULES_VERSION=20261223013926;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -3930,7 +3930,7 @@ function Dashboard(_ref7){
               React.createElement('div',{className:'r r'+(i+1)},i+1),
               React.createElement('div',{style:{minWidth:0}},
                 React.createElement('div',{className:'n'},m.nombre),
-                React.createElement('div',{className:'tubo',style:{marginTop:6}},React.createElement('div',{className:'tubo-fill',style:{width:r*100+'%',background:'linear-gradient(90deg,#1f6b40,#3fbf7f)'}}))),
+                React.createElement('div',{className:'tubo',style:{marginTop:6}},React.createElement('div',{className:'tubo-fill',style:{width:r*100+'%',background:r>=.95?'linear-gradient(90deg,#1f6b40,#3fbf7f)':r>=.85?'linear-gradient(90deg,#a8842e,#e8c766)':'linear-gradient(90deg,#a02828,#e0675f)'}}))),
               React.createElement('div',{className:'v'},React.createElement('b',{style:{color:r>=.95?'#1f6b40':r>=.85?'#8a6a12':'#a02828'}},(r*100).toFixed(1)+'%'),m.entregado+' de '+m.total)
             );})
           ))
