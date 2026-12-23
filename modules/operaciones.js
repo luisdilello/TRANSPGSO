@@ -478,7 +478,8 @@ function exportarCierreHTML(r){
   descargarHTML(titulo+'.html',html);
 }
 
-function exportarFirmasVivoHTML(filtrados,periodoLabel,notas){
+window.__exportarFirmasVivoHTML=function(a,b,c,d){return exportarFirmasVivoHTML(a,b,c,d);};
+function exportarFirmasVivoHTML(filtrados,periodoLabel,notas,titulo){
   notas=notas||{};
   var filas=filtrados.map(function(e){
     var fotos=parsearFotos(e.fotos_entrega);
@@ -492,13 +493,13 @@ function exportarFirmasVivoHTML(filtrados,periodoLabel,notas){
       +(notas[e.codigo]?'<div style="font-size:12px;margin-bottom:8px;padding:6px 9px;border-left:3px solid #2e7d4f;background:#F1F8F2;border-radius:6px;white-space:pre-wrap"><b style="color:#2e7d4f">Comentario: </b>'+escHTML(String(notas[e.codigo].nota).trim())+'</div>':'')
       +'<div style="display:flex;flex-wrap:wrap;gap:2px">'+imgsHtml+'</div></div>';
   }).join('');
-  var html=estiloBaseHTML('Firmas en Vivo - '+periodoLabel)
-    +headerReciboHTML('Firmas en Vivo · Operaciones',periodoLabel.toUpperCase())
+  var html=estiloBaseHTML((titulo||'Firmas en Vivo')+' - '+periodoLabel)
+    +headerReciboHTML((titulo||'Firmas en Vivo')+' · Operaciones',periodoLabel.toUpperCase())
     +'<div style="padding:16px;max-width:900px;margin:0 auto">'
     +'<div style="font-size:12px;color:#888;margin-bottom:14px">'+filtrados.length+' envío'+(filtrados.length!==1?'s':'')+' · generado '+new Date().toLocaleString('es-CL')+'</div>'
     +(filas||'<div style="font-size:12px;color:#999">Sin envíos que coincidan con los filtros.</div>')
     +'</div></body></html>';
-  descargarHTML('Firmas_En_Vivo_'+ymd(new Date())+'.html',html);
+  descargarHTML((titulo?titulo.replace(/\s+/g,'_')+'_'+periodoLabel.replace(/[^\wÁÉÍÓÚÑáéíóúñ-]+/g,'_'):'Firmas_En_Vivo_'+ymd(new Date()))+'.html',html);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════════════

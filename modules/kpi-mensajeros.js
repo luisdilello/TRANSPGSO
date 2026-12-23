@@ -289,9 +289,9 @@ function Ficha(props){
         h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:28,letterSpacing:1.6,color:'#fff',lineHeight:1}},nombre),h('div',{style:{fontSize:12,fontWeight:700,color:'#d9d3bd',marginTop:3}},'Ficha del mensajero'+(last&&last.pos?' · semana actual #'+last.pos+' de '+last.cnt:''))),
         last&&copaBadge(last.nivel),nav('‹',props.onPrev),nav('›',props.onNext),
         h('button',{type:'button',onClick:props.onClose,style:{width:38,height:38,borderRadius:10,border:'1px solid rgba(232,199,102,.5)',background:'rgba(255,255,255,.08)',color:'#f7dd8c',fontWeight:900,fontSize:16,cursor:'pointer'}},'×')),
-      h('div',{style:{display:'flex',gap:6,padding:'0 18px',borderBottom:'1px solid #e3dbc4',background:'#fbf8ef'}},tabB('hoy','Hoy en vivo'),props.puedeRend&&tabB('rend','Rendimiento')),
+      h('div',{style:{display:'flex',gap:6,padding:'0 18px',borderBottom:'1px solid #e3dbc4',background:'#fbf8ef'}},tabB('hoy',props.dia&&props.dia!==hoyCL()?'Ruta del día':'Hoy en vivo'),props.puedeRend&&tabB('rend','Rendimiento')),
       h('div',{style:{padding:18}},
-        tab==='hoy'?(vivoListo&&window.MensajeroVivo&&fila?h(window.MensajeroVivo,{key:nombre,db:db,dia:hoyCL(),esHoy:true,mensajero:nombre,fila:fila,onClose:props.onClose,onPrev:props.onPrev,onNext:props.onNext}):h('div',{style:{padding:30,textAlign:'center',color:'#7a7766'}},'Cargando…')):
+        tab==='hoy'?(vivoListo&&window.MensajeroVivo&&fila?h(window.MensajeroVivo,{key:nombre,db:db,dia:props.dia||hoyCL(),esHoy:!props.dia||props.dia===hoyCL(),mensajero:nombre,fila:fila,onClose:props.onClose,onPrev:props.onPrev,onNext:props.onNext}):h('div',{style:{padding:30,textAlign:'center',color:'#7a7766'}},'Cargando…')):
         h(Rendimiento,{m:sem,tend:tend}))));
 }
 function Rendimiento(p){var m=p.m,tend=p.tend;
@@ -344,7 +344,7 @@ function KpiMensajeros(props){
     abierto&&h(Ficha,{key:'f',nombre:abierto,puedeRend:puedeRend,vivoFilas:vivoFilas,tab:modo==='vivo'?'hoy':'rend',onClose:function(){setAbierto(null);},
       onPrev:idx>0?function(){setAbierto(orden[idx-1]);}:null,onNext:idx>=0&&idx<orden.length-1?function(){setAbierto(orden[idx+1]);}:null}));
 }
-window.KpiMensajeros=KpiMensajeros;
+window.KpiMensajeros=KpiMensajeros;window.KpiFichaMensajero=Ficha; // la abre también Seguimiento en vivo
 
 window.KpiMensajerosV2=KpiMensajerosV2;
 })();
