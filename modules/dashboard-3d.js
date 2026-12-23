@@ -560,7 +560,7 @@ function CentroControl3D(props){
     if(modo==='carrera')return;
     if(!envios.length)return;
     Promise.all([cargarThree().then(function(T){return cargarMotor().then(function(){return T;});}),modo==='mapa'?cargarGeo():null]).then(function(rr){var T=rr[0],geo=rr[1];if(!vivo||!refC.current)return;
-      var ui={titulo:titulo,nodoDe:nodoDe,pad:function(){var c=refC.current,w=c?c.clientWidth:0;return w>=900?{r:292,t:70}:{r:0,t:w<600?64:0};},cliente:!!props.cliente,lo:res.lo,hi:res.hi,tip:refTip.current,labels:refLab.current,onNodo:function(k){if(k==='por_rendir'&&props.cliente){if(window.__irCobrosCli)window.__irCobrosCli();return;}refNodo.current(function(prev){return k&&prev!==k?k:(k?null:null);});},onLost:function(){setTimeout(function(){setGen(function(g){return g+1;});},800);}};
+      var ui={titulo:titulo,nodoDe:nodoDe,pad:function(){var c=refC.current,w=c?c.clientWidth:0;return w>=900?{r:292,t:70}:{r:0,t:64};},cliente:!!props.cliente,lo:res.lo,hi:res.hi,tip:refTip.current,labels:refLab.current,onNodo:function(k){if(k==='por_rendir'&&props.cliente){if(window.__irCobrosCli)window.__irCobrosCli();return;}refNodo.current(function(prev){return k&&prev!==k?k:(k?null:null);});},onLost:function(){setTimeout(function(){setGen(function(g){return g+1;});},800);}};
       try{var cntVivo=Object.assign({},res.cnt);Object.keys(vivoRef.current).length&&Object.keys(deltasRef.current).forEach(function(k){cntVivo[k]=Math.max(0,(cntVivo[k]||0)+deltasRef.current[k]);});
         E=modo==='flujo'?window.__cc3dMotor.montarFlujo(T,refC.current,cntVivo,ui):montarMapa(T,refC.current,res.datos,ui,geo);refE.current=E;window.__cc3dE=E;reintRef.current=0;}
       catch(e){console.error('[cc3d]',e);
