@@ -392,7 +392,7 @@ function ReportarModal(props){
       React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'flex-end'}},
         React.createElement('button',{disabled:enviando,onClick:agregarAlInforme,title:'Agrega esta pieza y el motivo al informe de operadores del día (Informes → Novedades del día)',style:{padding:'8px 14px',borderRadius:8,border:'none',background:'var(--gold)',color:'#fff',fontWeight:700,fontSize:12,cursor:enviando?'default':'pointer',marginRight:'auto'}},'Agregar al informe'),
         React.createElement('button',{disabled:enviando,onClick:function(){ejecutar(false);},style:{padding:'8px 14px',borderRadius:8,border:'1px solid var(--border)',background:'var(--cream)',color:'var(--text-main)',fontWeight:700,fontSize:12,cursor:enviando?'default':'pointer'}},'Solo registrar incidencia'),
-        React.createElement('button',{disabled:enviando,onClick:function(){ejecutar(true);},style:{padding:'8px 14px',borderRadius:8,border:'none',background:'var(--danger)',color:'#fff',fontWeight:700,fontSize:12,cursor:enviando?'default':'pointer'}},enviando?'...':'Aplicar multa y registrar')
+        !props.sinMulta&&React.createElement('button',{disabled:enviando,onClick:function(){ejecutar(true);},style:{padding:'8px 14px',borderRadius:8,border:'none',background:'var(--danger)',color:'#fff',fontWeight:700,fontSize:12,cursor:enviando?'default':'pointer'}},enviando?'...':'Aplicar multa y registrar')
       )
     )
   );

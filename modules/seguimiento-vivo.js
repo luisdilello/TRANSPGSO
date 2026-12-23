@@ -175,10 +175,11 @@ function SeguimientoVivo(props){
   if(qq&&filas.some(function(f){return f.n.indexOf(qq)>=0;}))vis=vis.filter(function(f){return f.n.indexOf(qq)>=0;});
 
   // ── Buscar un paquete por código, destinatario o dirección ──
-  useEffect(function(){var t=q.trim();if(t.length<4){setQr(null);return;}var id=setTimeout(function(){
-      var b=db.from('envios').select('codigo,destinatario,direccion,comuna,estado,mensajero'),lim2=t.replace(/[%,()*\\]/g,' ').trim();
-      b=/^[A-Z]{0,6}\d[\dA-Z-]{3,}$/i.test(t)?b.ilike('codigo',lim2+'%'):b.gte('fecha',addD(diaR.current,-12)).or('destinatario.ilike.%'+lim2+'%,direccion.ilike.%'+lim2+'%');
-      b.order('updated_at',{ascending:false}).limit(6).then(function(r){setQr((r&&r.data)||[]);},function(){setQr([]);});},420);return function(){clearTimeout(id);};},[q]);
+  useEffect(function(){var t=q.trim(),muerta=false;if(t.length<4){setQr(null);return;}var id=setTimeout(function(){
+      var C='codigo,destinatario,direccion,comuna,estado,mensajero',l=t.replace(/[%,()*\\]/g,' ').trim(),esCod=/^[A-Z]{0,6}\d[\dA-Z-]{3,}$/i.test(t),viva=function(r){if(!muerta)setQr((r&&r.data)||[]);},no=function(){if(!muerta)setQr([]);};
+      // Código completo: directo por índice. Parcial, destinatario o dirección: solo envíos recientes, para que responda rápido.
+      function parcial(){var b=db.from('envios').select(C).gte('fecha',addD(diaR.current,esCod?-30:-12));b=esCod?b.ilike('codigo','%'+l+'%'):b.or('destinatario.ilike.%'+l+'%,direccion.ilike.%'+l+'%');b.order('fecha',{ascending:false}).limit(6).then(viva,no);}
+      if(esCod)db.from('envios').select(C).eq('codigo',l.toUpperCase()).limit(1).then(function(r){if(r&&r.data&&r.data.length)viva(r);else parcial();},no);else parcial();},420);return function(){muerta=true;clearTimeout(id);};},[q]);
   function irPaquete(e){var n=norm(e.mensajero),f=enRuta.filter(function(x){return x.n===n;})[0];setQ('');setQr(null);if(f){abrir(n,e.codigo);}else if(puedeEnvio)gestionar(e.codigo);else toast('Ese paquete no salió a ruta el '+dia.slice(8)+'-'+dia.slice(5,7));}
 
   // ── Paquetes del mensajero elegido ──
@@ -281,7 +282,7 @@ function SeguimientoVivo(props){
     visor&&h(Visor,{fotos:visor.fotos,i:visor.i,onClose:function(){setVisor(null);}}),
     gest&&window.GestionEnvios&&ficha()&&ReactDOM.createPortal(h('div',{style:{position:'relative',zIndex:1300}},h(window.GestionEnvios,Object.assign({},ficha().props,{soloFicha:{codigo:gest,posicion:'',onAnterior:null,onSiguiente:null,onClose:function(){setGest(null);todo();},onCambio:function(){todo();}}}))),document.body),
     firma&&ReactDOM.createPortal(h('div',{style:{position:'relative',zIndex:1300}},h(window.FirmasGestionEntrega,{envio:firma.envio,mensajeroNombre:firma.envio.mensajero,adminNombre:yo(),motivosReprogramacion:firma.motivos,toast:toast,onClose:function(){setFirma(null);},onGuardado:function(){setFirma(null);todo();}})),document.body),
-    rep&&ReactDOM.createPortal(h(window.OperacionesReportarModal,{envio:{codigo:rep.p.codigo,mensajero:rep.p.mensajero_hoy||sel,cliente:rep.p.cliente,comuna:rep.p.comuna,estado:rep.p.estado},toast:toast,nombreUsuario:yo(),onClose:function(){var r=rep;setRep(null);if(!r.hecho)r.fin(false);},onDone:function(){var r=rep;r.hecho=true;marcar(r.p,'reportada').then(function(){r.fin(true);cargar();});}}),document.body));
+    rep&&ReactDOM.createPortal(h(window.OperacionesReportarModal,{envio:{codigo:rep.p.codigo,mensajero:rep.p.mensajero_hoy||sel,cliente:rep.p.cliente,comuna:rep.p.comuna,estado:rep.p.estado},toast:toast,nombreUsuario:yo(),sinMulta:!(window.__app.perfil&&window.__app.perfil.esSuperAdmin),onClose:function(){var r=rep;setRep(null);if(!r.hecho)r.fin(false);},onDone:function(){var r=rep;r.hecho=true;marcar(r.p,'reportada').then(function(){r.fin(true);cargar();});}}),document.body));
 }
 function Accion(p){var _o=useState(false),o=_o[0],setO=_o[1],vivo=useRef(true);useEffect(function(){vivo.current=true;return function(){vivo.current=false;};},[]);
   return Btn(o?'Guardando…':p.t,function(){setO(true);Promise.resolve(p.f()).then(function(){if(vivo.current)setO(false);},function(){if(vivo.current)setO(false);});},p.c,{disabled:o,style:p.s});}
