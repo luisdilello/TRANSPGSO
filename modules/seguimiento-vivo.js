@@ -38,7 +38,7 @@ function motivos(p){var L=[],s=p.senales||[],d=p.auto&&p.auto.d||{};
   if(s.indexOf('lejos')>=0)L.push('Se marcó a '+fmt(p.dist)+' m de la dirección');
   if(s.indexOf('rafaga')>=0)L.push('Cerró 5 o más entregas en 3 minutos en direcciones distintas');
   if(s.indexOf('fotos_mala')>=0)L.push('Fotos rechazadas en la revisión: '+(d.resumen||'no prueban la entrega'));
-  if(s.indexOf('fotos_dudosa')>=0)L.push('Fotos dudosas: '+(d.resumen||'conviene mirarlas'));
+  if(s.indexOf('fotos_dudosa')>=0)L.push('Fotos incompletas: '+(d.resumen||'conviene mirarlas'));
   return L;}
 function abierto(p){return (p.senales||[]).length>0&&!p.rev&&!p.rep;}
 function tipoDe(p,F){if(!p.estado_final)return 'pend';if(abierto(p)||F[p.codigo])return 'mal';return p.estado_final==='entregado'?'ok':'mor';}
@@ -301,6 +301,7 @@ function Ficha(x){var p=x.p,_e=useState(null),e=_e[0],setE=_e[1],_h=useState(nul
     L.length?h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:9}},L.map(function(f,i){return h(Foto,{key:i,g:true,u:f.u,t:f.t,onClick:function(){x.onVisor({fotos:L,i:i});}});})):h('div',{className:'sv-av'},p.estado_final?'Esta gestión no tiene fotos.':'Aún no tiene fotos de entrega.'),
     (p.falta||(mm.length>0))&&h('div',{className:'sv-av'+(p.falta?' ro':''),style:{marginTop:13}},p.falta&&h('p',null,h('b',null,'Detectado por el sistema: '),p.falta.motivo),p.falta&&p.falta.comentario&&h('p',null,p.falta.comentario),!p.falta&&mm.map(function(m){return h('p',{key:m},m);}),
       (p.rev||p.rep)&&h('p',{className:'sv-s'},p.rev?(p.rev.r==='ok'?'Revisada por ':'Reportada por ')+tit(p.rev.por):'Reportada por '+tit(p.rep.por))),
+    p.auto&&!p.falta&&!mm.length&&h('div',{className:'sv-s',style:{marginTop:11,color:p.auto.v==='ok'?VE:AM}},p.auto.v==='ok'?'Fotos revisadas: completas':'Fotos revisadas: '+((p.auto.d&&p.auto.d.resumen)||'falta evidencia')),
     h('div',{className:'sv-fi',style:{marginTop:12}},x.onBien&&h(Accion,{t:p.falta?'Descartar':'Está bien',f:x.onBien,s:{flex:1}}),x.onMal&&(p.estado_final||p.falta)&&h(Accion,{t:p.falta?'Confirmar falta':'Reportar falta',c:'r',f:x.onMal,s:{flex:1}})),
     h('div',{className:'sv-h3'},'Gestionar'),
     h('div',{style:{fontSize:13.5,marginBottom:10}},'Estado actual: ',h('b',null,EI&&act?EI(act).label:act||'—'),', con ',h('b',null,tit(norm(p.mensajero_hoy))||'nadie')),
