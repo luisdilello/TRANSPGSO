@@ -136,7 +136,7 @@ function todos(T,cont,capa,D,ui){
   var dep=R*dx+.5,mej=null,tw=G.reduce(function(a,g){return a+g.w+sep;},0),mw=G.reduce(function(a,g){return Math.max(a,g.w);},0);
   // cantidad de calles que deja los bloques más grandes en este espacio
   for(var S=1;S<=26;S++){var W=Math.max(mw,tw/S*1.02),fs=[];G.forEach(function(g){for(var i=0;i<fs.length;i++)if(fs[i].w+g.w+sep<=W+.01){fs[i].w+=g.w+sep;fs[i].g.push(g);return;}fs.push({w:g.w,g:[g]});});
-    var r0=Math.max((W+3)/(KF*ref),(fs.length*(dep+front)*.68+2.6)/KF);if(!mej||r0<mej.r*.985)mej={r:r0,W:W,fs:fs};}
+    var r0=Math.max((W+6)/(KF*ref),(fs.length*(dep+front)*.68+2.6)/KF);if(!mej||r0<mej.r*.985)mej={r:r0,W:W,fs:fs};}
   var E0=Math.min(1,62/mej.W),B=base(T,cont,{cam:{bloom:.16,bloomTh:1.5,exp:1.0,r:mej.r*E0,pol:.84,az:0,ty:0,tz:.4,fov:FOV,ref:ref,quieto:true,fogNear:mej.r*E0+60,fogFar:mej.r*E0+220},onClick:function(i){ui.onSel(D.paq[i].k,D.paq[i].men);},onLost:ui.onLost}),E=B.E;
   var gr=new T.Group();gr.scale.setScalar(E0);E.sc.add(gr);
   var M=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),c1=new T.Color(),osc=new T.Color('#23271b'),P=[];
