@@ -1779,7 +1779,7 @@ function renderCampoLargo(campo,label,tipo,candado){
   );
 }
 // Ficha del envío + confirmación de cambios. La usan la pantalla completa y el modo soloFicha.
-const fichaUI=React.createElement(React.Fragment,null,confirmCambio&&/*#__PURE__*/React.createElement(Modal,{title:'¿Confirmas este cambio?',onClose:cancelarConfirmCambio,blockBackdropClose:true},
+const fichaUI=React.createElement(React.Fragment,null,confirmCambio&&/*#__PURE__*/React.createElement('div',{style:{position:'relative',zIndex:1300}},React.createElement(Modal,{title:'¿Confirmas este cambio?',onClose:cancelarConfirmCambio,blockBackdropClose:true},
   React.createElement('div',{style:{padding:'4px 4px 18px'}},
     React.createElement('div',{style:{fontSize:11,color:'var(--text-mid)',marginBottom:10,fontWeight:700,textTransform:'uppercase',letterSpacing:1.5}},confirmCambio.campoLabel),
     React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',fontSize:15}},
@@ -1792,7 +1792,7 @@ const fichaUI=React.createElement(React.Fragment,null,confirmCambio&&/*#__PURE__
     React.createElement('button',{className:'btn-secondary',onClick:cancelarConfirmCambio},'Cancelar'),
     React.createElement('button',{className:'btn-primary',onClick:aplicarConfirmCambio,autoFocus:true},'✓ Confirmar')
   )
-),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,sub:soloFicha&&soloFicha.posicion||undefined,wide:true,onClose:cerrarFicha},
+)),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,sub:soloFicha&&soloFicha.posicion||undefined,wide:true,onClose:cerrarFicha},
   soloFicha&&(soloFicha.onAnterior||soloFicha.onSiguiente)&&React.createElement('div',{style:{display:'flex',gap:6,marginBottom:12}},
     React.createElement('button',{type:'button',className:'btn-secondary',disabled:!soloFicha.onAnterior,onClick:soloFicha.onAnterior||undefined,style:{padding:'7px 14px',fontSize:12.5,opacity:soloFicha.onAnterior?1:.4}},'Anterior'),
     React.createElement('button',{type:'button',className:'btn-secondary',disabled:!soloFicha.onSiguiente,onClick:soloFicha.onSiguiente||undefined,style:{padding:'7px 14px',fontSize:12.5,opacity:soloFicha.onSiguiente?1:.4}},'Siguiente')),
