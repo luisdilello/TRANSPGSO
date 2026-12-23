@@ -268,7 +268,7 @@ function Checklist(props){
         h('div',{style:{display:'flex',gap:8}},h('a',{href:izoom.captura_url,target:'_blank',rel:'noopener',style:{color:K.oro,fontWeight:800,fontSize:13}},'Abrir en otra pestaña'),
           h('button',{type:'button',onClick:function(){setIzoom(null);},style:{border:'1px solid rgba(255,255,255,.3)',background:'rgba(255,255,255,.1)',color:'#fff',borderRadius:8,padding:'4px 12px',fontWeight:800,cursor:'pointer'}},'Cerrar')))));
   var panelCarga=(function(){
-    if(sel!=='todos'&&norm(sel)!=='YOHANA VIVAS')return null;
+    if(!props.solo&&sel!=='todos'&&norm(sel)!=='YOHANA VIVAS')return null;
     var dw=D(fecha).getDay();if(dw===0)return null;
     var lst=cargaCli||[];
     var cargados=lst.filter(function(x){return x.cargados>0;}).sort(function(a,b){return b.cargados-a.cargados;});
