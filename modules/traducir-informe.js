@@ -68,7 +68,12 @@ async function html(h,idioma){
     // marcas y símbolos sueltos al inicio y al final no aportan al texto: se dejan fuera para reutilizar más traducciones
     u.pide=conLetras(u.t);});
   var aviso=await pedir(U.filter(function(u){return u.pide;}).map(function(u){return u.t;}),idioma),sin=0;
-  U.forEach(function(u){var t=u.pide?memoria[idioma].get(u.t):u.t;if(t==null){sin++;t=u.t;}
+  // si el traductor no pudo respetar el formato interno (un salto de línea a mitad de título, por ejemplo), va como texto simple
+  var falla=U.filter(function(u){return u.el&&u.pide&&!memoria[idioma].has(u.t);});
+  if(falla.length&&!aviso){falla.forEach(function(u){u.simple=u.t.replace(/\s*⟦\/?t\d+⟧\s*/g,' ').replace(/\s+/g,' ').trim();});
+    aviso=await pedir(falla.map(function(u){return u.simple;}),idioma);}
+  U.forEach(function(u){if(u.simple&&memoria[idioma].has(u.simple)){u.el.textContent=desenmascarar(memoria[idioma].get(u.simple),u.d);return;}
+    var t=u.pide?memoria[idioma].get(u.t):u.t;if(t==null){sin++;t=u.t;}
     if(u.el){if(!reconstruir(doc,u.el,t,u.tags,u.d))sin++;}else u.nodo.nodeValue=u.pre+desenmascarar(t,u.d)+u.pos;});
   doc.documentElement.setAttribute('lang',idioma==='zh'?'zh-CN':'en');
   var suf=idioma==='zh'?' CHINO':' INGLES',tit=ti?ti.textContent:'';
