@@ -590,29 +590,50 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 .cc-ajuste-row input[type=number]{width:130px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:12px;outline:none;font-family:'JetBrains Mono';}
 .cc-ajuste-row input:focus{border-color:var(--gold);}
 
-/* ── Dashboard 3D (08-11-2026) ── */
-.dashx .panel{position:relative;background:radial-gradient(120% 80% at 0% 0%,#ffffff 0%,#fbf7ec 55%,#f4ecd6 100%);border:1px solid rgba(200,168,75,.32);border-top:1px solid rgba(255,255,255,.9);border-radius:20px;box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(200,168,75,.18) inset,0 28px 50px -24px rgba(43,46,32,.35),0 8px 18px rgba(43,46,32,.08);overflow:visible}
-.dashx .panel:before{content:'';position:absolute;left:22px;right:22px;top:-1px;height:3px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,transparent,#c8a84b 20%,#ffe59a 50%,#c8a84b 80%,transparent);box-shadow:0 0 14px rgba(232,199,102,.55)}
-.dashx .panel-title{font-size:21px!important;letter-spacing:2.6px!important;display:flex;align-items:center;gap:10px}
-.dashx .panel-title:before{content:'';width:10px;height:22px;border-radius:3px;background:linear-gradient(180deg,#ffe59a,#c8a84b 55%,#8a6a1c);box-shadow:0 3px 8px rgba(168,132,46,.45),inset 0 1px 0 rgba(255,255,255,.7);transform:skewY(-12deg);flex:none}
-.dashx .stat-card{background:radial-gradient(130% 90% at 20% 0%,#ffffff 0%,#faf5e8 60%,#efe5cb 100%)!important;border:1px solid rgba(200,168,75,.28)!important;border-top:1px solid #fff!important;border-radius:18px!important;box-shadow:0 1px 0 #fff inset,0 -5px 0 color-mix(in srgb,var(--card-accent,#c8a84b) 85%,#000) inset,0 22px 34px -14px color-mix(in srgb,var(--card-accent,#c8a84b) 55%,transparent),0 6px 12px rgba(43,46,32,.08)!important;transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s!important}
-.dashx .stat-card:hover{transform:perspective(700px) rotateX(10deg) translateY(-8px)!important}
-.dashx .stat-card:after{opacity:.16!important;width:120px!important;height:120px!important;right:-40px!important;bottom:-50px!important;filter:blur(6px)}
-.dashx .stat-card .stat-value{text-shadow:none!important;filter:drop-shadow(0 2px 0 rgba(0,0,0,.10)) drop-shadow(0 6px 10px color-mix(in srgb,var(--card-accent,#c8a84b) 40%,transparent))}
-.dashx .bar-track{height:12px!important;border-radius:8px!important;background:linear-gradient(180deg,#e2dccb,#f6f2e6 55%,#dcd4bf)!important;box-shadow:inset 0 2px 4px rgba(0,0,0,.16),inset 0 -1px 0 rgba(255,255,255,.8)!important;overflow:hidden}
-.dashx .bar-fill,.dashx .tubo-fill{position:relative;border-radius:8px!important;box-shadow:0 0 10px rgba(0,0,0,.08)}
-.dashx .bar-fill:after,.dashx .tubo-fill:after{content:'';position:absolute;left:2px;right:2px;top:1px;height:45%;border-radius:8px 8px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0))}
-.dashx .tubo{height:12px;border-radius:8px;background:linear-gradient(180deg,#e2dccb,#f6f2e6 55%,#dcd4bf);box-shadow:inset 0 2px 4px rgba(0,0,0,.16),inset 0 -1px 0 rgba(255,255,255,.8);overflow:hidden}
-.dashx .tubo-fill{height:100%}
-.dashx .dx-card{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
-.dashx .dx-card:not(:disabled):hover{transform:perspective(600px) rotateX(8deg) translateY(-6px)}
-.dashx .dx-col{cursor:pointer;transition:transform .25s,filter .25s}
+/* ── Dashboard (23-12-2026): superficies limpias, un solo juego de sombras y volumen solo donde hay datos ── */
+.dashx{--sup:#fffdf8;--lin:rgba(74,66,30,.12);--som:0 1px 2px rgba(43,46,32,.05),0 14px 32px -18px rgba(43,46,32,.28);--pista:#ebe5d5}
+.dashx .panel{position:relative;background:var(--sup);border:1px solid var(--lin);border-radius:22px;padding:24px;box-shadow:var(--som);overflow:visible}
+.dashx>.panel+.panel{margin-top:20px}
+.dashx .panel-title{font-size:23px!important;letter-spacing:1.4px!important;line-height:1.1;display:flex;align-items:center;gap:11px;background:none;-webkit-text-fill-color:currentColor;color:#23271b}
+.dashx .panel-title:before{content:'';width:4px;height:20px;border-radius:4px;background:#c8a84b;flex:none}
+.dashx .stat-card{background:var(--sup)!important;border:1px solid var(--lin)!important;border-radius:18px!important;box-shadow:var(--som)!important;padding:16px 16px 20px!important;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s!important}
+.dashx .stat-card:hover{transform:translateY(-3px)!important;border-color:color-mix(in srgb,var(--card-accent,#c8a84b) 55%,transparent)!important}
+.dashx .stat-card:before{top:auto;bottom:0;left:0;right:0;height:4px;border-radius:0;background:linear-gradient(90deg,var(--card-accent,#c8a84b) var(--v,0%),color-mix(in srgb,var(--card-accent,#c8a84b) 16%,transparent) 0)}
+.dashx .stat-card:after{display:none}
+.dashx .stat-card .stat-value{background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--card-accent,#23271b)!important;filter:none!important;text-shadow:none!important;font-variant-numeric:tabular-nums}
+.dashx .dash-est .stat-value{font-size:46px}
+@media(min-width:1180px){.dashx .dash-est{grid-template-columns:repeat(9,minmax(0,1fr))!important}}
+@media(max-width:560px){.dashx .panel{padding:18px 16px}.dashx .dash-est>:last-child:nth-child(odd){grid-column:1/-1}}
+.dashx .stat-label{margin-bottom:8px;letter-spacing:.2px!important;text-transform:none!important}
+.dash-est .stat-label{font-size:13.5px!important;font-weight:700!important}
+.dashx .stat-sub{margin-top:5px;letter-spacing:0}
+.dashx .bar-track,.dashx .tubo{height:8px!important;border-radius:8px!important;background:var(--pista)!important;box-shadow:none!important;overflow:hidden}
+.dashx .bar-fill,.dashx .tubo-fill{height:100%;border-radius:8px!important;box-shadow:none}
+.dashx .bar-fill:after,.dashx .tubo-fill:after{content:none}
+.dashx .dx-card{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s}
+.dashx .dx-card:not(:disabled):hover{transform:translateY(-3px)}
+.dashx button:focus-visible{outline:2px solid #c8a84b;outline-offset:2px}
+.dashx .dx-col{cursor:pointer}
 .dashx .dx-col:hover{z-index:5}
-.dashx .dx-col:hover .dx-rise{filter:brightness(1.12) drop-shadow(0 10px 12px rgba(0,0,0,.35))}
-.dashx .dx-tip{display:none;position:absolute;bottom:calc(100% - 30px);left:50%;transform:translateX(-50%);min-width:170px;padding:10px 12px;border-radius:12px;background:rgba(18,20,13,.95);border:1px solid rgba(200,168,75,.6);color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.45);pointer-events:none;z-index:10;text-align:left}
+.dashx .dx-col .dx-rise{transition:filter .2s}
+.dashx .dx-col:hover .dx-rise{filter:brightness(1.18)}
+/* columna cilíndrica: cada estado es un tramo con su tapa */
+.dashx .dx-seg{position:relative;border-radius:0 0 50% 50%/0 0 6px 6px;margin-bottom:-6px;padding-bottom:6px;box-sizing:content-box;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;background:linear-gradient(90deg,color-mix(in srgb,var(--s) 52%,#0c0e08),var(--s) 34%,color-mix(in srgb,var(--s) 78%,#fff) 52%,var(--s) 70%,color-mix(in srgb,var(--s) 45%,#0c0e08))}
+.dashx .dx-seg:first-child{margin-bottom:0;padding-bottom:0}
+.dashx .dx-seg:before{content:'';position:absolute;left:0;right:0;top:-6px;height:12px;border-radius:50%;background:linear-gradient(100deg,color-mix(in srgb,var(--s) 70%,#fff),color-mix(in srgb,var(--s) 90%,#fff))}
+.dashx .dx-seg span{position:relative}
+.dashx .dx-tip{display:none;position:absolute;bottom:calc(100% - 30px);left:50%;transform:translateX(-50%);min-width:170px;padding:11px 13px;border-radius:14px;background:rgba(18,20,13,.97);border:1px solid rgba(232,199,102,.45);color:#fff;box-shadow:0 18px 36px -10px rgba(0,0,0,.6);pointer-events:none;z-index:10;text-align:left}
 .dashx .dx-col:hover .dx-tip{display:block}
 @keyframes dxRise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 .dashx .dx-rise{transform-origin:bottom;animation:dxRise .8s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.dashx .dx-rise{animation:none}}
+.dashx .dx-hero{background:#1a1d13;border-radius:20px;box-shadow:0 24px 44px -26px rgba(20,22,15,.7),0 0 0 1px rgba(200,168,75,.22)}
+.dashx .dx-men{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 2px;border-top:1px solid rgba(74,66,30,.08)}
+.dashx .dx-men:first-child{border-top:0}
+.dashx .dx-men .r{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font:400 15px/1 'Bebas Neue',sans-serif;color:#5c5842;background:#f1ecdd}
+.dashx .dx-men .r.r1{background:#d9b553;color:#1a1d13}.dashx .dx-men .r.r2{background:#cfcfc8;color:#1a1d13}.dashx .dx-men .r.r3{background:#cf9560;color:#1a1d13}
+.dashx .dx-men .n{font-size:13px;font-weight:700;color:#23271b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashx .dx-men .v{text-align:right;font-size:12px;color:#6b6a58;white-space:nowrap;font-variant-numeric:tabular-nums}.dashx .dx-men .v b{display:block;font:400 19px/1.05 'Bebas Neue',sans-serif;color:#1f6b40}
 
 /* ── 10-11-2026: navegación y botones de cabecera 3D ── */
 .header{background:radial-gradient(120% 160% at 20% 0%,#3d422d 0%,#2b2e20 45%,#1c1f14 100%);border-bottom:2px solid transparent;border-image:linear-gradient(90deg,rgba(200,168,75,.15),#e8c766 30%,#c8a84b 70%,rgba(200,168,75,.15)) 1;}
@@ -719,7 +740,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 }
 @media(min-width:1081px) and (max-width:1720px){.nav{flex-wrap:wrap;row-gap:8px;padding:9px 20px;gap:6px;}.nav-btn{font-size:12.5px!important;letter-spacing:1.1px!important;padding:10px 13px!important;}}
 @media(min-width:1081px) and (max-width:1360px){.nav-btn{font-size:12px!important;letter-spacing:.8px!important;padding:9px 11px!important;}}
-.dash-est .stat-label{font-size:13px!important;font-weight:800!important;letter-spacing:1.3px!important;color:#2b2e20!important;opacity:1!important;line-height:1.25!important;}
+.dash-est .stat-label{font-size:13px!important;font-weight:800!important;letter-spacing:0!important;color:#2b2e20!important;opacity:1!important;line-height:1.25!important;}
 .dash-est .stat-sub{font-size:12.5px!important;font-weight:700!important;color:#5a5d4a!important;font-family:'DM Sans',sans-serif!important;}
 </style>
 
@@ -778,7 +799,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261222231503;
+window.__MODULES_VERSION=20261223013533;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -2229,77 +2250,39 @@ function TarjetaEfectividad(_refTE){let value=_refTE.value,label=_refTE.label,su
 // anterior equivalente, composición del período en un tubo 3D apilado, tres indicadores de
 // resolución y la tendencia diaria de efectividad (solo cuando el período abarca 2+ días).
 // Fórmulas: Total = entregados / (total − en_bodega_fecha); Operativa = entregados / (entregados + reprogramados + cancelados).
-function MedidorEf3D(p){
-  const value=p.value,prev=p.prev,label=p.label,sub=p.sub,size=p.size||230;
+function MedidorEf3D(p){ // 23-12-2026: anillo de luz con volumen; el trazo oscuro marca el período anterior
+  const value=p.value,prev=p.prev,label=p.label,sub=p.sub,size=p.size||216;
+  const h=React.createElement;
   const pv=Math.min(Math.max(isFinite(value)?value:0,0),1);
   const _u=useState(0),anim=_u[0],setAnim=_u[1];
   useEffect(()=>{const t=setTimeout(()=>setAnim(pv),90);return()=>clearTimeout(t);},[pv]);
   const id=useRef('mef'+Math.random().toString(36).slice(2)).current;
-  const cx=size/2,cy=size/2,R=size*0.40,sw=size*0.075;
-  const A0=135,SPAN=270;
+  const cx=size/2,cy=size/2,sw=size*0.085,R=size/2-sw/2-8,A0=135,SPAN=270;
   const pt=(ang,r)=>{const a=ang*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];};
-  const arc=(r,a1,a2)=>{const s=pt(a1,r),e=pt(a2,r);const large=(a2-a1)>180?1:0;return'M'+s[0].toFixed(2)+' '+s[1].toFixed(2)+' A'+r+' '+r+' 0 '+large+' 1 '+e[0].toFixed(2)+' '+e[1].toFixed(2);};
+  const arc=(r)=>{const s=pt(A0,r),e=pt(A0+SPAN,r);return'M'+s[0].toFixed(2)+' '+s[1].toFixed(2)+' A'+r+' '+r+' 0 1 1 '+e[0].toFixed(2)+' '+e[1].toFixed(2);};
   const col=pv>=0.97?'#2e7d4f':pv>=0.93?'#5e9a3a':pv>=0.88?'#c8a84b':pv>=0.80?'#d17a22':'#b03030';
-  const ticks=[];
-  for(let i=0;i<=50;i++){const v=i/50,ang=A0+SPAN*v,mayor=i%5===0;const a=pt(ang,R+sw*0.5+3),b=pt(ang,R+sw*0.5+(mayor?11:6));
-    ticks.push(React.createElement('line',{key:'t'+i,x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:mayor?'#8a6a1c':'rgba(138,106,28,.45)',strokeWidth:mayor?1.8:1,strokeLinecap:'round'}));
-    if(mayor&&i%10===0){const l=pt(ang,R+sw*0.5+21);ticks.push(React.createElement('text',{key:'l'+i,x:l[0],y:l[1]+3,textAnchor:'middle',fontSize:9,fontWeight:700,fill:'#9a8a5c',fontFamily:'DM Sans'},Math.round(v*100)));}}
-  const knob=pt(A0+SPAN*anim,R);
-  const hayPrev=typeof prev==='number'&&isFinite(prev);
-  const delta=hayPrev?(pv-prev)*100:0;
-  const prevPt=hayPrev?pt(A0+SPAN*Math.min(Math.max(prev,0),1),R):null;
-  return React.createElement('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',gap:6,minWidth:0}},
-    React.createElement('div',{style:{position:'relative',width:size,height:size*0.97}},
-      React.createElement('svg',{width:size,height:size,viewBox:'0 0 '+size+' '+size,style:{overflow:'visible',filter:'drop-shadow(0 10px 14px rgba(110,84,20,.22))'}},
-        React.createElement('defs',null,
-          React.createElement('linearGradient',{id:id+'g',x1:'0',y1:'1',x2:'1',y2:'0'},
-            React.createElement('stop',{offset:'0%',stopColor:'#8a6a1c'}),
-            React.createElement('stop',{offset:'45%',stopColor:'#e8c766'}),
-            React.createElement('stop',{offset:'100%',stopColor:col})),
-          React.createElement('linearGradient',{id:id+'t',x1:'0',y1:'0',x2:'0',y2:'1'},
-            React.createElement('stop',{offset:'0%',stopColor:'#d9d1bb'}),
-            React.createElement('stop',{offset:'55%',stopColor:'#f3eee0'}),
-            React.createElement('stop',{offset:'100%',stopColor:'#cfc6ac'})),
-          React.createElement('radialGradient',{id:id+'d',cx:'38%',cy:'30%',r:'75%'},
-            React.createElement('stop',{offset:'0%',stopColor:'#ffffff'}),
-            React.createElement('stop',{offset:'60%',stopColor:'#f8f2e2'}),
-            React.createElement('stop',{offset:'100%',stopColor:'#e6d9b6'})),
-          React.createElement('filter',{id:id+'f',x:'-30%',y:'-30%',width:'160%',height:'160%'},
-            React.createElement('feGaussianBlur',{stdDeviation:3.2,result:'b'}),
-            React.createElement('feMerge',null,React.createElement('feMergeNode',{in:'b'}),React.createElement('feMergeNode',{in:'SourceGraphic'})))
-        ),
-        ticks,
-        // pista hundida
-        React.createElement('path',{d:arc(R,A0,A0+SPAN),fill:'none',stroke:'url(#'+id+'t)',strokeWidth:sw+4,strokeLinecap:'round'}),
-        React.createElement('path',{d:arc(R,A0,A0+SPAN),fill:'none',stroke:'rgba(0,0,0,.10)',strokeWidth:sw,strokeLinecap:'round',transform:'translate(0,1.5)'}),
-        // arco de valor con brillo
-        React.createElement('path',{d:arc(R,A0,A0+SPAN),fill:'none',stroke:'url(#'+id+'g)',strokeWidth:sw,strokeLinecap:'round',pathLength:100,strokeDasharray:'100 200',strokeDashoffset:100-anim*100,filter:'url(#'+id+'f)',style:{transition:'stroke-dashoffset 1.3s cubic-bezier(.22,1,.36,1)'}}),
-        React.createElement('path',{d:arc(R-sw*0.22,A0,A0+SPAN),fill:'none',stroke:'rgba(255,255,255,.55)',strokeWidth:sw*0.22,strokeLinecap:'round',pathLength:100,strokeDasharray:'100 200',strokeDashoffset:100-anim*100,style:{transition:'stroke-dashoffset 1.3s cubic-bezier(.22,1,.36,1)'}}),
-        // marca del período anterior
-        prevPt?React.createElement('circle',{cx:prevPt[0],cy:prevPt[1],r:3.2,fill:'#fff',stroke:'#5a4a20',strokeWidth:1.4},React.createElement('title',null,'Período anterior: '+pct(prev))):null,
-        // perilla
-        React.createElement('circle',{cx:knob[0],cy:knob[1],r:sw*0.62,fill:'#fff',stroke:col,strokeWidth:2.4,style:{transition:'cx 1.3s cubic-bezier(.22,1,.36,1), cy 1.3s cubic-bezier(.22,1,.36,1)',filter:'drop-shadow(0 2px 3px rgba(0,0,0,.3))'}}),
-        // disco central en relieve
-        React.createElement('circle',{cx:cx,cy:cy,r:R-sw*1.05,fill:'url(#'+id+'d)',stroke:'rgba(200,168,75,.55)',strokeWidth:1.2,style:{filter:'drop-shadow(0 6px 8px rgba(110,84,20,.25))'}}),
-        React.createElement('ellipse',{cx:cx-(R-sw)*0.18,cy:cy-(R-sw)*0.42,rx:(R-sw)*0.5,ry:(R-sw)*0.2,fill:'rgba(255,255,255,.7)'})
-      ),
-      React.createElement('div',{style:{position:'absolute',left:0,right:0,top:0,height:size,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',pointerEvents:'none'}},
-        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:size*0.205,lineHeight:1,color:'#1c1a12',letterSpacing:.5,filter:'drop-shadow(0 2px 0 rgba(255,255,255,.9)) drop-shadow(0 4px 8px '+col+'55)'}},pct(value)),
-        React.createElement('div',{style:{marginTop:3,fontSize:9.5,fontWeight:800,letterSpacing:1.6,color:col,textTransform:'uppercase'}},pv>=0.97?'Excelente':pv>=0.93?'Muy buena':pv>=0.88?'Aceptable':pv>=0.80?'En riesgo':'Crítica')
-      )
-    ),
-    React.createElement('div',{style:{textAlign:'center',marginTop:0}},
-      React.createElement('div',{style:{fontSize:12.5,fontWeight:800,color:'#1c1a12',letterSpacing:1.2,textTransform:'uppercase'}},label),
-      React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginTop:1}},sub)
-    ),
-    hayPrev?React.createElement('div',{title:'Período anterior equivalente: '+pct(prev),style:{display:'inline-flex',alignItems:'center',gap:6,padding:'4px 11px',borderRadius:999,fontSize:11,fontWeight:800,
-      color:Math.abs(delta)<0.05?'#6b6146':delta>0?'#1f6b40':'#a02828',
-      background:Math.abs(delta)<0.05?'rgba(120,110,80,.10)':delta>0?'rgba(46,125,79,.12)':'rgba(176,48,48,.10)',
-      border:'1px solid '+(Math.abs(delta)<0.05?'rgba(120,110,80,.25)':delta>0?'rgba(46,125,79,.35)':'rgba(176,48,48,.32)')}},
-      Math.abs(delta)<0.05?'= sin variación':(delta>0?'▲ +':'▼ −')+Math.abs(delta).toFixed(1)+' pts',
-      React.createElement('span',{style:{fontWeight:600,color:'var(--text-soft)'}},'vs anterior '+pct(prev))
-    ):React.createElement('div',{style:{fontSize:10.5,color:'var(--text-soft)',height:22,display:'flex',alignItems:'center'}},'Sin comparación disponible')
-  );
+  const hayPrev=typeof prev==='number'&&isFinite(prev),delta=hayPrev?(pv-prev)*100:0;
+  const marca=hayPrev?[pt(A0+SPAN*Math.min(Math.max(prev,0),1),R-sw/2-3),pt(A0+SPAN*Math.min(Math.max(prev,0),1),R+sw/2+3)]:null;
+  const igual=Math.abs(delta)<0.05,tono=igual?'#6b6146':delta>0?'#1f6b40':'#a02828';
+  const trazo={fill:'none',strokeLinecap:'round',pathLength:100,strokeDasharray:'100 200',strokeDashoffset:100-anim*100,style:{transition:'stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1)'}};
+  return h('div',{style:{display:'flex',flexDirection:'column',alignItems:'center',minWidth:0}},
+    h('div',{style:{position:'relative',width:size,height:size*0.9}},
+      h('svg',{width:size,height:size,viewBox:'0 0 '+size+' '+size,style:{overflow:'visible'},'aria-hidden':true},
+        h('defs',null,
+          h('linearGradient',{id:id+'g',x1:'0',y1:'1',x2:'1',y2:'.2'},h('stop',{offset:'0%',stopColor:'#e8c766'}),h('stop',{offset:'100%',stopColor:col})),
+          h('linearGradient',{id:id+'b',x1:'0',y1:'0',x2:'0',y2:'1'},h('stop',{offset:'0%',stopColor:'#fff',stopOpacity:.6}),h('stop',{offset:'70%',stopColor:'#fff',stopOpacity:.05}))),
+        h('path',{d:arc(R),fill:'none',stroke:'#ebe5d5',strokeWidth:sw,strokeLinecap:'round'}),
+        h('path',Object.assign({},trazo,{d:arc(R),stroke:col,strokeWidth:sw,opacity:.4,transform:'translate(0 7)',style:Object.assign({filter:'blur(8px)'},trazo.style)})),
+        h('path',Object.assign({},trazo,{d:arc(R),stroke:'url(#'+id+'g)',strokeWidth:sw})),
+        h('path',Object.assign({},trazo,{d:arc(R+sw*0.2),stroke:'url(#'+id+'b)',strokeWidth:sw*0.22})),
+        marca?h('line',{x1:marca[0][0],y1:marca[0][1],x2:marca[1][0],y2:marca[1][1],stroke:'#23271b',strokeWidth:2.5,strokeLinecap:'round'},h('title',null,'Período anterior: '+pct(prev))):null),
+      h('div',{style:{position:'absolute',left:0,right:0,top:0,height:size,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',pointerEvents:'none'}},
+        h('div',{style:{fontFamily:'Bebas Neue',fontSize:size*0.235,lineHeight:1,color:'#23271b',letterSpacing:.5}},pct(value)),
+        h('div',{style:{marginTop:2,fontSize:12.5,fontWeight:700,color:col}},pv>=0.97?'Excelente':pv>=0.93?'Muy buena':pv>=0.88?'Aceptable':pv>=0.80?'En riesgo':'Crítica'))),
+    h('div',{style:{fontSize:14.5,fontWeight:700,color:'#23271b'}},label),
+    h('div',{style:{fontSize:12,color:'#6b6a58',marginTop:1,textAlign:'center'}},sub),
+    hayPrev?h('div',{title:'Período anterior equivalente: '+pct(prev),style:{marginTop:7,fontSize:12.5,fontWeight:700,color:tono}},igual?'Sin variación':(delta>0?'▲ +':'▼ −')+Math.abs(delta).toFixed(1)+' pts',h('span',{style:{fontWeight:500,color:'#6b6a58'}},' · anterior '+pct(prev)))
+      :h('div',{style:{marginTop:7,fontSize:12,color:'#6b6a58'}},'Sin comparación disponible'));
 }
 function EfectividadPeriodoPanel(p){
   const porEstado=p.porEstado,total=p.total,ef=p.ef,efOp=p.efOp,prev=p.prev,filtrados=p.filtrados||[],COL=p.colores,LAB=p.labels;
@@ -2325,31 +2308,31 @@ function EfectividadPeriodoPanel(p){
   const vals=dias.map(d=>d.ef);
   const yMin=vals.length?Math.max(0,Math.floor((Math.min.apply(null,vals)*100-3)/5)*5)/100:0;
   const yMax=1;
-  const W=760,H=190,PL=40,PR=14,PT=12,PB=26;
+  const mov=window.innerWidth<700,W=mov?380:760,H=mov?200:220,PL=46,PR=mov?18:26,PT=26,PB=28;
   const X=i=>PL+(dias.length<=1?(W-PL-PR)/2:i*(W-PL-PR)/(dias.length-1));
   const Y=v=>PT+(1-(v-yMin)/(yMax-yMin||1))*(H-PT-PB);
-  const linea=dias.map((d,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(d.ef).toFixed(1)).join(' ');
+  const curva=f=>dias.map((d,i)=>{const y=Y(Math.max(f(d),yMin)).toFixed(1);if(!i)return'M'+X(0).toFixed(1)+' '+y;const xm=((X(i-1)+X(i))/2).toFixed(1);return'C'+xm+' '+Y(Math.max(f(dias[i-1]),yMin)).toFixed(1)+' '+xm+' '+y+' '+X(i).toFixed(1)+' '+y;}).join(' ');
+  const linea=curva(d=>d.ef);
   const area=dias.length>1?linea+' L'+X(dias.length-1).toFixed(1)+' '+(H-PB)+' L'+X(0).toFixed(1)+' '+(H-PB)+' Z':'';
-  const lineaOp=dias.filter(d=>d.efOp!==null).length>1?dias.map((d,i)=>d.efOp===null?'':((i?'L':'M')+X(i).toFixed(1)+' '+Y(Math.max(d.efOp,yMin)).toFixed(1))).join(' '):'';
+  const lineaOp=dias.length>1&&dias.every(d=>d.efOp!==null)?curva(d=>d.efOp):'';
   const gridVals=[];for(let v=yMin;v<=1.0001;v+=(1-yMin)>0.3?0.1:0.05)gridVals.push(+v.toFixed(2));
-  const mini=(t,v,s,c)=>React.createElement('div',{className:'dx-card',style:{flex:'1 1 0',minWidth:120,padding:'12px 14px',borderRadius:14,background:'radial-gradient(130% 90% at 20% 0%,#fff 0%,#faf5e8 60%,#efe5cb 100%)',border:'1px solid rgba(200,168,75,.3)',borderTop:'1px solid #fff',boxShadow:'0 1px 0 #fff inset,0 8px 16px -8px rgba(110,84,20,.35)',position:'relative',overflow:'hidden'}},
-    React.createElement('div',{style:{position:'absolute',left:0,top:10,bottom:10,width:3,borderRadius:3,background:c}}),
-    React.createElement('div',{style:{fontSize:9.5,fontWeight:800,letterSpacing:1.4,color:'var(--text-soft)',textTransform:'uppercase'}},t),
-    React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:30,lineHeight:1.05,color:c}},v),
-    React.createElement('div',{style:{fontSize:10.5,color:'var(--text-soft)'}},s));
+  const mini=(t,v,s,c)=>React.createElement('div',{style:{flex:'1 1 0',minWidth:120,padding:'2px 0 2px 14px',borderLeft:'3px solid '+c}},
+    React.createElement('div',{style:{fontSize:12.5,fontWeight:700,color:'#4a4d3a'}},t),
+    React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:34,lineHeight:1.05,color:c}},v),
+    React.createElement('div',{style:{fontSize:12,color:'#6b6a58'}},s));
   const hs=hov!==null&&segs[hov]?segs[hov]:null;
   return React.createElement('div',{className:'panel',style:{display:'flex',flexDirection:'column'}},
     React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6,flexWrap:'wrap',gap:8}},
       React.createElement('div',{className:'panel-title',style:{margin:0}},'Efectividad del período'),
-      React.createElement('div',{style:{fontSize:11,fontWeight:700,color:'var(--text-soft)',padding:'4px 10px',borderRadius:999,background:'rgba(200,168,75,.12)',border:'1px solid rgba(200,168,75,.3)'}},fmt(total)+' envíos en el período')
+      React.createElement('div',{style:{fontSize:13,fontWeight:600,color:'#6b6a58'}},fmt(total)+' envíos en el período')
     ),
     // Medidores
-    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:10,justifyItems:'center',padding:'6px 0 10px'}},
-      React.createElement(MedidorEf3D,{value:ef,prev:prev&&prev.ef,label:'Efectividad Total',sub:'entregados / total del período'}),
-      React.createElement(MedidorEf3D,{value:efOp,prev:prev&&prev.efOp,label:'Efectividad Operativa',sub:'entregados / (entreg. + reprog. + cancel.)'})
+    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax('+(mov?130:220)+'px,1fr))',gap:10,justifyItems:'center',padding:'6px 0 10px'}},
+      React.createElement(MedidorEf3D,{size:mov?142:216,value:ef,prev:prev&&prev.ef,label:'Efectividad Total',sub:'entregados / total del período'}),
+      React.createElement(MedidorEf3D,{size:mov?142:216,value:efOp,prev:prev&&prev.efOp,label:'Efectividad Operativa',sub:'entregados / (entreg. + reprog. + cancel.)'})
     ),
     // Indicadores
-    React.createElement('div',{style:{display:'flex',gap:10,flexWrap:'wrap',marginBottom:16}},
+    React.createElement('div',{style:{display:'flex',gap:16,flexWrap:'wrap',margin:'14px 0 24px'}},
       mini('Entregados',fmt(porEstado.entregado),total>0?(porEstado.entregado/total*100).toFixed(1)+'% del total':'—','#2e7d4f'),
       mini('Por resolver',fmt(porResolver),'en ruta · bodega · reprog.','#C8A84B'),
       mini('No entregados',fmt(fallidos),'cancel. · siniestro · retorno','#b03030')
@@ -2357,18 +2340,16 @@ function EfectividadPeriodoPanel(p){
     // Composición
     React.createElement('div',{style:{marginBottom:dias.length>1?18:4}},
       React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:8}},
-        React.createElement('div',{style:{fontSize:11,fontWeight:800,letterSpacing:1.6,textTransform:'uppercase',color:'#5a4a20'}},'Composición del período'),
-        React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',minHeight:15}},hs?React.createElement('span',null,React.createElement('b',{style:{color:hs.c}},hs.l),' · '+fmt(hs.n)+' ('+(hs.n/(total||1)*100).toFixed(1)+'%)'):'Pasa el cursor por cada tramo')
+        React.createElement('div',{style:{fontSize:14.5,fontWeight:700,color:'#23271b'}},'Composición del período'),
+        React.createElement('div',{style:{fontSize:12.5,color:'#6b6a58',minHeight:15}},hs?React.createElement('span',null,React.createElement('b',{style:{color:hs.c}},hs.l),' · '+fmt(hs.n)+' ('+(hs.n/(total||1)*100).toFixed(1)+'%)'):mov?'Toca un tramo':'Pasa el cursor por cada tramo')
       ),
-      React.createElement('div',{style:{display:'flex',height:22,borderRadius:12,overflow:'hidden',background:'linear-gradient(180deg,#e2dccb,#f6f2e6 55%,#dcd4bf)',boxShadow:'inset 0 2px 4px rgba(0,0,0,.16),0 6px 12px -6px rgba(110,84,20,.35)'}},
+      React.createElement('div',{style:{display:'flex',gap:2,height:26,borderRadius:9,overflow:'hidden'}},
         segs.map((s,i)=>React.createElement('div',{key:s.k,onMouseEnter:()=>setHov(i),onMouseLeave:()=>setHov(null),title:s.l+': '+fmt(s.n),
-          style:{position:'relative',width:listo?(s.n/(total||1)*100)+'%':'0%',minWidth:listo&&s.n>0?3:0,background:'linear-gradient(180deg,'+s.c+'dd,'+s.c+' 55%,'+s.c+'aa)',transition:'width 1.2s cubic-bezier(.22,1,.36,1) '+(i*0.06)+'s, filter .2s',filter:hov===i?'brightness(1.18) saturate(1.1)':hov!==null?'saturate(.55) opacity(.75)':'none',cursor:'pointer',borderRight:i<segs.length-1?'1px solid rgba(255,255,255,.55)':'none'}},
-          React.createElement('div',{style:{position:'absolute',left:2,right:2,top:2,height:'40%',borderRadius:8,background:'linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0))'}})
-        ))
+          style:{position:'relative',width:listo?(s.n/(total||1)*100)+'%':'0%',minWidth:listo&&s.n>0?3:0,background:'linear-gradient(180deg,color-mix(in srgb,'+s.c+' 82%,#fff),'+s.c+')',borderRadius:3,transition:'width 1.2s cubic-bezier(.22,1,.36,1) '+(i*0.06)+'s, filter .2s',filter:hov===i?'brightness(1.18) saturate(1.1)':hov!==null?'saturate(.55) opacity(.75)':'none',cursor:'pointer'}}))
       ),
       React.createElement('div',{style:{display:'flex',flexWrap:'wrap',gap:'6px 14px',marginTop:10}},
-        segs.map((s,i)=>React.createElement('div',{key:s.k,onMouseEnter:()=>setHov(i),onMouseLeave:()=>setHov(null),style:{display:'flex',alignItems:'center',gap:6,fontSize:11,color:'var(--text)',cursor:'default',opacity:hov!==null&&hov!==i?.5:1,transition:'opacity .2s'}},
-          React.createElement('span',{style:{width:10,height:10,borderRadius:3,background:s.c,boxShadow:'0 1px 3px '+s.c+'88'}}),
+        segs.map((s,i)=>React.createElement('div',{key:s.k,onMouseEnter:()=>setHov(i),onMouseLeave:()=>setHov(null),style:{display:'flex',alignItems:'center',gap:6,fontSize:12.5,color:'var(--text)',cursor:'default',opacity:hov!==null&&hov!==i?.5:1,transition:'opacity .2s'}},
+          React.createElement('span',{style:{width:10,height:10,borderRadius:3,background:s.c}}),
           React.createElement('span',{style:{fontWeight:600}},s.l),
           React.createElement('span',{style:{color:'var(--text-soft)'}},fmt(s.n))
         ))
@@ -2377,8 +2358,8 @@ function EfectividadPeriodoPanel(p){
     // Tendencia diaria
     dias.length>1?React.createElement('div',null,
       React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:6,flexWrap:'wrap',gap:6}},
-        React.createElement('div',{style:{fontSize:11,fontWeight:800,letterSpacing:1.6,textTransform:'uppercase',color:'#5a4a20'}},'Tendencia diaria'),
-        React.createElement('div',{style:{display:'flex',gap:12,fontSize:10.5,color:'var(--text-soft)',alignItems:'center'}},
+        React.createElement('div',{style:{fontSize:14.5,fontWeight:700,color:'#23271b'}},'Tendencia diaria'),
+        React.createElement('div',{style:{display:'flex',gap:14,fontSize:12.5,color:'#6b6a58',alignItems:'center'}},
           React.createElement('span',{style:{display:'flex',alignItems:'center',gap:5}},React.createElement('span',{style:{width:14,height:3,borderRadius:2,background:'#a8842e'}}),'Total'),
           lineaOp?React.createElement('span',{style:{display:'flex',alignItems:'center',gap:5}},React.createElement('span',{style:{width:14,height:0,borderTop:'2px dashed #2e7d4f'}}),'Operativa'):null)
       ),
@@ -2386,24 +2367,25 @@ function EfectividadPeriodoPanel(p){
         React.createElement('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',style:{display:'block',overflow:'visible'}},
           React.createElement('defs',null,
             React.createElement('linearGradient',{id:'efTrA',x1:0,y1:0,x2:0,y2:1},
-              React.createElement('stop',{offset:'0%',stopColor:'#e8c766',stopOpacity:.55}),
+              React.createElement('stop',{offset:'0%',stopColor:'#e8c766',stopOpacity:.42}),
               React.createElement('stop',{offset:'100%',stopColor:'#e8c766',stopOpacity:0}))),
           gridVals.map(v=>React.createElement('g',{key:'g'+v},
-            React.createElement('line',{x1:PL,x2:W-PR,y1:Y(v),y2:Y(v),stroke:'rgba(138,106,28,.16)',strokeDasharray:v===1?'':'3 4'}),
-            React.createElement('text',{x:PL-6,y:Y(v)+3,textAnchor:'end',fontSize:9,fill:'#9a8a5c',fontFamily:'DM Sans',fontWeight:700},Math.round(v*100)+'%'))),
+            React.createElement('line',{x1:PL,x2:W-PR,y1:Y(v),y2:Y(v),stroke:'rgba(138,106,28,.16)',strokeWidth:1}),
+            React.createElement('text',{x:PL-6,y:Y(v)+3,textAnchor:'end',fontSize:12,fill:'#6b6a58',fontFamily:'DM Sans',fontWeight:700},Math.round(v*100)+'%'))),
           React.createElement('path',{d:area,fill:'url(#efTrA)'}),
           lineaOp?React.createElement('path',{d:lineaOp,fill:'none',stroke:'#2e7d4f',strokeWidth:1.6,strokeDasharray:'4 4',opacity:.8}):null,
-          React.createElement('path',{d:linea,fill:'none',stroke:'#a8842e',strokeWidth:2.6,strokeLinejoin:'round',strokeLinecap:'round',style:{filter:'drop-shadow(0 3px 4px rgba(110,84,20,.35))'}}),
+          React.createElement('path',{d:linea,fill:'none',stroke:'#a8842e',strokeWidth:3.2,strokeLinejoin:'round',strokeLinecap:'round',style:{filter:'drop-shadow(0 7px 7px rgba(168,132,46,.35))'}}),
           dias.map((d,i)=>React.createElement('g',{key:d.f},
             React.createElement('circle',{cx:X(i),cy:Y(d.ef),r:d===mejor||d===peor?4.6:3.2,fill:'#fff',stroke:d===peor&&peor!==mejor?'#b03030':d===mejor?'#2e7d4f':'#a8842e',strokeWidth:2},
               React.createElement('title',null,nomDia(d.f)+' — Total '+pct(d.ef)+(d.efOp!==null?' · Operativa '+pct(d.efOp):'')+' · '+fmt(d.ent)+' de '+fmt(d.t-d.bf)+' entregados')),
-            (dias.length<=10||i%Math.ceil(dias.length/10)===0||i===dias.length-1)?React.createElement('text',{x:X(i),y:H-PB+15,textAnchor:'middle',fontSize:9,fill:'#7a6d48',fontFamily:'DM Sans',fontWeight:600},d.f.slice(8,10)+'/'+d.f.slice(5,7)):null
+            (dias.length<=10||i%Math.ceil(dias.length/10)===0||i===dias.length-1)?React.createElement('text',{x:X(i),y:H-PB+19,textAnchor:'middle',fontSize:12,fill:'#6b6a58',fontFamily:'DM Sans',fontWeight:600},d.f.slice(8,10)+'/'+d.f.slice(5,7)):null,
+            (dias.length<=8||d===mejor||d===peor)?React.createElement('text',{x:X(i),y:Y(d.ef)-11,textAnchor:i===0?'start':i===dias.length-1?'end':'middle',fontSize:13,fill:d===peor&&peor!==mejor?'#a02828':d===mejor?'#1f6b40':'#5c4710',fontFamily:'DM Sans',fontWeight:700,style:{paintOrder:'stroke',stroke:'#fffdf8',strokeWidth:4}},pct(d.ef)):null
           ))
         )
       ),
-      React.createElement('div',{style:{display:'flex',gap:10,flexWrap:'wrap',marginTop:6,fontSize:11}},
-        mejor?React.createElement('span',{style:{padding:'3px 10px',borderRadius:999,background:'rgba(46,125,79,.10)',border:'1px solid rgba(46,125,79,.3)',color:'#1f6b40',fontWeight:700}},'Mejor día: '+nomDia(mejor.f)+' · '+pct(mejor.ef)):null,
-        peor&&peor!==mejor?React.createElement('span',{style:{padding:'3px 10px',borderRadius:999,background:'rgba(176,48,48,.08)',border:'1px solid rgba(176,48,48,.28)',color:'#a02828',fontWeight:700}},'Día más bajo: '+nomDia(peor.f)+' · '+pct(peor.ef)):null
+      React.createElement('div',{style:{display:'flex',gap:18,flexWrap:'wrap',marginTop:8,fontSize:12.5}},
+        mejor?React.createElement('span',{style:{color:'#1f6b40',fontWeight:700}},'Mejor día: '+nomDia(mejor.f)+' · '+pct(mejor.ef)):null,
+        peor&&peor!==mejor?React.createElement('span',{style:{color:'#a02828',fontWeight:700}},'Día más bajo: '+nomDia(peor.f)+' · '+pct(peor.ef)):null
       )
     ):null
   );
@@ -3351,10 +3333,11 @@ function CargaPorComuna(){
       rows:g.lista.map(function(e){const mo=motivos[e.codigo];return[e.codigo,e.cliente||'',e._comuna,e.fecha||'',e._dias,estadoInfo(e.estado).label,e.mensajero||'',mo?mo.nota||'':''];})}]);
   }
 
-  const tarjeta=function(label,valor,color,sub){return React.createElement('div',{className:'stat-card',style:{flex:'1 1 150px','--card-accent':color.indexOf('var(')===0?'#c8a84b':color,padding:'14px 16px 16px'}},
-    React.createElement('div',{style:{fontSize:13,letterSpacing:1.3,fontWeight:800,textTransform:'uppercase',color:'#2b2e20',lineHeight:1.25}},React.createElement('span',{style:{display:'inline-block',width:9,height:9,borderRadius:'50%',background:color.indexOf('var(')===0?'#c8a84b':color,boxShadow:'0 0 8px '+(color.indexOf('var(')===0?'#c8a84b':color),marginRight:7,verticalAlign:'1px'}}),label),
-    React.createElement('div',{className:'stat-value',style:{fontFamily:'Bebas Neue',fontSize:42,color:color,lineHeight:1.05}},valor),
-    sub&&React.createElement('div',{style:{fontSize:12.5,fontWeight:700,color:'#5a5d4a'}},sub));};
+  const baseT=tot.bodega+tot.reprog+tot.porFecha+tot.enRuta;
+  const tarjeta=function(label,valor,color,sub,sinBarra){const ca=color==='var(--dark)'?'#23271b':color==='var(--gold)'?'#a8842e':color;return React.createElement('div',{className:'stat-card',style:{flex:'1 1 150px','--card-accent':ca,'--v':!sinBarra&&baseT?Math.max(valor?1.5:0,valor/baseT*100).toFixed(1)+'%':'0%'}},
+    React.createElement('div',{style:{fontSize:13.5,fontWeight:700,color:'#2b2e20',lineHeight:1.25}},React.createElement('span',{style:{display:'inline-block',width:9,height:9,borderRadius:'50%',background:ca,marginRight:7,verticalAlign:'1px'}}),label),
+    React.createElement('div',{className:'stat-value',style:{fontFamily:'Bebas Neue',fontSize:42,lineHeight:1.1,marginTop:4}},valor),
+    sub&&React.createElement('div',{style:{fontSize:12.5,fontWeight:600,color:'#5a5d4a'}},sub));};
   const th={textAlign:'right',padding:'10px 9px',fontSize:11.5,fontWeight:800,letterSpacing:0.8,textTransform:'uppercase',color:'#f6e7b8',borderBottom:'2px solid #c8a84b',whiteSpace:'nowrap',cursor:'pointer',position:'sticky',top:0,zIndex:2,background:'linear-gradient(180deg,#34382a,#23261c)'};
   const td={textAlign:'right',padding:'7px 8px',fontSize:13,borderBottom:'1px solid var(--border)',fontFamily:'JetBrains Mono',whiteSpace:'nowrap'};
   const num=function(n,color){return React.createElement('span',{style:{color:n?color:'#c4c1b0',fontWeight:n?700:400}},n);};
@@ -3372,17 +3355,15 @@ function CargaPorComuna(){
     const tit=function(x){return String(x||'').toLowerCase().replace(/(^|\s)\S/g,function(m){return m.toUpperCase();});};
     const mxR=Math.max.apply(null,cols.map(function(c){return c._t;}));
     const paso=mxR<=5?1:mxR<=10?2:mxR<=25?5:mxR<=50?10:Math.ceil(mxR/50)*10;const mx=Math.ceil(mxR/paso)*paso;
-    const H=170,W=34,D=12;
+    const H=180,W=34,D=0;
     const totalPend=cols.reduce(function(a,c){return a+c._t;},0);
-    const pila=function(c,filtro){const hh=Math.max(6,Math.round(c._t/mx*H));return React.createElement('div',{style:{height:hh,display:'flex',flexDirection:'column-reverse',width:'100%',filter:filtro||'none'}},
-      SEG.map(function(s){const v=c[s[0]]||0;return v?React.createElement('div',{key:s[0],style:{flex:v,background:'linear-gradient(90deg,'+s[2]+','+s[2]+'cc)',borderTop:'1px solid rgba(255,255,255,.4)',display:'flex',alignItems:'center',justifyContent:'center',color:'rgba(255,255,255,.92)',fontSize:10,fontWeight:800,overflow:'hidden'}},(!filtro&&v/c._t*hh>=16)?v:null):null;}));};
-    const topColor=function(c){for(let i=SEG.length-1;i>=0;i--){if(c[SEG[i][0]])return SEG[i][2];}return '#c8a84b';};
+    const pila=function(c,hh){return SEG.map(function(s){const v=c[s[0]]||0;if(!v)return null;const alto=v/c._t*hh;return React.createElement('div',{key:s[0],className:'dx-seg',style:{'--s':s[2],height:alto}},alto>=20?React.createElement('span',null,v):null);});};
     const lineas=[];for(let v=0;v<=mx;v+=paso)lineas.push(v);
-    return React.createElement('div',{style:{position:'relative',margin:'6px 0 18px',padding:'18px 20px 14px',borderRadius:18,background:'radial-gradient(120% 120% at 50% 0%,#3b402c,#1a1d13)',border:'1px solid rgba(200,168,75,.38)',boxShadow:'inset 0 1px 0 rgba(255,255,255,.08),0 22px 36px -18px rgba(20,22,15,.65)'}},
+    return React.createElement('div',{className:'dx-hero',style:{position:'relative',margin:'10px 0 20px',padding:'20px 22px 14px'}},
       React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-end',flexWrap:'wrap',gap:10,marginBottom:14}},
         React.createElement('div',null,
           React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:22,letterSpacing:2.2,color:'#fff',lineHeight:1}},'Pendiente por comuna'),
-          React.createElement('div',{style:{fontSize:12,color:'rgba(233,228,210,.7)',marginTop:4}},totalPend+' piezas pendientes en '+cols.length+' comunas · toca una columna para ver sus códigos')),
+          React.createElement('div',{style:{fontSize:13,color:'rgba(241,236,218,.72)',marginTop:4}},totalPend+' piezas pendientes en '+cols.length+' comunas · toca una columna para ver sus códigos')),
         React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},SEG.slice().reverse().map(function(s){return React.createElement('span',{key:s[0],style:{display:'inline-flex',alignItems:'center',gap:6,padding:'5px 11px',borderRadius:999,background:'rgba(255,255,255,.06)',border:'1px solid rgba(255,255,255,.12)',fontSize:11.5,fontWeight:700,color:'#efe9d6'}},React.createElement('i',{style:{width:10,height:10,borderRadius:3,background:s[2],boxShadow:'0 0 8px '+s[2]}}),s[1]);}))),
       React.createElement('div',{style:{position:'relative',display:'flex',gap:0}},
         // eje Y
@@ -3399,13 +3380,9 @@ function CargaPorComuna(){
                   React.createElement('div',{style:{fontWeight:800,fontSize:12.5,marginBottom:4,color:'#ffe59a'}},tit(c.comuna)),
                   SEG.slice().reverse().filter(function(s){return c[s[0]];}).map(function(s){return React.createElement('div',{key:s[0],style:{display:'flex',justifyContent:'space-between',gap:14,fontSize:11.5}},React.createElement('span',null,React.createElement('i',{style:{display:'inline-block',width:8,height:8,borderRadius:2,background:s[2],marginRight:6}}),s[1]),React.createElement('b',null,c[s[0]]));}),
                   React.createElement('div',{style:{display:'flex',justifyContent:'space-between',gap:14,fontSize:11.5,marginTop:4,paddingTop:4,borderTop:'1px solid rgba(255,255,255,.15)'}},React.createElement('span',null,'Total'),React.createElement('b',null,c._t))),
-                React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:19,color:sel?'#ffe59a':'#fff',marginBottom:D+5,textShadow:'0 0 10px rgba(255,229,154,.45)'}},c._t),
-                React.createElement('div',{className:'dx-rise',style:{position:'relative',width:W,height:hh,marginRight:D,animationDelay:(j*0.03)+'s'}},
-                  React.createElement('div',{style:{position:'absolute',left:0,bottom:0,width:W,height:hh,boxShadow:sel?'0 0 0 2px #ffe59a, 0 0 18px rgba(255,229,154,.6)':'none'}},pila(c)),
-                  React.createElement('div',{style:{position:'absolute',left:W,bottom:0,width:D,height:hh,transform:'skewY(-45deg)',transformOrigin:'left bottom'}},pila(c,'brightness(.6)')),
-                  React.createElement('div',{style:{position:'absolute',left:0,top:-D,width:W,height:D,background:topColor(c),filter:'brightness(1.35)',transform:'skewX(-45deg)',transformOrigin:'left bottom'}}),
-                  React.createElement('div',{style:{position:'absolute',left:-6,bottom:-7,width:W+D+12,height:10,borderRadius:'50%',background:'radial-gradient(ellipse,rgba(0,0,0,.5),transparent 70%)'}})),
-                React.createElement('div',{title:c.comuna,style:{height:40,marginTop:10,width:'100%',display:'flex',alignItems:'flex-start',justifyContent:'center',textAlign:'center',fontSize:11,lineHeight:1.2,fontWeight:700,color:sel?'#ffe59a':'rgba(239,233,214,.88)',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',padding:'0 2px'}},tit(c.comuna)));})))));
+                React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:19,color:sel?'#ffe59a':'#fff',marginBottom:11}},c._t),
+                React.createElement('div',{className:'dx-rise',style:{width:W,height:hh,display:'flex',flexDirection:'column-reverse',animationDelay:(j*0.03)+'s',WebkitBoxReflect:'below 2px linear-gradient(transparent 70%,rgba(0,0,0,.22))',filter:sel?'drop-shadow(0 0 9px rgba(255,229,154,.75))':undefined}},pila(c,hh)),
+                React.createElement('div',{title:c.comuna,style:{height:40,marginTop:10,width:'100%',display:'flex',alignItems:'flex-start',justifyContent:'center',textAlign:'center',fontSize:10.5,lineHeight:1.2,fontWeight:600,color:sel?'#ffe59a':'rgba(239,233,214,.88)',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'normal',padding:'0 2px'}},tit(c.comuna)));})))));
   };
   const panel1=React.createElement('div',{className:'panel'},
     React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap',marginBottom:12}},
@@ -3429,7 +3406,7 @@ function CargaPorComuna(){
     ),
     error&&React.createElement('div',{style:{fontSize:12,color:'var(--danger)',marginBottom:8}},error),
     React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12}},
-      tarjeta(esHoy?'Ingresado hoy':'Ingresado '+dia.split('-').reverse().join('-'),tot.ingresado,'var(--dark)',tot.ingresado?(tot.entregadosDia+' entregados ('+Math.round(tot.entregadosDia/tot.ingresado*100)+'%)'):''),
+      tarjeta(esHoy?'Ingresado hoy':'Ingresado '+dia.split('-').reverse().join('-'),tot.ingresado,'var(--dark)',tot.ingresado?(tot.entregadosDia+' entregados ('+Math.round(tot.entregadosDia/tot.ingresado*100)+'%)'):'',true),
       tarjeta('Para ruta ahora',tot.paraRuta,'var(--gold)','En bodega + Reprogramados'),
       tarjeta('En bodega',tot.bodega,'#1a6b8a'),
       tarjeta('Reprogramados',tot.reprog,'#9c27b0'),
@@ -3484,7 +3461,7 @@ function CargaPorComuna(){
             React.createElement('td',{style:Object.assign({},td,{textAlign:'left'})},
               React.createElement('div',{style:{display:'flex',alignItems:'center',gap:8}},
                 React.createElement('div',{className:'tubo',style:{flex:1}},
-                  React.createElement('div',{className:'tubo-fill',style:{width:(c.ingresado/maxIng*100)+'%',background:'linear-gradient(180deg,#f0d27a,#c8a84b 60%,#a8842e)'}})),
+                  React.createElement('div',{className:'tubo-fill',style:{width:(c.ingresado/maxIng*100)+'%',background:'#c8a84b'}})),
                 React.createElement('span',{style:{fontSize:11,minWidth:40,textAlign:'right'}},c.pct?(c.pct.toFixed(1)+'%'):'—'))),
             React.createElement('td',{style:td},num(c.entregadosDia,'#2e7d4f'))
           )];}),
@@ -3529,13 +3506,11 @@ function CargaPorComuna(){
     React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:8}},
       grupos.map(function(g){const act=grupoAbierto===g.k;const n=g.lista.length;
         return React.createElement('button',{key:g.k,type:'button',className:'dx-card',onClick:function(){setGrupoAbierto(act?null:g.k);},disabled:!n,
-          style:{textAlign:'left',position:'relative',overflow:'hidden',background:act?'linear-gradient(160deg,#fff,'+g.color+'22)':'radial-gradient(130% 100% at 15% 0%,#ffffff,#f8f2e2 70%,#efe5cb)',border:'1px solid '+(act?g.color:'rgba(200,168,75,.28)'),borderTop:'1px solid #fff',borderRadius:16,padding:'12px 14px 14px',cursor:n?'pointer':'default',opacity:n?1:0.5,
-            boxShadow:n?('0 1px 0 #fff inset,0 -4px 0 '+g.color+' inset,0 18px 28px -14px '+g.color+'88,0 4px 10px rgba(43,46,32,.07)'):'0 1px 0 #fff inset,0 -3px 0 #ddd inset'}},
-          React.createElement('div',{style:{position:'absolute',right:-26,top:-26,width:90,height:90,borderRadius:'50%',background:'radial-gradient(circle,'+(n?g.color:'#ccc')+'33,transparent 70%)'}}),
+          style:{textAlign:'left',fontFamily:'inherit',background:act?'color-mix(in srgb,'+g.color+' 9%,#fffdf8)':'#fffdf8',border:'1px solid '+(act?g.color:'rgba(74,66,30,.14)'),borderRadius:16,padding:'13px 15px 14px',cursor:n?'pointer':'default',opacity:n?1:0.55}},
           React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:6,position:'relative'}},
             React.createElement('span',{style:{fontSize:12.5,fontWeight:800,color:'var(--dark)'}},g.t),
-            React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:34,color:n?g.color:'#bbb',lineHeight:1,textShadow:n?('0 1px 0 #fff,0 3px 0 rgba(0,0,0,.10),0 8px 14px '+g.color+'66'):'none'}},n)),
-          React.createElement('div',{style:{fontSize:10.5,color:'var(--text-soft)',marginTop:2}},g.d));
+            React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:34,color:n?g.color:'#bbb',lineHeight:1}},n)),
+          React.createElement('div',{style:{fontSize:12,color:'#6b6a58',marginTop:3}},g.d));
       })),
     abierto&&React.createElement('div',{style:{marginTop:14}},
       React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:8}},
@@ -3912,24 +3887,21 @@ function Dashboard(_ref7){
   const ESTADO_LABELS={en_bodega:'En Bodega',en_ruta:'En Ruta',entregado:'Entregado',reprogramado:'Reprogramado',cancelado:'Cancelado',siniestro:'Siniestro',retorno:'Retorno',en_bodega_cancelado:'En Bodega Cancelado',en_bodega_fecha:'En Bodega por Fecha'};
   const periodos=[{val:'hoy',label:'Hoy'},{val:'ayer',label:'Ayer'},{val:'semana',label:'Esta semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
   return React.createElement('div',{className:'dashx'},
-    // ── SELECTOR PERÍODO (10-11-2026: franja oscura con selector segmentado 3D) ──
-    React.createElement('div',{style:{display:'flex',gap:12,alignItems:'center',marginBottom:18,flexWrap:'wrap',padding:'10px 12px 10px 18px',borderRadius:18,background:'radial-gradient(120% 160% at 20% 0%,#3a3f2b 0%,#22261a 50%,#14170f 100%)',border:'1px solid rgba(200,168,75,.35)',boxShadow:'0 16px 34px rgba(20,22,15,.22), inset 0 1px 0 rgba(255,255,255,.07)'}},
-      React.createElement('style',null,'.per-seg{transition:transform .12s ease,color .12s ease}.per-seg:hover{color:#fff}.per-seg:active{transform:translateY(1px)}.per-in{padding:9px 12px;border-radius:10px;border:1px solid rgba(232,199,102,.45);background:rgba(255,255,255,.94);font-size:14px;outline:none;color:#1a1d13}'),
-      React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:20,letterSpacing:2.6,color:'#e8c766'}},'Período'),
-      React.createElement('div',{style:{display:'inline-flex',gap:4,padding:4,borderRadius:14,background:'rgba(0,0,0,.35)',border:'1px solid rgba(255,255,255,.08)',boxShadow:'inset 0 2px 6px rgba(0,0,0,.45)'}},
-        periodos.map(p=>{const act=periodo===p.val;return React.createElement('button',{key:p.val,className:'per-seg',onClick:()=>setPeriodo(p.val),style:{padding:'10px 20px',borderRadius:11,border:'1px solid '+(act?'#f7dd8c':'transparent'),background:act?'linear-gradient(180deg,#f7dd8c,#d9b553 55%,#ae8829)':'transparent',color:act?'#1a1d13':'rgba(241,236,218,.82)',fontWeight:800,fontSize:15,letterSpacing:.4,cursor:'pointer',boxShadow:act?'0 3px 0 #6d531a,0 6px 14px rgba(200,168,75,.35),inset 0 1px 0 rgba(255,255,255,.55)':'none',whiteSpace:'nowrap'}},p.label);})),
+    // ── SELECTOR PERÍODO (23-12-2026: barra clara con selector segmentado) ──
+    React.createElement('div',{style:{display:'flex',gap:12,alignItems:'center',marginBottom:16,flexWrap:'wrap'}},
+      React.createElement('style',null,'.per-seg{padding:10px 18px;border:0;border-radius:11px;background:transparent;color:#4a4d3a;font:700 14.5px DM Sans,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}.per-seg:hover{background:rgba(74,66,30,.07);color:#23271b}.per-seg.on{background:#23271b;color:#f0d27a}.per-in{padding:10px 12px;border-radius:12px;border:1px solid rgba(74,66,30,.2);background:#fffdf8;font-size:14px;color:#23271b}@media(max-width:560px){.per-caja{width:100%;overflow-x:auto}.per-seg{flex:1;padding:10px 11px;font-size:13.5px}}'),
+      React.createElement('div',{className:'per-caja',role:'group','aria-label':'Período',style:{display:'inline-flex',gap:2,padding:4,borderRadius:15,background:'#fffdf8',border:'1px solid rgba(74,66,30,.12)',boxShadow:'0 10px 24px -18px rgba(43,46,32,.4)',boxSizing:'border-box'}},
+        periodos.map(p=>React.createElement('button',{key:p.val,type:'button',className:'per-seg'+(periodo===p.val?' on':''),'aria-pressed':periodo===p.val,onClick:()=>setPeriodo(p.val)},p.label))),
       periodo==='mes'&&React.createElement('input',{type:'month',className:'per-in',value:mesFiltro,onChange:e=>setMesFiltro(e.target.value)}),
       periodo==='rango'&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:6}},
         React.createElement('input',{type:'date',className:'per-in',value:desde,onChange:e=>setDesde(e.target.value)}),
-        React.createElement('span',{style:{color:'rgba(233,228,210,.7)',fontSize:12,fontWeight:700}},'al'),
+        React.createElement('span',{style:{color:'#6b6a58',fontSize:13,fontWeight:600}},'al'),
         React.createElement('input',{type:'date',className:'per-in',value:hasta,onChange:e=>setHasta(e.target.value)})),
-      React.createElement('div',{style:{marginLeft:'auto',display:'flex',alignItems:'center',gap:12,padding:'8px 16px',borderRadius:14,background:'linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03))',border:'1px solid rgba(232,199,102,.4)',boxShadow:'inset 0 1px 0 rgba(255,255,255,.08)'}},
-        (cargandoExtra||cargandoRango||cargandoTodos)?React.createElement('span',{style:{display:'inline-flex',alignItems:'center',gap:8,fontSize:12.5,fontWeight:700,color:'rgba(233,228,210,.8)'}},React.createElement('span',{style:{width:8,height:8,borderRadius:'50%',background:'#e8c766',boxShadow:'0 0 10px #e8c766',animation:'caPulse 1.2s infinite'}}),'Cargando historial...',React.createElement('style',null,'@keyframes caPulse{0%,100%{opacity:1}50%{opacity:.3}}')):
+      React.createElement('div',{style:{marginLeft:'auto',display:'flex',alignItems:'baseline',gap:9}},
+        (cargandoExtra||cargandoRango||cargandoTodos)?React.createElement('span',{style:{fontSize:13.5,fontWeight:600,color:'#6b6a58'}},'Cargando historial…'):
         React.createElement(React.Fragment,null,
-          React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:38,lineHeight:1,color:'#e8c766',textShadow:'0 0 16px rgba(232,199,102,.45)'}},total.toLocaleString('es-CL')),
-          React.createElement('span',{style:{display:'flex',flexDirection:'column',lineHeight:1.15}},
-            React.createElement('span',{style:{fontSize:13.5,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#f1ecda'}},'Envíos'),
-            React.createElement('span',{style:{fontSize:13,color:'rgba(233,228,210,.75)'}},fraseMensajerosPeriodo))))
+          React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:42,lineHeight:1,color:'#23271b',fontVariantNumeric:'tabular-nums'}},total.toLocaleString('es-CL')),
+          React.createElement('span',{style:{fontSize:14,fontWeight:600,color:'#6b6a58'}},'envíos '+fraseMensajerosPeriodo)))
     ),
     // ── KPI CARDS ESTADO ── (oculto mientras carga el historial completo del período: evita mostrar
     // un desglose parcial que luego cambia de golpe al terminar de traer todas las páginas de Supabase)
@@ -3939,8 +3911,8 @@ function Dashboard(_ref7){
       Object.entries(porEstado).map(([est,cnt])=>{
         var valClass=est==='en_bodega'?'teal':est==='en_ruta'?'gold':est==='entregado'?'green':est==='reprogramado'?'purple':est==='cancelado'?'red':est==='siniestro'?'orange':est==='retorno'?'brown':est==='en_bodega_cancelado'?'rust':est==='en_bodega_fecha'?'blue':'orange';
         var accentColor=ESTADO_COLORS[est];
-        return React.createElement('div',{key:est,className:'stat-card',style:{'--card-accent':accentColor,borderTop:`4px solid ${accentColor}`}},
-        React.createElement('div',{className:'stat-label'},React.createElement('span',{style:{display:'inline-block',width:9,height:9,borderRadius:'50%',background:accentColor,boxShadow:'0 0 8px '+accentColor,marginRight:7,verticalAlign:'1px'}}),ESTADO_LABELS[est]),
+        return React.createElement('div',{key:est,className:'stat-card',style:{'--card-accent':accentColor,'--v':total>0?Math.max(cnt?1.5:0,cnt/total*100).toFixed(1)+'%':'0%'}},
+        React.createElement('div',{className:'stat-label'},React.createElement('span',{style:{display:'inline-block',width:9,height:9,borderRadius:'50%',background:accentColor,marginRight:7,verticalAlign:'1px'}}),ESTADO_LABELS[est]),
         React.createElement('div',{className:`stat-value ${valClass}`},cnt.toLocaleString('es-CL')),
         React.createElement('div',{className:'stat-sub'},total>0?(cnt/total*100).toFixed(1)+'% del período':'—')
       );})
@@ -3950,22 +3922,17 @@ function Dashboard(_ref7){
       React.createElement(EfectividadPeriodoPanel,{porEstado:porEstado,total:total,ef:ef,efOp:efOp,prev:efectividadAnterior,filtrados:filtrados,colores:ESTADO_COLORS,labels:ESTADO_LABELS}),
       // ── MENSAJEROS EN RUTA (lista completa) ──
       React.createElement('div',{className:'panel',style:{display:'flex',flexDirection:'column'}},
-        React.createElement('div',{className:'panel-title'},'Mensajeros — envíos '+fraseMensajerosPeriodo+' ('+mensajerosLista.length+')'),
+        React.createElement('div',{className:'panel-title'},'Mensajeros: envíos '+fraseMensajerosPeriodo+' ('+mensajerosLista.length+')'),
         mensajerosLista.length===0
           ?React.createElement('div',{style:{color:'var(--text-soft)',fontSize:13,textAlign:'center',padding:'20px 0'}},'Sin datos. Asigna mensajeros.')
           :React.createElement('div',{style:{position:'relative',flex:'1 1 auto',minHeight:360}},React.createElement('div',{style:{position:'absolute',inset:0,overflowY:'auto',paddingRight:4}},
-            mensajerosLista.map((m,i)=>React.createElement('div',{key:m.nombre,style:{display:'flex',alignItems:'center',gap:10,marginBottom:10}},
-              React.createElement('div',{style:{width:30,height:30,flex:'none',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Bebas Neue',fontSize:16,color:'#2b2e20',background:i<3?['radial-gradient(circle at 32% 28%,#fff6cf,#f0cd62 40%,#b8902e 80%)','radial-gradient(circle at 32% 28%,#fff,#d9d9d9 40%,#9c9c9c 80%)','radial-gradient(circle at 32% 28%,#ffe2c4,#e0a368 40%,#a96a2f 80%)'][i]:'radial-gradient(circle at 32% 28%,#fff,#ece6d6 55%,#cfc7b0)',boxShadow:'0 4px 8px rgba(0,0,0,.18),inset 0 -2px 4px rgba(0,0,0,.18),inset 0 2px 4px rgba(255,255,255,.7)'}},i+1),
-              React.createElement('div',{style:{flex:1,minWidth:0}},
-                React.createElement('div',{style:{fontSize:12.5,fontWeight:800,color:'var(--dark)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},m.nombre),
-                React.createElement('div',{className:'tubo',style:{height:10,marginTop:5}},
-                  React.createElement('div',{className:'tubo-fill',style:{width:(m.total>0?m.entregado/m.total*100:0)+'%',background:'linear-gradient(180deg,#5fd39a,#2e7d4f 60%,#1f5e3a)'}})
-                )
-              ),
-              React.createElement('div',{style:{fontFamily:'JetBrains Mono',fontSize:11,color:'var(--text-soft)',whiteSpace:'nowrap'}},
-                React.createElement('span',{style:{color:'#2e7d4f',fontWeight:700}},m.entregado),'/'+m.total
-              )
-            ))
+            mensajerosLista.map((m,i)=>{const r=m.total>0?m.entregado/m.total:0;return React.createElement('div',{key:m.nombre,className:'dx-men'},
+              React.createElement('div',{className:'r r'+(i+1)},i+1),
+              React.createElement('div',{style:{minWidth:0}},
+                React.createElement('div',{className:'n'},m.nombre),
+                React.createElement('div',{className:'tubo',style:{marginTop:6}},React.createElement('div',{className:'tubo-fill',style:{width:r*100+'%',background:'linear-gradient(90deg,#1f6b40,#3fbf7f)'}}))),
+              React.createElement('div',{className:'v'},React.createElement('b',{style:{color:r>=.95?'#1f6b40':r>=.85?'#8a6a12':'#a02828'}},(r*100).toFixed(1)+'%'),m.entregado+' de '+m.total)
+            );})
           ))
       )
     ),
@@ -4043,7 +4010,7 @@ function Dashboard(_ref7){
           style:{padding:'6px 14px',borderRadius:8,border:'1px solid var(--gold)',background:'rgba(200,168,75,0.08)',color:'var(--gold)',fontWeight:700,fontSize:11,cursor:'pointer',whiteSpace:'nowrap'}
         },'Descargar todos ('+colectaSort.length+')')
       ),
-      React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginBottom:10,marginTop:-6}},'💡 "Paquetes" = todo lo ingresado ese día por cualquier vía (Excel, Retiro, Colecta app, Etiqueta). "Turno 1/2" solo cuenta lo registrado con la función Colecta del celular — por eso puede ser menor que el total.'),
+      React.createElement('div',{style:{fontSize:11,color:'var(--text-soft)',marginBottom:10,marginTop:-6}},'"Paquetes" = todo lo ingresado ese día por cualquier vía (Excel, Retiro, Colecta app, Etiqueta). "Turno 1/2" solo cuenta lo registrado con la función Colecta del celular — por eso puede ser menor que el total.'),
       colectaSort.length===0
         ?React.createElement('div',{style:{color:'var(--text-soft)',fontSize:13,textAlign:'center',padding:'20px 0'}},'Sin colectas en este período')
         :React.createElement('div',{className:'table-wrap'},
