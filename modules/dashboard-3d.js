@@ -702,9 +702,41 @@ function DetalleNodo(p){
   var nm=function(s){return String(s||'').replace(/,\s*/g,' ').trim();};
   // 24-11-2026: exportar el detalle del estado como informe (HTML descargable o PDF), con la pinta de los informes TransPgso.
   var _ex=R.useState(''),exp=_ex[0],setExp=_ex[1];
+  async function exportarUrgencias(modo,w,D,db,todos){
+    if(!window.__informeUrgencias&&window.loadScriptOnce)await window.loadScriptOnce('informe-urgencias','modules/informe-urgencias.js');
+    var U=window.__informeUrgencias;if(!U)throw new Error('No se pudo cargar el informe de urgencias');
+    var CAMPOS='codigo,cliente,destinatario,telefono,direccion,comuna,fecha,estado,mensajero,monto,fecha_programada,created_at';
+    var malo=function(r){if(!r||r.error)throw new Error((r&&r.error&&r.error.message)||'sin respuesta de la base');return r.data||[];};
+    var fechas=p.envios.map(function(e){return String(e.fecha||'').slice(0,10);}).filter(Boolean).sort(),f0=fechas[0],f1=fechas[fechas.length-1];
+    var cods=todos.map(function(e){return e.codigo;}),env=[],i,d,q;
+    for(i=0;i<cods.length;i+=100)env=env.concat(malo(await db.from('envios').select(CAMPOS).in('codigo',cods.slice(i,i+100))));
+    // el estado se lee de nuevo: si un paquete ya cambió, no sale en el informe
+    env=env.filter(function(e){return nodoDe(e.estado)===p.k;});
+    // lo más atrasado suele quedar fuera del período elegido: se agrega lo anterior que sigue en este estado
+    var antes=0,crudos=p.k==='cancelado'?['cancelado']:Object.keys(GRUPO_NODO).filter(function(x){return GRUPO_NODO[x]===p.k;});
+    if(f0)for(d=0;;d+=1000){q=malo(await db.from('envios').select(CAMPOS).in('estado',crudos).lt('fecha',f0).order('codigo',{ascending:true}).range(d,d+999));env=env.concat(q);antes+=q.length;if(q.length<1000)break;}
+    if(!env.length)throw new Error('ya no quedan envíos en este estado');
+    var hist=[],cs=env.map(function(e){return e.codigo;});
+    for(i=0;i<cs.length;i+=80)for(d=0;;d+=1000){q=malo(await db.from('historial_envios').select('codigo_envio,estado,nota,usuario,canal,created_at,gestion_lat,gestion_fotos').in('codigo_envio',cs.slice(i,i+80)).order('id',{ascending:true}).range(d,d+999));hist=hist.concat(q);if(q.length<1000)break;}
+    var dmy=function(f){var a=String(f).slice(0,10).split('-');return a[2]+'-'+a[1]+'-'+a[0];};
+    var ahora=new Date().toLocaleString('es-CL',{timeZone:'America/Santiago',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    var hoyS=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
+    var periodo=f0?(f0===f1?dmy(f0):dmy(f0)+' al '+dmy(f1)):'—';
+    var nombre='Urgencias_'+inf[0].replace(/\s+/g,'_')+'_'+dmy(hoyS);
+    var html=D.documentoHTML({tipo:'URGENCIAS',folio:dmy(hoyS).replace(/-/g,''),fechaDoc:dmy(hoyS),titulo:'Urgencias · '+inf[0],
+      subtitulo:'Período recibido: '+periodo+(antes?' + '+antes+' de días anteriores que siguen pendientes':'')+' · foto al '+ahora,cuerpo:U.cuerpo(env,hist).html,
+      cierre:'Informe interno generado desde el Centro de Control con el historial de cada envío al momento de exportar. Horarios en hora de Chile continental.',nombreArchivo:nombre});
+    entregar(modo,w,D,html,nombre);
+  }
+  function entregar(modo,w,D,html,nombre){
+    if(modo==='pdf'){D.abrir(w,html);var t0=Date.now(),iv=setInterval(function(){try{if(w.html2pdf&&w.descargarPDF){clearInterval(iv);w.descargarPDF();}else if(Date.now()-t0>15000)clearInterval(iv);}catch(e){clearInterval(iv);}},400);}
+    else{var b=new Blob([html],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},30000);}
+  }
   async function exportar(modo){if(exp)return;var w=modo==='pdf'?window.open('','_blank'):null;setExp(modo);
     try{if(!window.__docPDF&&window.loadScriptOnce)await window.loadScriptOnce('doc-pdf','modules/doc-pdf.js');var D=window.__docPDF;if(!D)throw new Error('No se pudo cargar el generador de informes');
       var A=window.__app||{},db=A.db;var todos=[].concat.apply([],Object.keys(paqs).map(function(c){return paqs[c];}));
+      // 22-12-2026: uso interno -> informe de urgencias (modules/informe-urgencias.js). El cliente y 'Entregado' siguen con el resumen.
+      if(!p.cliente&&p.k!=='entregado'&&db){await exportarUrgencias(modo,w,D,db,todos);return;}
       var E2=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
       var dmy=function(f){if(!f)return '—';var a=String(f).slice(0,10).split('-');return a[2]+'-'+a[1]+'-'+a[0];};
       var conNota=p.k==='reprogramado'||p.k==='cancelado';var nts={};
@@ -729,8 +761,7 @@ function DetalleNodo(p){
       if(!p.cliente)meta.push(['Mensajeros',String(porMen2.length)],['Clientes',String(porCli.length)]);if(meta.length%2)meta.push(['Foto al',ahora]);
       var html=D.documentoHTML({tipo:'RESUMEN DE ESTADO',folio:dmy(hoyS).replace(/-/g,''),fechaDoc:dmy(hoyS),titulo:'Resumen · '+inf[0],subtitulo:'Período: '+periodo+' · foto al '+ahora,metaPares:meta,cuerpo:secs.join(''),
         cierre:'Resumen generado desde el Centro de Control de TransPgso con los envíos del período seleccionado, en el estado que tenían al momento de exportar. Horarios en hora de Chile continental.',nombreArchivo:nombre});
-      if(modo==='pdf'){D.abrir(w,html);var t0=Date.now(),iv=setInterval(function(){try{if(w.html2pdf&&w.descargarPDF){clearInterval(iv);w.descargarPDF();}else if(Date.now()-t0>15000)clearInterval(iv);}catch(e){clearInterval(iv);}},400);}
-      else{var b=new Blob([html],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},30000);}
+      entregar(modo,w,D,html,nombre);
     }catch(e){if(w)try{w.close();}catch(x){}alert('No se pudo exportar: '+e.message);}finally{setExp('');}}
   var filtra=function(arr){if(!q)return arr;var s=q.toLowerCase();return arr.filter(function(e){return (String(e.codigo)+' '+(e.destinatario||'')+' '+(e.direccion||'')+' '+(e.cliente||'')+' '+nm(e.mensajero)).toLowerCase().indexOf(s)>=0;});};
   var angosto=typeof window!=='undefined'&&window.innerWidth<700;
