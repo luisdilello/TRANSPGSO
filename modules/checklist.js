@@ -169,7 +169,7 @@ function Checklist(props){
     h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}},
       h('div',{style:{flex:'1 1 260px',minWidth:0}},
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:30,letterSpacing:1.4,lineHeight:1,color:'#fff'}},(fecha===hoy?'Hoy · ':'')+DIAS[d.getDay()]+' '+d.getDate()+' de '+MESES[d.getMonth()]),
-        h('div',{style:{fontSize:13,color:K.sub,fontWeight:700,marginTop:4}},d.getDay()===0?'Domingo: no hay actividades programadas.':ok+' de '+tot+' actividades marcadas'+(d.getDay()===1?' · hoy toca el cierre semanal':''))),
+        h('div',{style:{fontSize:13,color:K.sub,fontWeight:700,marginTop:4}},d.getDay()===0?'Domingo: no hay actividades programadas.':(props.solo?'Carga de cada cliente y salida de cada mensajero':ok+' de '+tot+' actividades marcadas'+(d.getDay()===1?' · hoy toca el cierre semanal':'')))),
       h('div',{style:{display:'flex',gap:6,alignItems:'center'}},btn('‹',function(){setFecha(add(fecha,-1));}),
         h('input',{type:'date',value:fecha,onChange:function(e){if(e.target.value)setFecha(e.target.value);},style:{padding:'6px 8px',borderRadius:9,border:'1px solid rgba(232,199,102,.35)',background:'rgba(255,255,255,.06)',color:K.txt,fontFamily:'inherit',fontWeight:700,colorScheme:'dark'}}),
         btn('›',function(){setFecha(add(fecha,1));}),btn('Hoy',function(){setFecha(hoy);},fecha===hoy))),
@@ -178,8 +178,8 @@ function Checklist(props){
         border:'1px solid '+(on?'#e8c766':K.bd),background:on?'rgba(232,199,102,.16)':K.fila}},
         h('div',{style:{fontSize:10.5,fontWeight:900,letterSpacing:1.2,color:K.sub,textTransform:'uppercase'}},DIAS[dd.getDay()].slice(0,3)+(s===hoy?' · hoy':'')),
         h('div',{style:{fontFamily:'Bebas Neue',fontSize:22,lineHeight:1.05}},dd.getDate()),
-        h('div',{style:{display:'flex',marginTop:4}},barra(a,b,4)));})),
-    h('div',{style:{display:'flex',gap:8,overflowX:'auto',marginTop:14,paddingBottom:2}},
+        props.solo?null:h('div',{style:{display:'flex',marginTop:4}},barra(a,b,4)));})),
+    props.solo?null:h('div',{style:{display:'flex',gap:8,overflowX:'auto',marginTop:14,paddingBottom:2}},
       [{u:'todos',ini:'EQ',corto:'Todos'}].concat(P).map(function(p){var on=sel===p.u;var x=p.u==='todos'?[ok,tot]:cuenta(fecha,p);
         return h('button',{key:p.u,type:'button',onClick:function(){editandoNota.current=false;setSel(p.u);},style:{flex:'0 0 auto',display:'flex',alignItems:'center',gap:8,padding:'5px 12px 5px 5px',borderRadius:999,cursor:'pointer',fontFamily:'inherit',fontWeight:800,fontSize:13,
           border:'1px solid '+(on?'#e8c766':K.bd),background:on?'rgba(232,199,102,.16)':K.fila,color:K.txt}},av(p,on,28),p.corto,h('span',{style:{fontFamily:'JetBrains Mono, monospace',fontSize:11,color:K.sub}},x[0]+'/'+x[1]));})));
@@ -296,7 +296,7 @@ function Checklist(props){
       cargaCli!==null&&noSuelen.length?h('div',{style:{marginTop:10,fontSize:11.5,color:K.dim,fontWeight:700}},'No suelen cargar los '+DIAS_PL[dw]+': '+noSuelen.map(function(x){return tit(x.cliente);}).join(', ')):null,
       h('div',{style:{marginTop:8,fontSize:10.5,color:K.dim}},'Cuenta los paquetes con fecha de recepción de este día. En rojo, los clientes que suelen cargar este día de la semana y todavía no tienen nada cargado.'));
   })();
-  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,panelCarga,panelInicios,cuerpo,flujo);
+  return h('div',{style:{display:'flex',flexDirection:'column',gap:14}},cab,panelCarga,panelInicios,props.solo?null:cuerpo,props.solo?null:flujo);
 }
 window.Checklist=Checklist;
 })();
