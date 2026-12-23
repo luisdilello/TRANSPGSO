@@ -7,6 +7,7 @@
 var R=React,h=R.createElement,useState=R.useState,useEffect=R.useEffect,useMemo=R.useMemo,useRef=R.useRef;
 var A=window.__app||{},db=A.db;
 var EXCLUIR={'ALEJANDRO PADRINO':1,'ELY MENSAJERO':1,'FERNANDOCHECK':1,'FERNANDO CHECK':1,'TODO ENVIO':1,'SIN MENSAJERO':1};
+var PARTIDA=13; // antes de esta hora, quien no ha gestionado nada todavía no parte: no se marca detenido ni sin GPS
 var META=22,TOL=10,DETENIDO=45,GPS_MIN=5,PAG=12;
 var RO='#ff8378',AM='#f2b45a',VE='#6fdca1',MO='#b59bf0',OR='#e8c766',GR='#b9b698';
 function norm(s){return String(s||'').toUpperCase().replace(/,/g,' ').replace(/\s+/g,' ').trim();}
@@ -108,7 +109,7 @@ function Rapida(p){
     if(e.key==='1'){e.preventDefault();c.hacer(c.p.onBien);}else if(e.key==='2'){e.preventDefault();c.hacer(c.p.onMal);}else if(e.key==='3'){e.preventDefault();sig();}else if(e.key==='ArrowRight')setF(function(v){return v+1;});else if(e.key==='ArrowLeft')setF(function(v){return v-1;});}
     window.addEventListener('keydown',k);return function(){window.removeEventListener('keydown',k);};},[]);
   if(fin)return h(Capa,{onClose:p.onClose},h('div',{className:'sv-h2'},'Listo, no queda ninguna'),h('p',{style:{margin:'8px 0 16px'}},'Revisaste '+pl(hechas,'entrega','entregas')+' de '+tit(p.mensajero)+(ini.current.length>hechas?' y dejaste '+pl(ini.current.length-hechas,'pendiente','pendientes')+' para después.':'.')),Btn('Volver',p.onClose,'p'));
-  var L=p.fotosDe(x),n=L.length,j=n?((fi%n)+n)%n:0,falta=x.falta;
+  var L=p.fotosDe(x);L=L.filter(function(f){return f.t!=='Etiqueta';}).concat(L.filter(function(f){return f.t==='Etiqueta';}));var n=L.length,j=n?((fi%n)+n)%n:0,falta=x.falta;
   return h(Capa,{ancho:true,onClose:p.onClose},
     h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',marginBottom:12}},h('div',null,h('div',{className:'sv-h2'},'Revisión rápida, '+(i+1)+' de '+ini.current.length),h('div',{className:'sv-s'},tit(p.mensajero))),Btn('Cerrar',p.onClose)),
     h('div',{className:'svm-r'},h('div',null,h('div',{className:'svm-g'},n?(esVideo(L[j].u)?h('video',{key:L[j].u,src:L[j].u,controls:true}):h('img',{key:L[j].u,src:L[j].u,alt:L[j].t})):h('div',{style:{padding:30,textAlign:'center'}},'Esta gestión no tiene fotos.')),
@@ -150,12 +151,13 @@ function SeguimientoVivo(props){
       var ent=+m.ent||0,sal=+m.salida||0,pend=+m.pen||0,cerr=ent+(+m.rep||0)+(+m.can||0)+(+m.otr||0),ms=m.primera_salida?minCL(new Date(m.primera_salida)):null,esp=null;
       if(ms!=null){var tt=META*60-ms;esp=tt>0?Math.max(0,Math.min(100,(minA-ms)/tt*100)):100;}
       var hA=esHoy&&m.ultima_actividad?Math.max(0,Math.round((ahora-new Date(m.ultima_actividad))/60000)):null,hE=esHoy&&m.ultima_entrega?Math.max(0,Math.round((ahora-new Date(m.ultima_entrega))/60000)):null;
-      var pC=sal?cerr/sal*100:0,estado=pend===0?'terminado':(hA!=null&&hA>=DETENIDO)?'detenido':(esp!=null&&pC<esp-TOL)?'atrasado':'ok';
-      var g=(res.gps||{})[n],gm=g&&g.at?Math.floor((ahora-new Date(g.at))/60000):null,sinGps=esHoy&&pend>0&&(gm==null||gm>=GPS_MIN);
+      var pC=sal?cerr/sal*100:0,sinPartir=esHoy&&cerr===0&&minA<PARTIDA*60,estado=pend===0?'terminado':sinPartir?'espera':!esHoy?'atrasado':(hA!=null&&hA>=DETENIDO)?'detenido':(esp!=null&&pC<esp-TOL)?'atrasado':'ok';
+      var g=(res.gps||{})[n],gm=g&&g.at?Math.floor((ahora-new Date(g.at))/60000):null,sinGps=esHoy&&pend>0&&!sinPartir&&(gm==null||gm>=GPS_MIN);
       var hs=m.primera_salida?Math.max(.25,((esHoy?ahora:new Date(m.ultima_entrega||m.primera_salida))-new Date(m.primera_salida))/36e5):null,rit=hs&&ent?ent/hs:null,eta=esHoy&&pend&&rit?new Date(+ahora+pend/rit*36e5):null;
       var sos=(X[n]&&X[n].sos)||0,fal=F[n]||0,o={n:n,raw:m.mensajero,ent:ent,sal:sal,pend:pend,rep:+m.rep||0,can:(+m.can||0)+(+m.otr||0),cerr:cerr,p:pC,esp:esp,estado:estado,hA:hA,hE:hE,sinGps:sinGps,gm:gm,rit:rit,eta:eta,sos:sos,fal:fal,comunas:(res.comunas||{})[n]||[],tel:(res.contacto||{})[n],ultE:m.ultima_entrega};
       o.tarde=!!(eta&&minA+(eta-ahora)/60000>=META*60);
       if(estado==='detenido'){o.pr=0;o.mot='Detenido '+dur(hA);o.col='mal';}else if(sinGps){o.pr=1;o.mot=gm==null?'Sin ubicación':'Sin GPS '+dur(gm);o.col='mal';}
+      else if(estado==='espera'){o.pr=4;o.mot='Aún no parte';o.col='ok';}
       else if(estado==='atrasado'){o.pr=2;o.mot=esHoy?'Va '+Math.round(esp-pC)+' puntos atrás':pl(pend,'quedó sin cerrar','quedaron sin cerrar');o.col='med';}
       else if(sos){o.pr=3;o.mot=pl(sos,'entrega por mirar','entregas por mirar');o.col='med';}else if(fal){o.pr=3;o.mot=pl(fal,'falta por revisar','faltas por revisar');o.col='med';}
       else if(estado==='terminado'){o.pr=5;o.mot='Terminó '+hora(m.ultima_entrega);o.col='fin';}else{o.pr=4;o.mot='Al día';o.col='ok';}
@@ -163,7 +165,7 @@ function SeguimientoVivo(props){
     Object.keys(F).forEach(function(n){if(vistos[n]||EXCLUIR[n]||!F[n])return;L.push({n:n,raw:n,fuera:true,ent:0,sal:0,pend:0,rep:0,can:0,cerr:0,p:0,esp:null,estado:'fuera',sos:0,fal:F[n],comunas:[],tel:(res.contacto||{})[n],pr:6,mot:pl(F[n],'falta por revisar','faltas por revisar'),col:'med'});});
     return L.sort(function(a,b){return a.pr-b.pr||(b.sos+b.fal)-(a.sos+a.fal)||(a.p-(a.esp||0))-(b.p-(b.esp||0));});},[res,dia,Math.floor(minA/1)]);
   var enRuta=filas.filter(function(f){return !f.fuera;});
-  var T=enRuta.reduce(function(a,f){a.sal+=f.sal;a.ent+=f.ent;a.pend+=f.pend;a.rep+=f.rep;a.can+=f.can;a.cerr+=f.cerr;if(f.esp!=null){a.es+=f.esp*f.sal;a.en+=f.sal;}return a;},{sal:0,ent:0,pend:0,rep:0,can:0,cerr:0,es:0,en:0});
+  var T=enRuta.reduce(function(a,f){a.sal+=f.sal;a.ent+=f.ent;a.pend+=f.pend;a.rep+=f.rep;a.can+=f.can;a.cerr+=f.cerr;if(f.esp!=null&&f.estado!=='espera'){a.es+=f.esp*f.sal;a.en+=f.sal;}return a;},{sal:0,ent:0,pend:0,rep:0,can:0,cerr:0,es:0,en:0});
   var pF=T.sal?T.cerr/T.sal*100:0,eF=T.en?T.es/T.en:null;
   var AL=[{k:'det',t:'Detenidos',c:RO,f:function(f){return f.estado==='detenido';}},{k:'gps',t:'Sin GPS',c:RO,f:function(f){return f.sinGps;}},{k:'rit',t:esHoy?'Bajo el ritmo':'Con piezas sin cerrar',c:AM,f:function(f){return f.estado==='atrasado';}},
     {k:'sos',t:'Entregas por mirar',c:AM,f:function(f){return f.sos>0;},n:function(L){return L.reduce(function(a,f){return a+f.sos;},0);}},{k:'fal',t:'Faltas por revisar',c:AM,f:function(f){return f.fal>0;},n:function(L){return L.reduce(function(a,f){return a+f.fal;},0);}}];
@@ -191,7 +193,7 @@ function SeguimientoVivo(props){
   var TABS=[['rev','Por revisar'],['pend',esHoy?'Pendientes':'Sin cerrar'],['ent','Entregados'],['otr','Reprogramados y otros']];
   useEffect(function(){if(det&&tab==='rev'&&!revisar.length)setTab(grupos.pend.length?'pend':'ent');},[det&&det.mensajero]);
   var pAct=pk?(revisar.filter(function(p){return p.codigo===pk;})[0]||P.filter(function(p){return p.codigo===pk;})[0]):null;
-  var d3f=useMemo(function(){return enRuta.map(function(f){return {k:f.n,nombre:tit(f.n),p:f.p,esp:f.esp,color:f.col,motivo:f.mot};});},[filas]);
+  var d3f=useMemo(function(){return enRuta.map(function(f){return {k:f.n,nombre:tit(f.n),p:f.p,esp:esHoy&&f.estado!=='espera'?f.esp:null,color:f.col,motivo:f.mot};});},[filas]);
   var d3r=useMemo(function(){return {paq:orden.map(function(p){return {k:p.codigo,tipo:tipoDe(p,fm),t:tit(p.destinatario)||p.codigo,s:estTxt(p)[0]+(p.ts_final?' '+hora(p.ts_final):'')};}),hechos:orden.filter(function(p){return p.estado_final;}).length};},[orden]);
 
   function fotosDe(p){var L=[];if(esUrl(p.etiqueta))L.push({u:p.etiqueta,t:'Etiqueta'});(p.fotos||[]).filter(esUrl).forEach(function(u,i){L.push({u:u,t:esVideo(u)?'Video':'Foto '+(i+1)});});return L;}
@@ -239,7 +241,7 @@ function SeguimientoVivo(props){
   var centro=!sel?h('div',{className:'cj'},
       h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'baseline',marginBottom:12}},h('div',{className:'sv-h2'},'Toda la flota'),enRuta.length>0&&h('div',{className:'sv-s'},pl(enRuta.length,'mensajero en ruta','mensajeros en ruta')+'. Toca una columna para abrir su ruta.')),
       enRuta.length?h(R.Fragment,null,h(Escena,{modo:'flota',clave:'f'+dia+enRuta.map(function(f){return f.n;}).sort().join('|')+(movil?'m':''),datos:d3f,sel:sel,onSel:function(k){abrir(k);},rotulo:'Avance de cada mensajero en 3D'}),
-        h('div',{className:'sv-le'},[[RO,'Detenido o sin GPS'],[AM,'Atrasado o con algo por revisar'],[VE,'Al día']].map(function(x){return h('span',{key:x[1]},h('i',{style:{background:x[0]}}),x[1]);}),h('span',null,h('i',{style:{background:'#ffe59a',height:4,borderRadius:2,verticalAlign:'middle'}}),'Dónde debería ir'))):
+        h('div',{className:'sv-le'},[[RO,'Detenido o sin GPS'],[AM,'Atrasado o con algo por revisar'],[VE,'Al día']].map(function(x){return h('span',{key:x[1]},h('i',{style:{background:x[0]}}),x[1]);}),esHoy&&h('span',null,h('i',{style:{background:'#ffe59a',height:4,borderRadius:2,verticalAlign:'middle'}}),'Dónde debería ir'))):
         h('div',{style:{padding:'34px 10px',textAlign:'center'}},h('div',{style:{fontWeight:700,fontSize:16}},esHoy?'Todavía nadie salió a ruta hoy':'Ese día no hubo salidas'),h('div',{className:'sv-s',style:{margin:'6px 0 16px'}},esHoy?'Cuando asignes la primera carga, los mensajeros aparecen acá solos.':''),esHoy&&Btn('Ver el día anterior',function(){setDia(addD(dia,-1));},'p')),
       atender.length>0&&h('div',null,h('div',{className:'sv-h3',style:{marginTop:4}},esHoy?'Qué atender ahora':'Qué quedó por revisar'),atender.map(function(f){
         var acto=f.estado==='detenido'?'Llámalo y pregunta qué pasó. Tiene '+pl(f.pend,'paquete pendiente','paquetes pendientes')+'.':f.sinGps?'Pídele que abra la app y active la ubicación. Tiene '+pl(f.pend,'pendiente','pendientes')+'.':f.estado==='atrasado'?(esHoy?'Tiene '+pl(f.pend,'pendiente','pendientes')+(f.eta?' y a este ritmo termina a las '+hora(f.eta):'')+'. Evalúa pasarle carga a otro.':'Revisa qué pasó con cada pieza.'):'Mira las fotos y marca si están bien o reporta la falta.';
@@ -270,7 +272,7 @@ function SeguimientoVivo(props){
         h('div',{className:'sv-lista'},vis.length?vis.map(function(f){return h('button',{key:f.n,type:'button',className:'sv-me'+(sel===f.n?' on':''),onClick:function(){abrir(f.n);}},h(Aro,{v:f.p,c:f.col==='mal'?RO:f.col==='med'?AM:VE}),h('div',{style:{minWidth:0,flex:1}},h('b',null,tit(f.n)),
           h('i',{style:{color:f.col==='mal'?RO:f.col==='med'?AM:'#8fe3b5'}},filtro==='sos'?pl(f.sos,'entrega por mirar','entregas por mirar'):filtro==='fal'?pl(f.fal,'falta por revisar','faltas por revisar'):f.mot),h('div',{className:'sv-s',style:{fontSize:12.5}},f.fuera?'No salió a ruta':f.pend?pl(f.pend,'pendiente','pendientes')+' de '+f.sal:f.ent+' entregados de '+f.sal)));}):h('div',{style:{padding:'18px 10px',textAlign:'center'}},fa?'Nadie en este grupo. Todo bien por acá.':q?'Ningún mensajero con ese nombre.':'Nadie en ruta.'))),
       verCentro&&centro,
-      verFicha&&h('div',{className:'sv-der',style:movil?null:{position:'sticky',top:84,maxHeight:'calc(100vh - 100px)',overflowY:'auto',borderRadius:20,scrollbarWidth:'thin'}},h(Ficha,{key:pAct.codigo+(pAct.estado||''),p:pAct,dia:dia,movil:movil,onVolver:function(){setPk(null);arriba();},onVisor:setVisor,fotosDe:fotosDe,
+      verFicha&&h('div',{className:'sv-der',style:movil?null:{position:'sticky',top:84,maxHeight:'calc(100vh - 100px)',overflowY:'auto',borderRadius:20,scrollbarWidth:'thin',scrollbarColor:'#6a6b4b transparent'}},h(Ficha,{key:pAct.codigo+(pAct.estado||''),p:pAct,dia:dia,movil:movil,onVolver:function(){setPk(null);arriba();},onVisor:setVisor,fotosDe:fotosDe,
         onBien:puedeReportar&&revisar.some(function(x){return x.codigo===pAct.codigo;})?function(){return bien(pAct);}:null,onMal:puedeReportar?function(){return mal(pAct);}:null,onGestionar:puedeEnvio?function(){gestionar(pAct.codigo);}:null,onFirmar:puedeFirmar?function(){firmar(pAct);}:null,onMover:function(d){var L=grupos[tab],i=L.map(function(x){return x.codigo;}).indexOf(pAct.codigo),z=L[i+d];if(z&&z.codigo)setPk(z.codigo);}})))),
     modal&&modal.t==='tel'&&h(Telefono,{f:modal.f,toast:toast,onClose:function(){setModal(null);},onOk:function(t){setRes(function(r){var c=Object.assign({},r.contacto);c[modal.f.n]=t;return Object.assign({},r,{contacto:c});});setModal(null);}}),
     modal&&modal.t==='aviso'&&h(Aviso,{f:modal.f,toast:toast,onClose:function(){setModal(null);}}),
