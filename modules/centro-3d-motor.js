@@ -148,15 +148,16 @@ function crearEscena(T,cont,opts){
   }
 
   // ── Bucle ──
-  var vivo=true,visible=true,raf=0,t0=performance.now(),tick=null,cuadro=0,ultimo=0,suma=0,nS=0,tVirt=0,sombrasFijas=false;
+  var vivo=true,visible=true,raf=0,t0=performance.now(),tick=null,cuadro=0,ultimo=0,med=[],malas=0;
   function bajar(){nivel++;if(nivel===1){dpr=Math.min(dpr,1.25);}else if(nivel===2){dpr=1;}else if(nivel>=3){dpr=0.85;}
     ren.setPixelRatio(dpr);ren.setSize(W,H);if(post){post.dispose();post=null;}crearPost();E.nivel=nivel;if(E.onNivel)E.onNivel(nivel);console.info('[cc3d] calidad ajustada',nivel);}
   function loop(ts){raf=0;if(!vivo||!visible||document.hidden){ultimo=0;return;}raf=requestAnimationFrame(loop);
     var ahora=ts||performance.now();if(ultimo&&ahora-ultimo<12.5)return;
     var dt=ultimo?ahora-ultimo:16;ultimo=ahora;
     // medición: ignora el arranque y los saltos por cambio de pestaña
-    cuadro++;if(cuadro>50&&dt<400){suma+=dt;nS++;if(nS>=70){var med=suma/nS;suma=0;nS=0;if(med>27&&nivel<3&&!window.__cc3dFijo){cuadro=0;bajar();}}}
-    var t=(ahora-t0)/1000;tVirt=t;var s=Math.min(1,dt/1000*6);
+    // se usa la mediana y se exigen dos tandas lentas seguidas: la carga inicial de la página no debe bajar la calidad
+    cuadro++;if(ahora-t0>6000&&dt<400){med.push(dt);if(med.length>=90){med.sort(function(x,y){return x-y;});malas=med[45]>26?malas+1:0;med=[];if(malas>=2&&nivel<3&&!window.__cc3dFijo){malas=0;cuadro=0;bajar();}}}
+    var t=(ahora-t0)/1000,s=Math.min(1,dt/1000*6);
     if(orb.auto&&!drag&&ahora-quietoDesde>6000){vaiven+=dt/1000;if(quietoDesde){meta.az+=(base.az-meta.az)*s*0.05;meta.pol+=(base.pol-meta.pol)*s*0.05;}}
     var az=meta.az+(orb.auto?Math.sin(vaiven*0.16)*(opts.vaiven||0):0);
     orb.az+=(az-orb.az)*s;orb.pol+=(meta.pol-orb.pol)*s;orb.r+=(meta.r-orb.r)*s;ubicar();
