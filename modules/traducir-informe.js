@@ -14,7 +14,7 @@ function escRe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function cargarNombres(){if(nombresP)return nombresP;
   var sel=function(t){return db.from(t).select('nombre').limit(1000).then(function(r){return ((r&&r.data)||[]).map(function(x){return x.nombre;});},function(){return[];});};
   nombresP=Promise.all([sel('mensajeros'),sel('clientes'),sel('usuarios')]).then(function(L){var s={};
-    [].concat(L[0],L[1],L[2],A.COMUNAS_RM_LIST||[],A.COMUNAS_CHILE||[]).forEach(function(n){n=String(n&&n.nombre||n||'').trim();[n,n.replace(/,\s*/g,' ')].forEach(function(v){v=v.replace(/\s+/g,' ').trim();if(v.length>=4&&!/^(prueba|admin|normal|express|flex)$/i.test(v))s[v.toUpperCase()]=v;});});
+    [].concat(L[0],L[1],L[2],['Exposición','Santiago Centro','TransPgso SpA','Mercado Libre','Fernando Zúñiga'],A.COMUNAS_RM_LIST||[],A.COMUNAS_CHILE||[]).forEach(function(n){n=String(n&&n.nombre||n||'').trim();[n,n.replace(/,\s*/g,' ')].forEach(function(v){v=v.replace(/\s+/g,' ').trim();if(v.length>=4&&!/^(prueba|admin|normal|express|flex)$/i.test(v))s[v.toUpperCase()]=v;});});
     var a=Object.keys(s).sort(function(x,y){return y.length-x.length;});
     reNom=a.length?new RegExp('(^|[^A-Za-zÀ-ÿ0-9])('+a.map(escRe).join('|').replace(/ /g,'\\s+')+')(?![A-Za-zÀ-ÿ0-9])','gi'):null;});
   return nombresP;}
@@ -30,8 +30,12 @@ function conLetras(t){return /[A-Za-zÀ-ÿ]{2,}/.test(t.replace(/⟦\/?t?\d+⟧/
 function soloLinea(el){var h=el.children;for(var i=0;i<h.length;i++){if(!EN_LINEA[h[i].tagName.toUpperCase()]||!soloLinea(h[i]))return false;}return true;}
 function textoDirecto(el){for(var n=el.firstChild;n;n=n.nextSibling)if(n.nodeType===3&&/\S/.test(n.nodeValue))return true;return false;}
 // Unidades a traducir: un bloque con texto y solo formato en línea va completo (mejor contexto); lo demás, por nodo.
-function unidades(raiz){var out=[];
-  (function ver(el){if(SALTAR[el.tagName.toUpperCase()])return;
+// Las columnas con datos del destinatario (nombre, dirección, teléfono) quedan tal cual y nunca se envían a traducir.
+var PERSONAL=/^(destinatario|direcci[oó]n|tel[eé]fono|referencia|recibi[oó]|recibido por|quien recibe|rut)$/i;
+function columnasPersonales(raiz){var s=new Set();[].forEach.call(raiz.querySelectorAll('table'),function(t){
+  var f=t.rows[0];if(!f)return;[].forEach.call(f.cells,function(c,i){if(c.tagName==='TH'&&PERSONAL.test(c.textContent.trim()))for(var r=1;r<t.rows.length;r++){var x=t.rows[r].cells[i];if(x&&x.tagName==='TD'&&t.rows[r].cells.length===f.cells.length)s.add(x);}});});return s;}
+function unidades(raiz){var out=[],pers=columnasPersonales(raiz);
+  (function ver(el){if(SALTAR[el.tagName.toUpperCase()]||pers.has(el))return;
     if(textoDirecto(el)&&el.children.length&&soloLinea(el)){out.push({el:el});return;}
     for(var n=el.firstChild;n;n=n.nextSibling){if(n.nodeType===1)ver(n);else if(n.nodeType===3&&/\S/.test(n.nodeValue))out.push({nodo:n});}
   })(raiz);return out;}
@@ -69,6 +73,8 @@ async function html(h,idioma){
   doc.documentElement.setAttribute('lang',idioma==='zh'?'zh-CN':'en');
   var suf=idioma==='zh'?' CHINO':' INGLES',tit=ti?ti.textContent:'';
   if(ti)ti.textContent=tit+suf;
+  // los títulos de dos líneas usan interlineado justo: en chino se montarían
+  if(idioma==='zh')U.forEach(function(u){if(u.el&&u.el.querySelector('br')&&u.el.textContent.length<30)u.el.style.lineHeight='1.2';});
   if(idioma==='zh'){var l=doc.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap';doc.head.appendChild(l);
     var st=doc.createElement('style');st.textContent='body,body *{word-break:normal;overflow-wrap:break-word}body{font-family:"DM Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}';doc.head.appendChild(st);}
   var out='<!DOCTYPE html>'+doc.documentElement.outerHTML;
