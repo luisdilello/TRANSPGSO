@@ -434,6 +434,7 @@ function checklistHTML(items,valores){
   }).join('')+'</div>';
 }
 function descargarHTML(nombreArchivo,htmlContent){
+  var T=window.__traducir;if(T&&T.idioma!=='es'){T.descargar(nombreArchivo,htmlContent);return;}
   var blob=new Blob([htmlContent],{type:'text/html'});
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');

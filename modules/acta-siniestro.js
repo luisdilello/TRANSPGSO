@@ -104,7 +104,7 @@ function htmlActa(a,borrador){
   +'<div class="pie"><span>'+esc(EMPRESA.nombre)+' · '+EMPRESA.web+'</span><span>Informe '+esc(a.numero||'borrador')+'</span></div>'
   +'</div></body></html>';
 }
-function abrirHtml(html){var w=window.open('','_blank');if(w){w.document.open();w.document.write(html);w.document.close();}else{var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));window.open(u,'_blank');}}
+function abrirHtml(html,v){var T=window.__traducir;if(T&&T.idioma!=='es'){T.abrir(v||window.open('','_blank'),html);return;}var w=window.open('','_blank');if(w){w.document.open();w.document.write(html);w.document.close();}else{var u=URL.createObjectURL(new Blob([html],{type:'text/html'}));window.open(u,'_blank');}}
 function excel(a){var ex=A.exportToExcel;if(!ex)return;var F=a.detalle||[];
   ex('Informe_siniestro_'+(a.numero||'borrador'),[
     {name:'Piezas',headers:['Código','Cliente','Destinatario','Dirección','Comuna','Recibido','Estado','Valor'],rows:F.map(function(x){return [x.codigo,x.cliente||'',tit(x.destinatario),x.direccion||'',tit(x.comuna),dmy(x.fecha),estSin(x.estado),+x.valor||''];})},
@@ -166,7 +166,7 @@ function ActasSiniestro(props){
   async function emitir(){if(falta){toast(falta);return;}setGen(true);var w=window.open('','_blank');
     try{var a=armar();var r=await db.rpc('crear_acta_siniestro',{p:a});if(r.error)throw r.error;
       var g=await db.from('actas_siniestro').select('*').eq('id',r.data).single();if(g.error)throw g.error;
-      var html=htmlActa(g.data);if(w&&!w.closed){w.document.open();w.document.write(html);w.document.close();}else abrirHtml(html);
+      var html=htmlActa(g.data);if(window.__traducir&&window.__traducir.idioma!=='es')abrirHtml(html,w);else if(w&&!w.closed){w.document.open();w.document.write(html);w.document.close();}else abrirHtml(html);
       toast('Informe '+g.data.numero+' emitido');setF(vacio);setTab('emitidas');cargar();
     }catch(e){if(w&&!w.closed)w.close();toast('No se pudo emitir: '+(e.message||e));}
     setGen(false);}

@@ -62,7 +62,12 @@ function pedirMotivoCorreccion(texto){return new Promise(function(res){
   ov.querySelector('[data-a="c"]').onclick=function(){cerrar(null);};
   ov.querySelector('[data-a="o"]').onclick=function(){var m=ta.value.trim();if(m.length<5){err.textContent='Escribe el motivo (mínimo 5 caracteres).';ta.focus();return;}cerrar(m);};
 });}
-function GestionEnvios(_ref26){var _detalleEnvio$mensaje;let mensajeros=_ref26.mensajeros,clientes=_ref26.clientes,toast=_ref26.toast,esSuperAdmin=_ref26.esSuperAdmin,esAdmin=_ref26.esAdmin,usuario=_ref26.usuario,codigoInicial=_ref26.codigoInicial,onCodigoInicialConsumido=_ref26.onCodigoInicialConsumido;const _useState60=useState(()=>lsLoad('gestion_envios',[])),envios=_useState60[0],setEnvios=_useState60[1];const _useState61=useState('lista'),subTab=_useState61[0],setSubTab=_useState61[1];const _useState62=useState(''),search=_useState62[0],setSearch=_useState62[1];const _useState63=useState('todos'),filtroEst=_useState63[0],setFiltroEst=_useState63[1];const _useState64=useState('todos'),filtroCli=_useState64[0],setFiltroCli=_useState64[1];const _useState65=useState('todos'),filtroMen=_useState65[0],setFiltroMen=_useState65[1];const _useState65b=useState('todos'),filtroFuente=_useState65b[0],setFiltroFuente=_useState65b[1];
+function GestionEnvios(_ref26){var _detalleEnvio$mensaje;let mensajeros=_ref26.mensajeros,clientes=_ref26.clientes,toast=_ref26.toast,esSuperAdmin=_ref26.esSuperAdmin,esAdmin=_ref26.esAdmin,usuario=_ref26.usuario,codigoInicial=_ref26.codigoInicial,onCodigoInicialConsumido=_ref26.onCodigoInicialConsumido;
+// 23-12-2026: soloFicha = {codigo, posicion, onAnterior, onSiguiente, onClose, onCambio}. Muestra SOLO la ficha del envío, con
+// las mismas reglas y botones de Gestión de Envíos, para gestionar desde otras pantallas (ej. "Ver" en el
+// Centro de control). En este modo no se descarga ni se guarda la lista general.
+const soloFicha=_ref26.soloFicha||null;
+const _useState60=useState(()=>soloFicha?[]:lsLoad('gestion_envios',[])),envios=_useState60[0],setEnvios=_useState60[1];const _useState61=useState('lista'),subTab=_useState61[0],setSubTab=_useState61[1];const _useState62=useState(''),search=_useState62[0],setSearch=_useState62[1];const _useState63=useState('todos'),filtroEst=_useState63[0],setFiltroEst=_useState63[1];const _useState64=useState('todos'),filtroCli=_useState64[0],setFiltroCli=_useState64[1];const _useState65=useState('todos'),filtroMen=_useState65[0],setFiltroMen=_useState65[1];const _useState65b=useState('todos'),filtroFuente=_useState65b[0],setFiltroFuente=_useState65b[1];
 // FIX 2026-10-03: antes esto era un selector de 3 botones ("VISTA:" -- 'cierre'/'actual'/'fusion')
 // que el admin podía cambiar a mano. Luis reportó que el selector lo confundía ("estos filtros me
 // vuelven un desastre") y que en Gestión de Envíos solo debería existir UNA vista -- y en los
@@ -119,6 +124,7 @@ useEffect(function(){
 const _useMotivosAdmin=useState([]),motivosAdmin=_useMotivosAdmin[0],setMotivosAdmin=_useMotivosAdmin[1];
 const _useMotivosModal=useState(false),motivosModalOpen=_useMotivosModal[0],setMotivosModalOpen=_useMotivosModal[1];
 useEffect(function(){
+  if(soloFicha)return;
   (async function(){
     try{
       const{data}=await db.from('configuracion').select('valor').eq('clave','motivos_reprogramacion').maybeSingle();
@@ -147,6 +153,7 @@ const _useBitacoraOpen=useState(false),bitacoraOpen=_useBitacoraOpen[0],setBitac
 const _useBitacoraRows=useState(null),bitacoraRows=_useBitacoraRows[0],setBitacoraRows=_useBitacoraRows[1];
 const _gestionGeoCargado=useRef(false);
 useEffect(function(){
+  if(soloFicha)return;
   (async function(){
     try{
       const{data}=await db.from('configuracion').select('valor').eq('clave','gestion_verificada_geo').maybeSingle();
@@ -217,7 +224,7 @@ function setCuadreClienteCampo(dia,campo,valor){
   const clave=filtroCli+'::'+dia;
   setCuadreClienteInputs(prev=>({...prev,[clave]:{...(prev[clave]||{}),[campo]:valor}}));
 }
-const pdfRef=useRef();const _usePS=useState(50),PAGE_SIZE=_usePS[0],setPageSize=_usePS[1];const edicionesRecientesRef=useRef({});useEffect(()=>{lsSave('gestion_envios',envios);},[envios]);
+const pdfRef=useRef();const _usePS=useState(50),PAGE_SIZE=_usePS[0],setPageSize=_usePS[1];const edicionesRecientesRef=useRef({});useEffect(()=>{if(soloFicha)return;lsSave('gestion_envios',envios);},[envios]);
 // ── Confirmación de cambios críticos ────────────────────────────────
 // Antes, cambiar mensajero/cliente/comuna/estado (en la tabla o en el detalle) se aplicaba
 // al toque -- ni bien se elegía la opción, la fila se iba de inmediato a otro filtro/estado --
@@ -259,6 +266,7 @@ const estadosEditables=useMemo(()=>(esAdmin||esSuperAdmin)?ESTADOS_ENVIO:ESTADOS
 const cursoresCambiosRef=useRef({env:null,hist:null,elim:null,clave:null});
 const syncCambiosEnCursoRef=useRef(false);
 useEffect(()=>{
+  if(soloFicha)return;
   const clave=periodo+'|'+mesFiltro+'|'+desde+'|'+hasta;
   cursoresCambiosRef.current={env:null,hist:null,elim:null,clave:clave};
   let vigente=true;
@@ -320,7 +328,7 @@ async function cargarEntregadosPeriodoReal(){
   }catch(eReal){console.warn('Error cargando entregados por fecha real:',eReal.message);}
   setCargandoEntregadosReal(false);
 }
-useEffect(()=>{cargarEntregadosPeriodoReal();},[periodo,mesFiltro,desde,hasta]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().// Antes cada 60s: se sube a 3 min por la misma razón que sincronizarDesdeSupabase de arriba.
+useEffect(()=>{if(soloFicha)return;cargarEntregadosPeriodoReal();},[periodo,mesFiltro,desde,hasta]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().// Antes cada 60s: se sube a 3 min por la misma razón que sincronizarDesdeSupabase de arriba.
 // Mismo criterio que 'Entregado' arriba, pero para 'Retorno': Luis reporto que al sacar los
 // retornos de la quincena 2 de un cliente (filtro de fecha en Gestion de Envios) le salian 18
 // paquetes cuando en realidad eran 14 -- el filtro estaba usando la fecha de DESPACHO
@@ -350,7 +358,7 @@ async function cargarRetornadosPeriodoReal(){
   }catch(eReal){console.warn('Error cargando retornados por fecha real:',eReal.message);}
   setCargandoRetornadosReal(false);
 }
-useEffect(()=>{cargarRetornadosPeriodoReal();},[periodo,mesFiltro,desde,hasta]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().// Antes cada 60s: se sube a 3 min por la misma razón que las otras dos.
+useEffect(()=>{if(soloFicha)return;cargarRetornadosPeriodoReal();},[periodo,mesFiltro,desde,hasta]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().// Antes cada 60s: se sube a 3 min por la misma razón que las otras dos.
 // Luis (16-09-2026), cruzando Gestión de Envíos contra el Drive de un cliente: "para mí, al
 // colocar rango de fechas busco es todo lo gestionado dentro de ese rango" -- es decir, el mismo
 // criterio de "fecha real del evento" que ya usan Entregado/Retorno arriba, pero para TODOS los
@@ -395,7 +403,7 @@ async function cargarOtrosPeriodoReal(){
   }catch(eOtros){console.warn('Error cargando otros estados por fecha real:',eOtros.message);}
   setCargandoOtrosReal(false);
 }
-useEffect(()=>{cargarOtrosPeriodoReal();},[periodo,mesFiltro,desde,hasta,vistaEstado]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().
+useEffect(()=>{if(soloFicha)return;cargarOtrosPeriodoReal();},[periodo,mesFiltro,desde,hasta,vistaEstado]);// 12-10-2026: sin refresco periódico; los cambios llegan por sincronizarCambios().
 // ── sincronizarCambios (NUEVO 12-10-2026) ──────────────────────────────────────────────
 // Trae SOLO lo que cambió desde la última vuelta y lo aplica pieza por pieza:
 //  1) envíos con updated_at posterior al último visto → se actualizan en la lista (o se agregan
@@ -567,7 +575,7 @@ async function sincronizarDesdeSupabase(){setSincronizando(true);try{
 // ACTUALIZA/AGREGA los códigos que trae y nunca elimina del cache local ningún código fuera de
 // su período activo (el historial completo queda intacto, salvo los marcados explícitamente
 // como eliminados en 'envios_eliminados').
-const soloLocal=prev.filter(e=>!codigosSupabase.has(e.codigo)&&!eliminados.has(e.codigo));const mergedFiltrado=merged.filter(e=>!eliminados.has(e.codigo));return[...mergedFiltrado,...soloLocal];});toast(rows.length>0?`✓ Sincronizado: ${rows.length} envíos desde la nube`:'✓ Sincronizado: 0 envíos activos en la nube');}catch(e){toast('⚠ Error de sincronización: '+e.message);}setSincronizando(false);}useEffect(()=>{const channel=db.channel('admin-envios').on('postgres_changes',{event:'UPDATE',schema:'public',table:'envios',filter:'fecha=eq.'+fechaHoyCL()},payload=>{const sb=payload.new;const edicionReciente=edicionesRecientesRef.current[sb.codigo];const esPropio=edicionReciente&&(Date.now()-edicionReciente.ts)<10000;
+const soloLocal=prev.filter(e=>!codigosSupabase.has(e.codigo)&&!eliminados.has(e.codigo));const mergedFiltrado=merged.filter(e=>!eliminados.has(e.codigo));return[...mergedFiltrado,...soloLocal];});toast(rows.length>0?`✓ Sincronizado: ${rows.length} envíos desde la nube`:'✓ Sincronizado: 0 envíos activos en la nube');}catch(e){toast('⚠ Error de sincronización: '+e.message);}setSincronizando(false);}useEffect(()=>{if(soloFicha)return;const channel=db.channel('admin-envios').on('postgres_changes',{event:'UPDATE',schema:'public',table:'envios',filter:'fecha=eq.'+fechaHoyCL()},payload=>{const sb=payload.new;const edicionReciente=edicionesRecientesRef.current[sb.codigo];const esPropio=edicionReciente&&(Date.now()-edicionReciente.ts)<10000;
   // Antes este canal en vivo solo propagaba estado/mensajero/nota -- el cliente (y
   // destinatario/direccion/comuna) se quedaban pegados con lo que fuera que tuviera la fila
   // en memoria, aunque cambiaran en Supabase, porque este es uno de los pocos caminos que
@@ -628,6 +636,55 @@ function cargarHistorialReal(codigo){
   }).catch(function(){setHistorialReal([]);setCargandoHistorial(false);});
 }
 useEffect(()=>{cargarHistorialReal(detalleEnvio&&detalleEnvio.codigo);},[detalleEnvio&&detalleEnvio.codigo]);
+const _useSF=useState(''),fichaEstado=_useSF[0],setFichaEstado=_useSF[1];// '' | 'cargando' | 'no'
+const _useSFocup=useState(false),fichaOcupada=_useSFocup[0],setFichaOcupada=_useSFocup[1];
+useEffect(()=>{
+  if(!soloFicha||!soloFicha.codigo)return;
+  let vivo=true;setFichaEstado('cargando');setDetalleEnvio(null);setEdicionesCampo({});
+  db.from('envios').select('*').eq('codigo',soloFicha.codigo).maybeSingle().then(function(r){
+    if(!vivo)return;
+    if(!r||r.error||!r.data){setFichaEstado('no');return;}
+    const sb=r.data;const fila=Object.assign({},sb,{cliente:sb.cliente||'',destinatario:sb.destinatario||'',telefono:sb.telefono||'',direccion:sb.direccion||'',comuna:sb.comuna||'',referencia:sb.referencia||'',mensajero:sb.mensajero||'',nota:sb.nota||'',nota_admin:sb.nota_admin||'',monto:sb.monto||0,enUnCambio:sb.en_un_cambio||false,fuente:sb.fuente||'propio',historial:[{fecha:sb.created_at,estado:sb.estado,nota:'Desde Supabase'}],_synced:true});
+    setEnvios([fila]);setDetalleEnvio(fila);setFichaEstado('');
+  },function(){if(vivo)setFichaEstado('no');});
+  return()=>{vivo=false;};
+},[soloFicha&&soloFicha.codigo]);
+// Relee el envío después de un cambio para mostrar lo que realmente quedó guardado en la base.
+async function releerFicha(cod){
+  try{const r=await db.from('envios').select('estado,mensajero,nota').eq('codigo',cod).maybeSingle();
+    if(r&&r.data){const d={estado:r.data.estado,mensajero:r.data.mensajero||'',nota:r.data.nota||''};
+      setDetalleEnvio(prev=>prev&&prev.codigo===cod?Object.assign({},prev,d):prev);setEnvios(prev=>prev.map(e=>e.codigo===cod?Object.assign({},e,d):e));
+      if(soloFicha&&soloFicha.onCambio)soloFicha.onCambio(cod,r.data.estado);}}catch(_e){}
+  setFotosReloadKey(k=>k+1);setTimeout(()=>cargarHistorialReal(cod),400);
+}
+function cerrarFicha(){setDetalleEnvio(null);if(soloFicha&&soloFicha.onClose)soloFicha.onClose();}
+// Asignar mensajero desde la ficha: misma regla que el selector de la tabla (pasa a En ruta y queda en el historial).
+function asignarDesdeFicha(val){
+  const e=detalleEnvio;if(!e||val===(e.mensajero||''))return;
+  const nuevoEstado=val?'en_ruta':e.estado;
+  if(val&&nuevoEstado!==e.estado&&!window.__app.transicionPermitidaAdmin(e.estado,'en_ruta',false)){toast(e.codigo+': '+window.__app.motivoTransicionBloqueada(e.estado,'en_ruta'));return;}
+  pedirConfirmacionCambio('Mensajero',e.mensajero||'Sin asignar',(val||'Sin asignar')+(nuevoEstado!==e.estado?' · pasa a '+estadoInfo(nuevoEstado).label:''),async()=>{
+    setFichaOcupada(true);
+    const r=await conReintento(()=>db.from('envios').update({mensajero:val,estado:nuevoEstado}).eq('codigo',e.codigo));
+    if(r.ok&&val)await sbRegistrarHistorial(e.codigo,nuevoEstado,'Asignado a '+val+' desde panel admin',usuario?.nombre||'Admin','panel_admin');
+    toast(r.ok?'✓ Mensajero actualizado':textoErrorGuardado(r,e.codigo));
+    await releerFicha(e.codigo);setFichaOcupada(false);
+  });
+}
+function estadoDesdeFicha(val){
+  const e=detalleEnvio;if(!e||val===e.estado)return;
+  pedirConfirmacionCambio('Estado',estadoInfo(e.estado).label,estadoInfo(val).label,async()=>{setFichaOcupada(true);await cambiarEstado(new Set([e.id]),val);await releerFicha(e.codigo);setFichaOcupada(false);});
+}
+function barraFicha(){
+  const e=detalleEnvio;const est=estadosEditables.some(x=>x.val===e.estado);
+  const lab={fontSize:12,fontWeight:700,color:'#5a5d4a',marginBottom:5,display:'block'},sel={width:'100%',margin:0,fontSize:14,fontWeight:700,padding:'10px 12px'};
+  const lista=mensajerosActivos.some(m=>m.nombre===e.mensajero)||!e.mensajero?mensajerosActivos:[{id:'act',nombre:e.mensajero}].concat(mensajerosActivos);
+  return React.createElement('div',{style:{marginBottom:14,padding:'14px 16px',borderRadius:14,background:'#fffdf6',border:'1px solid rgba(200,168,75,.5)',opacity:fichaOcupada?.6:1,pointerEvents:fichaOcupada?'none':'auto'}},
+    React.createElement('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,marginBottom:10}},React.createElement('b',{style:{fontSize:15,color:'#23271b'}},'Gestionar'),React.createElement('span',{style:{fontSize:12,color:'#6b6a58'}},fichaOcupada?'Guardando…':'Cada cambio pide confirmación y queda en el historial')),
+    React.createElement('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}},
+      React.createElement('label',null,React.createElement('span',{style:lab},'Mensajero'),React.createElement('select',{className:'form-input',style:sel,value:e.mensajero||'',onChange:ev=>asignarDesdeFicha(ev.target.value)},React.createElement('option',{value:''},'Sin asignar'),lista.map(m=>React.createElement('option',{key:m.id,value:m.nombre},m.nombre.replace(/,\s*/g,' '))))),
+      React.createElement('label',null,React.createElement('span',{style:lab},'Estado'),React.createElement('select',{className:'form-input',disabled:!est,title:est?undefined:'Este estado solo lo puede cambiar un administrador',style:Object.assign({},sel,{color:estadoInfo(e.estado).color}),value:e.estado,onChange:ev=>estadoDesdeFicha(ev.target.value)},(est?estadosEditables:[estadoInfo(e.estado)]).map(x=>React.createElement('option',{key:x.val,value:x.val},x.label))))));
+}
 // Llega desde el buscador del Mapa de Rutas ("Ver ficha completa" en el pin de un envío
 // encontrado): en vez de duplicar el modal de detalle allá, el Mapa solo guarda el código y
 // salta a esta pestaña -- acá se busca ese código en la lista local y se abre la MISMA ficha
@@ -1285,6 +1342,7 @@ async function cargarEnviosPeriodoEfectivo(){
 // tiempo real mientras el filtro no cambio.
 const efectivoUltimaCorridaRef=useRef(0);
 useEffect(()=>{
+  if(soloFicha)return;
   const ahora=Date.now();
   const transcurrido=ahora-efectivoUltimaCorridaRef.current;
   const espera=transcurrido>5000?0:5000-transcurrido;
@@ -1535,9 +1593,11 @@ async function guardarCampoDetalle(campo,valor){
     // volver a geocodificar) aunque la dirección ya haya quedado bien guardada acá.
     const upd={[campo]:valor};
     if(campo==='direccion'||campo==='comuna'){upd.lat=null;upd.lng=null;}
-    await db.from('envios').update(upd).eq('codigo',codigoAntes);
+    const rG=await db.from('envios').update(upd).eq('codigo',codigoAntes);
+    if(rG&&rG.error)throw rG.error;
     toast('✓ '+campo+' actualizado');
-  }catch(err){toast('⚠ Error al guardar: '+err.message);}
+    if(soloFicha&&soloFicha.onCambio)soloFicha.onCambio(campo==='codigo'?valor:codigoAntes,null);
+  }catch(err){toast('⚠ Error al guardar: '+err.message);const ant=detalleEnvio[campo];setDetalleEnvio(prev=>prev?Object.assign({},prev,{[campo]:ant}):prev);setEnvios(prev=>prev.map(e=>e.id===detalleEnvio.id?Object.assign({},e,{[campo]:ant}):e));}
 }
 // Catálogo de campos de la ficha: 'tipo' controla qué input se muestra al editar. El de Comuna
 // usa COMUNAS_CHILE (el catálogo real y siempre actualizado) en vez de la lista corta hardcodeada
@@ -1718,6 +1778,126 @@ function renderCampoLargo(campo,label,tipo,candado){
       :React.createElement("div",{className:'edx-val'+(txt?'':' edx-vacio'),style:{fontSize:14,fontWeight:500}},txt||'Sin nota')
   );
 }
+// Ficha del envío + confirmación de cambios. La usan la pantalla completa y el modo soloFicha.
+const fichaUI=React.createElement(React.Fragment,null,confirmCambio&&/*#__PURE__*/React.createElement(Modal,{title:'¿Confirmas este cambio?',onClose:cancelarConfirmCambio,blockBackdropClose:true},
+  React.createElement('div',{style:{padding:'4px 4px 18px'}},
+    React.createElement('div',{style:{fontSize:11,color:'var(--text-mid)',marginBottom:10,fontWeight:700,textTransform:'uppercase',letterSpacing:1.5}},confirmCambio.campoLabel),
+    React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',fontSize:15}},
+      React.createElement('span',{style:{padding:'6px 10px',borderRadius:8,background:'rgba(176,48,48,0.08)',border:'1px solid rgba(176,48,48,0.25)',color:'#8a2020',textDecoration:'line-through'}},confirmCambio.anterior),
+      React.createElement('span',{style:{color:'var(--gold)',fontSize:18}},'→'),
+      React.createElement('span',{style:{padding:'6px 10px',borderRadius:8,background:'rgba(46,125,79,0.1)',border:'1px solid rgba(46,125,79,0.3)',color:'#2e7d4f',fontWeight:700}},confirmCambio.nuevo)
+    )
+  ),
+  React.createElement('div',{className:'modal-actions'},
+    React.createElement('button',{className:'btn-secondary',onClick:cancelarConfirmCambio},'Cancelar'),
+    React.createElement('button',{className:'btn-primary',onClick:aplicarConfirmCambio,autoFocus:true},'✓ Confirmar')
+  )
+),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,sub:soloFicha&&soloFicha.posicion||undefined,wide:true,onClose:cerrarFicha},
+  soloFicha&&(soloFicha.onAnterior||soloFicha.onSiguiente)&&React.createElement('div',{style:{display:'flex',gap:6,marginBottom:12}},
+    React.createElement('button',{type:'button',className:'btn-secondary',disabled:!soloFicha.onAnterior,onClick:soloFicha.onAnterior||undefined,style:{padding:'7px 14px',fontSize:12.5,opacity:soloFicha.onAnterior?1:.4}},'Anterior'),
+    React.createElement('button',{type:'button',className:'btn-secondary',disabled:!soloFicha.onSiguiente,onClick:soloFicha.onSiguiente||undefined,style:{padding:'7px 14px',fontSize:12.5,opacity:soloFicha.onSiguiente?1:.4}},'Siguiente')),
+  // Exportar PDF (28-10-2026): comprobante de entrega / informe de estado (modules/doc-pdf.js).
+  React.createElement('div',{style:{display:'flex',justifyContent:'flex-end',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap'}},
+    // Reportar (05-11-2026): exactamente el mismo modal de Firmas en Vivo (modules/operaciones.js):
+    // agregar al informe de operadores, dejar constancia en el Cierre Diario o multar.
+    reportadoDetalle&&reportadoDetalle.codigo===detalleEnvio.codigo?React.createElement('span',{title:'Falta: '+(reportadoDetalle.falta||'—')+(reportadoDetalle.accion?'\nAcción: '+reportadoDetalle.accion:''),style:{fontSize:11,fontWeight:700,color:'#b03030',padding:'6px 10px',border:'1px solid rgba(176,48,48,0.3)',borderRadius:6,background:'rgba(176,48,48,0.06)'}},'Reportado'+(reportadoDetalle.reportado_por?' por '+reportadoDetalle.reportado_por:'')):
+    React.createElement('button',{type:'button',onClick:function(){loadScriptOnce('operaciones','modules/operaciones.js').then(function(){setReportarDetalle(true);}).catch(function(){toast('No se pudo abrir Reportar');});},style:{padding:'8px 14px',borderRadius:6,border:'1px solid rgba(176,48,48,0.35)',background:'rgba(176,48,48,0.06)',color:'#b03030',fontWeight:700,fontSize:12,cursor:'pointer'}},'⚠ Reportar'),
+    React.createElement(window.BotonPDFIdiomas,{codigo:detalleEnvio.codigo,className:'btn-primary',style:{padding:'8px 16px',fontSize:12}})),
+  /*#__PURE__*/detalleEnvio.fuente==='etiqueta'&&React.createElement("div",{style:{display:'flex',justifyContent:'center',marginBottom:16}},/*#__PURE__*/React.createElement(EtiquetaPreview,{envio:detalleEnvio,logoSrc:(document.querySelector('.logo-img')||{}).src||''})),
+  (edxCss(),null),
+  edxHero(),
+  soloFicha&&barraFicha(),
+  edxResumen(),
+  // ── Banner de siniestro ──
+  /*#__PURE__*/detalleEnvio.tuvo_siniestro&&React.createElement('div',{style:{marginBottom:16,padding:'10px 14px',background:'rgba(198,40,40,0.08)',border:'1px solid rgba(198,40,40,0.35)',borderRadius:8,color:'#C62828'}},
+    React.createElement('div',{style:{fontWeight:700,fontSize:13}},'⚠ Este código tuvo un Siniestro registrado'),
+    siniestroDetalle.length===0?React.createElement('div',{style:{fontSize:11,marginTop:4,opacity:0.8}},'Cargando detalle del siniestro...'):
+    siniestroDetalle.map(function(s){return React.createElement('div',{key:s.id,style:{fontSize:12,marginTop:6,lineHeight:1.6}},
+      'Fecha: '+(s.fecha_siniestro||'—')+' · Mensajero: '+(s.mensajero||'—')+' · Valor del paquete: '+(detalleEnvio.valor_siniestro?'$'+Number(detalleEnvio.valor_siniestro).toLocaleString('es-CL'):'—'),
+      React.createElement('br',null),
+      'Descuento a cliente: ',s.descontado_cliente?'✓ Aplicado ($'+Number(s.descontado_cliente_valor||0).toLocaleString('es-CL')+')':'Pendiente',
+      ' · Descuento a mensajero: ',s.descontado_mensajero?'✓ Aplicado ($'+Number(s.descontado_mensajero_valor||0).toLocaleString('es-CL')+', semana '+s.descontado_mensajero_semana+')':'Pendiente'
+    );}),
+    React.createElement('div',{style:{fontSize:11,marginTop:6,opacity:0.85}},'Para aplicar o deshacer un descuento, ve a la sección "⚠ Siniestros".')
+  ),
+  // ── Datos ──
+  React.createElement("div",{className:'edx-sec'},'Datos del envío'),
+  React.createElement("div",{className:'edx-grid',style:{marginBottom:8}},
+    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo))),
+  React.createElement("div",{className:'edx-sec'},'Tamaño para el cobro'),
+  React.createElement("div",null,
+    // 14-12-2026: tamaño del paquete para el cobro. XL = más de 7 kg, XXL = más de 17 kg (cada cliente tiene su precio).
+    // Se guarda en envios.peso como marca (11 = XL, 19 = XXL, 0 = normal), que es lo que lee el cobro.
+    (function(){const kg=parseFloat(detalleEnvio.peso)||0;const act=kg>18?'xxl':kg>10?'xl':'normal';
+      const op=[['normal','Normal',0],['xl','XL · más de 7 kg',11],['xxl','XXL · más de 17 kg',19]];
+      return React.createElement("div",{key:'tamano',className:'edx-f',style:{cursor:'default'}},
+        React.createElement("div",{className:'edx-seg'},op.map(o=>{const on=act===o[0];return React.createElement("button",{key:o[0],type:'button',className:(on?'on':'')+(on&&o[0]!=='normal'?' xl':''),
+          onClick:()=>{if(on)return;pedirConfirmacionCambio('Tamaño',op.find(x=>x[0]===act)[1],o[1],async()=>{await guardarCampoDetalle('peso',o[2]);});}},o[1]);})),
+        React.createElement("div",{style:{fontSize:11.5,color:'#8a8672',marginTop:8}},'XL y XXL se cobran con el precio especial de '+(detalleEnvio.cliente||'el cliente')+'.'));})()
+  ),
+  React.createElement("div",{className:'edx-sec'},'Notas'),
+  renderCampoLargo('nota_admin','Nota privada · solo administración','text',true),
+  detalleEnvio.estado==='siniestro'&&renderCampoLargo('valor_siniestro','Valor del producto siniestrado ($) — solo administrativos','number',false),
+  detalleEnvio.nota&&React.createElement("div",{className:'edx-nota'},React.createElement("b",{style:{display:'block',fontSize:10.5,textTransform:'uppercase',letterSpacing:.8,color:'#8a8672',marginBottom:3}},'Indicación de entrega'),detalleEnvio.nota),
+  React.createElement("div",{className:'edx-sec'},'Historial'),
+  React.createElement("div",{className:'edx-tl',style:{marginBottom:16}},
+    cargandoHistorial?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Cargando historial..."):
+    historialReal.length===0?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Sin registros de historial detallado para este envío (puede ser un paquete anterior a esta función)."):
+    historialReal.map((h,i)=>/*#__PURE__*/React.createElement("div",{key:h.id||i,className:'edx-tl-it',style:{'--dc':estadoInfo(h.estado).color}},
+      /*#__PURE__*/React.createElement("div",{style:{flex:1}},
+        /*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}},
+          /*#__PURE__*/React.createElement("span",{style:{fontSize:13,fontWeight:700,color:estadoInfo(h.estado).color}},estadoInfo(h.estado).label),
+          /*#__PURE__*/React.createElement("span",{style:{fontSize:9,fontWeight:700,padding:'1px 7px',borderRadius:10,background:canalInfo(h.canal).bg,color:canalInfo(h.canal).color}},canalInfo(h.canal).label)
+        ),
+        /*#__PURE__*/React.createElement("div",{style:{fontSize:12,color:'var(--text-mid)',marginTop:3,fontWeight:600}},h.usuario||'Sistema'),
+        h.nota&&/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)',marginTop:2,fontStyle:'italic'}},h.nota),
+        // Evidencia geo-verificada (Fase 1/Tasa de Gestión): solo existe en entradas Reprogramado
+        // con la verificación GPS activa. gestion_verificada true = quedó dentro del radio
+        // configurado (verde); false = el mensajero SÍ mandó GPS pero quedó fuera del radio (rojo,
+        // para que salte a la vista si algo no corresponde); null con lat/lng presente = no se pudo
+        // comparar contra el domicilio (ej. el envío todavía no tenía coordenadas geocodificadas en
+        // ese momento) -- ninguno de los dos casos es un error de carga, así que se muestra neutro.
+        h.gestion_lat!=null&&h.gestion_lng!=null&&/*#__PURE__*/React.createElement("div",{style:{marginTop:5,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}},
+          /*#__PURE__*/React.createElement("span",{style:{fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:10,whiteSpace:'nowrap',background:h.gestion_verificada===true?'rgba(46,125,79,0.12)':h.gestion_verificada===false?'rgba(176,48,48,0.14)':'rgba(122,125,106,0.12)',color:h.gestion_verificada===true?'#2e7d4f':h.gestion_verificada===false?'#b03030':'#7a7d6a',border:'1px solid '+(h.gestion_verificada===true?'rgba(46,125,79,0.4)':h.gestion_verificada===false?'rgba(176,48,48,0.5)':'rgba(122,125,106,0.3)')}},
+            h.gestion_verificada===true?'✓ Dentro del radio':h.gestion_verificada===false?'⚠ FUERA DEL RADIO':'○ Sin comparar',
+            h.gestion_distancia_m!=null?(' · '+Math.round(h.gestion_distancia_m)+' m del domicilio'):''
+          ),
+          /*#__PURE__*/React.createElement("a",{href:'https://www.google.com/maps?q='+h.gestion_lat+','+h.gestion_lng,target:'_blank',rel:'noopener noreferrer',onClick:function(ev){ev.stopPropagation();},style:{fontSize:10,fontWeight:700,color:'var(--gold)',textDecoration:'underline'}},'📍 Ver ubicación en Maps')
+        )
+      ),
+      /*#__PURE__*/React.createElement("div",{style:{fontSize:10,color:'var(--text-soft)',fontFamily:'JetBrains Mono',whiteSpace:'nowrap',textAlign:'right'}},new Date(h.created_at).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})),
+      (esAdmin||esSuperAdmin)&&React.createElement("button",{onClick:async()=>{
+        if(!window.confirm('¿Borrar esta entrada del historial? No se puede deshacer.'))return;
+        // Antes, borrar la entrada que representaba el estado ACTUAL dejaba un aviso rojo aparte
+        // ("Revertir al estado anterior") que había que confirmar con un click extra. Luis pidió
+        // que no exista ese botón: si borrás la entrada del estado vigente, el envío cae solo al
+        // estado de la entrada más reciente que quede en el historial -- sin un paso manual más,
+        // y sin dejar un nuevo registro de "cambio de estado" (es una corrección, no un evento nuevo).
+        const eraLaActual=historialReal.length>0&&historialReal[0].id===h.id;
+        try{
+          await db.from('historial_envios').delete().eq('id',h.id);
+          const restante=historialReal.filter(x=>x.id!==h.id);
+          setHistorialReal(restante);
+          if(eraLaActual&&restante.length>0&&restante[0].estado!==detalleEnvio.estado){
+            const nuevoEstado=restante[0].estado;
+            try{await db.from('envios').update({estado:nuevoEstado}).eq('codigo',detalleEnvio.codigo);}catch(errEst){console.warn('No se pudo sincronizar el estado tras borrar historial:',errEst.message);}
+            setDetalleEnvio(prev=>prev?Object.assign({},prev,{estado:nuevoEstado}):prev);
+            setEnvios(prev=>prev.map(e=>e.id===detalleEnvio.id?Object.assign({},e,{estado:nuevoEstado}):e));
+            toast('✓ Entrada borrada — el envío volvió a "'+estadoInfo(nuevoEstado).label+'"');
+          }else{
+            toast('✓ Entrada de historial borrada');
+          }
+        }catch(e){toast('⚠ No se pudo borrar la entrada del historial: '+e.message);}
+      },title:'Borrar entrada',style:{background:'none',border:'none',color:'var(--danger)',cursor:'pointer',fontSize:14,fontWeight:700,padding:'0 4px',lineHeight:1,flexShrink:0}},'✕')
+    ))
+  ),
+  /*#__PURE__*/React.createElement(FotosEntregaConRecarga,{key:detalleEnvio.codigo+'_'+fotosReloadKey,codigo:detalleEnvio.codigo,fotoEtiquetaInicial:detalleEnvio.foto_etiqueta,esAdmin:(esAdmin||esSuperAdmin)}),
+  React.createElement("div",{className:'edx-sec'},'Cambiar estado'),
+  /*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},estadosEditables.map(est=>/*#__PURE__*/React.createElement("button",{key:est.val,onClick:()=>{if(est.val===detalleEnvio.estado)return;if(soloFicha){estadoDesdeFicha(est.val);return;}pedirConfirmacionCambio('Estado',estadoInfo(detalleEnvio.estado).label,est.label,async()=>{await cambiarEstado(new Set([detalleEnvio.id]),est.val);const _cod=detalleEnvio.codigo;try{const _r=await db.from('envios').select('estado').eq('codigo',_cod).maybeSingle();const _est=(_r&&_r.data&&_r.data.estado)||est.val;setDetalleEnvio(prev=>prev&&prev.codigo===_cod?({...prev,estado:_est}):prev);}catch(_e){setDetalleEnvio(prev=>({...prev,estado:est.val}));}setFotosReloadKey&&setFotosReloadKey(k=>k+1);setTimeout(()=>cargarHistorialReal(_cod),400);});},style:{padding:'6px 12px',borderRadius:7,border:'1px solid '+est.color,background:detalleEnvio.estado===est.val?est.bg:'transparent',color:est.color,fontSize:11,fontWeight:700,cursor:'pointer',opacity:detalleEnvio.estado===est.val?1:0.7}},detalleEnvio.estado===est.val?'✓ ':'',est.label))),
+  /*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:cerrarFicha},"Cerrar"))));
+if(soloFicha)return React.createElement(React.Fragment,null,
+  fichaEstado&&React.createElement(Modal,{title:'Envío '+soloFicha.codigo,onClose:cerrarFicha},React.createElement('div',{style:{padding:'26px 10px',textAlign:'center',color:'var(--text-soft)'}},fichaEstado==='no'?'No se pudo abrir este envío. Puede que ya no exista.':'Cargando envío…')),
+  fichaUI);
 return/*#__PURE__*/React.createElement("div",{className:"ge-x sec-cockpit"},/*#__PURE__*/React.createElement("div",{className:"section-head",style:{flexWrap:'wrap',gap:10}},/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:12}},/*#__PURE__*/React.createElement("div",{className:"section-title"},"Gesti\xF3n de ",/*#__PURE__*/React.createElement("span",null,"Env\xEDos")),/*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:6,background:'rgba(54,196,127,0.15)',border:'1px solid rgba(54,196,127,0.45)',borderRadius:20,padding:'4px 11px'}},/*#__PURE__*/React.createElement("div",{style:{width:8,height:8,borderRadius:'50%',background:'#36c47f',boxShadow:'0 0 8px #36c47f',animation:'pulse 2s infinite'}}),/*#__PURE__*/React.createElement("span",{style:{fontSize:10,color:'#6fe0a5',fontWeight:800,letterSpacing:1}},"TIEMPO REAL"))),/*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},/*#__PURE__*/React.createElement("button",{onClick:sincronizarDesdeSupabase,disabled:sincronizando,className:'btn-futurista btn-f-dark',style:{display:'flex',alignItems:'center',gap:6,opacity:sincronizando?0.7:1}},sincronizando?'↺ Sincronizando...':'↺ Sincronizar Riders'),
   (()=>{const listaNegraCount=lsLoad('envios_eliminados',[]).length;return/*#__PURE__*/React.createElement("button",{onClick:()=>setShowListaNegra(v=>!v),style:{padding:'8px 14px',borderRadius:8,border:'1px solid '+(listaNegraCount>0?'rgba(176,48,48,0.8)':'rgba(100,100,100,0.4)'),background:showListaNegra?'rgba(176,48,48,0.25)':(listaNegraCount>0?'rgba(176,48,48,0.15)':'rgba(80,80,80,0.12)'),color:'#ffffff',cursor:'pointer',fontWeight:700,fontSize:12,display:'flex',alignItems:'center',gap:6}},"⊘ Lista negra",(listaNegraCount>0&&/*#__PURE__*/React.createElement("span",{style:{background:'rgba(176,48,48,0.3)',borderRadius:10,padding:'1px 7px',fontSize:11}},listaNegraCount)));})(),/*#__PURE__*/React.createElement("input",{id:"gestion-pdf-inp",ref:pdfRef,type:"file",accept:"application/pdf",style:{display:'none'},onChange:e=>{const f=e.target.files[0];if(!f)return;importarPDF(f,window._colecta_pdf_cliente||clientePDF);e.target.value='';}})  ,/*#__PURE__*/React.createElement("button",{onClick:()=>setSubTab('nuevo'),className:'btn-futurista btn-f-gold'},"+ Nuevo Env\xEDo"))),showPDFModal&&/*#__PURE__*/React.createElement(Modal,{title:'📄 Importar PDF Flex',onClose:()=>{setShowPDFModal(false);setPdfPreview(null);setClientePDF('');}},
   !pdfPreview&&/*#__PURE__*/React.createElement('div',null,
@@ -2236,118 +2416,7 @@ exportToExcel(nombreExportGE(),sheets);},onHTMLCliente:exportarHTMLPorCliente,ht
     }},"Confirmar cambio")
   )
 ),
-asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.size+' envío'+(selected.size>1?'s':''),onClose:()=>setAsignarModal(false)},/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Selecciona el mensajero"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:mensajeroAsignar,onChange:e=>setMensajeroAsignar(e.target.value),autoFocus:true},/*#__PURE__*/React.createElement("option",{value:""},"Seleccionar..."),mensajerosActivos.map(m=>/*#__PURE__*/React.createElement("option",{key:m.id,value:m.nombre},m.nombre.replace(/,\s*/g,' '))))),/*#__PURE__*/React.createElement("div",{style:{padding:'10px 14px',background:'var(--gold-dim)',borderRadius:8,border:'1px solid var(--gold-border)',fontSize:12,color:'var(--text-mid)',marginBottom:16}},"Los env\xEDos pasar\xE1n autom\xE1ticamente a estado ",/*#__PURE__*/React.createElement("strong",null,"Asignado"),"."),/*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setAsignarModal(false)},"Cancelar"),/*#__PURE__*/React.createElement("button",{className:"btn-primary",onClick:asignarMensajero},"Asignar"))),confirmCambio&&/*#__PURE__*/React.createElement(Modal,{title:'¿Confirmas este cambio?',onClose:cancelarConfirmCambio,blockBackdropClose:true},
-  React.createElement('div',{style:{padding:'4px 4px 18px'}},
-    React.createElement('div',{style:{fontSize:11,color:'var(--text-mid)',marginBottom:10,fontWeight:700,textTransform:'uppercase',letterSpacing:1.5}},confirmCambio.campoLabel),
-    React.createElement('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap',fontSize:15}},
-      React.createElement('span',{style:{padding:'6px 10px',borderRadius:8,background:'rgba(176,48,48,0.08)',border:'1px solid rgba(176,48,48,0.25)',color:'#8a2020',textDecoration:'line-through'}},confirmCambio.anterior),
-      React.createElement('span',{style:{color:'var(--gold)',fontSize:18}},'→'),
-      React.createElement('span',{style:{padding:'6px 10px',borderRadius:8,background:'rgba(46,125,79,0.1)',border:'1px solid rgba(46,125,79,0.3)',color:'#2e7d4f',fontWeight:700}},confirmCambio.nuevo)
-    )
-  ),
-  React.createElement('div',{className:'modal-actions'},
-    React.createElement('button',{className:'btn-secondary',onClick:cancelarConfirmCambio},'Cancelar'),
-    React.createElement('button',{className:'btn-primary',onClick:aplicarConfirmCambio,autoFocus:true},'✓ Confirmar')
-  )
-),reportarDetalle&&detalleEnvio&&window.OperacionesReportarModal&&React.createElement(window.OperacionesReportarModal,{envio:detalleEnvio,toast:toast,nombreUsuario:(window.__app.perfil&&window.__app.perfil.nombre)||null,onClose:function(){setReportarDetalle(false);},onDone:function(fila){setReportadoDetalle(Object.assign({codigo:detalleEnvio.codigo},fila||{}));}}),detalleEnvio&&/*#__PURE__*/React.createElement(Modal,{title:'Envío '+detalleEnvio.codigo,wide:true,onClose:()=>setDetalleEnvio(null)},
-  // Exportar PDF (28-10-2026): comprobante de entrega / informe de estado (modules/doc-pdf.js).
-  React.createElement('div',{style:{display:'flex',justifyContent:'flex-end',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap'}},
-    // Reportar (05-11-2026): exactamente el mismo modal de Firmas en Vivo (modules/operaciones.js):
-    // agregar al informe de operadores, dejar constancia en el Cierre Diario o multar.
-    reportadoDetalle&&reportadoDetalle.codigo===detalleEnvio.codigo?React.createElement('span',{title:'Falta: '+(reportadoDetalle.falta||'—')+(reportadoDetalle.accion?'\nAcción: '+reportadoDetalle.accion:''),style:{fontSize:11,fontWeight:700,color:'#b03030',padding:'6px 10px',border:'1px solid rgba(176,48,48,0.3)',borderRadius:6,background:'rgba(176,48,48,0.06)'}},'Reportado'+(reportadoDetalle.reportado_por?' por '+reportadoDetalle.reportado_por:'')):
-    React.createElement('button',{type:'button',onClick:function(){loadScriptOnce('operaciones','modules/operaciones.js').then(function(){setReportarDetalle(true);}).catch(function(){toast('No se pudo abrir Reportar');});},style:{padding:'8px 14px',borderRadius:6,border:'1px solid rgba(176,48,48,0.35)',background:'rgba(176,48,48,0.06)',color:'#b03030',fontWeight:700,fontSize:12,cursor:'pointer'}},'⚠ Reportar'),
-    React.createElement(window.BotonPDFIdiomas,{codigo:detalleEnvio.codigo,className:'btn-primary',style:{padding:'8px 16px',fontSize:12}})),
-  /*#__PURE__*/detalleEnvio.fuente==='etiqueta'&&React.createElement("div",{style:{display:'flex',justifyContent:'center',marginBottom:16}},/*#__PURE__*/React.createElement(EtiquetaPreview,{envio:detalleEnvio,logoSrc:(document.querySelector('.logo-img')||{}).src||''})),
-  (edxCss(),null),
-  edxHero(),
-  edxResumen(),
-  // ── Banner de siniestro ──
-  /*#__PURE__*/detalleEnvio.tuvo_siniestro&&React.createElement('div',{style:{marginBottom:16,padding:'10px 14px',background:'rgba(198,40,40,0.08)',border:'1px solid rgba(198,40,40,0.35)',borderRadius:8,color:'#C62828'}},
-    React.createElement('div',{style:{fontWeight:700,fontSize:13}},'⚠ Este código tuvo un Siniestro registrado'),
-    siniestroDetalle.length===0?React.createElement('div',{style:{fontSize:11,marginTop:4,opacity:0.8}},'Cargando detalle del siniestro...'):
-    siniestroDetalle.map(function(s){return React.createElement('div',{key:s.id,style:{fontSize:12,marginTop:6,lineHeight:1.6}},
-      'Fecha: '+(s.fecha_siniestro||'—')+' · Mensajero: '+(s.mensajero||'—')+' · Valor del paquete: '+(detalleEnvio.valor_siniestro?'$'+Number(detalleEnvio.valor_siniestro).toLocaleString('es-CL'):'—'),
-      React.createElement('br',null),
-      'Descuento a cliente: ',s.descontado_cliente?'✓ Aplicado ($'+Number(s.descontado_cliente_valor||0).toLocaleString('es-CL')+')':'Pendiente',
-      ' · Descuento a mensajero: ',s.descontado_mensajero?'✓ Aplicado ($'+Number(s.descontado_mensajero_valor||0).toLocaleString('es-CL')+', semana '+s.descontado_mensajero_semana+')':'Pendiente'
-    );}),
-    React.createElement('div',{style:{fontSize:11,marginTop:6,opacity:0.85}},'Para aplicar o deshacer un descuento, ve a la sección "⚠ Siniestros".')
-  ),
-  // ── Datos ──
-  React.createElement("div",{className:'edx-sec'},'Datos del envío'),
-  React.createElement("div",{className:'edx-grid',style:{marginBottom:8}},
-    CAMPOS_ENVIO_DETALLE.map(campo=>renderCampoEditable(campo))),
-  React.createElement("div",{className:'edx-sec'},'Tamaño para el cobro'),
-  React.createElement("div",null,
-    // 14-12-2026: tamaño del paquete para el cobro. XL = más de 7 kg, XXL = más de 17 kg (cada cliente tiene su precio).
-    // Se guarda en envios.peso como marca (11 = XL, 19 = XXL, 0 = normal), que es lo que lee el cobro.
-    (function(){const kg=parseFloat(detalleEnvio.peso)||0;const act=kg>18?'xxl':kg>10?'xl':'normal';
-      const op=[['normal','Normal',0],['xl','XL · más de 7 kg',11],['xxl','XXL · más de 17 kg',19]];
-      return React.createElement("div",{key:'tamano',className:'edx-f',style:{cursor:'default'}},
-        React.createElement("div",{className:'edx-seg'},op.map(o=>{const on=act===o[0];return React.createElement("button",{key:o[0],type:'button',className:(on?'on':'')+(on&&o[0]!=='normal'?' xl':''),
-          onClick:()=>{if(on)return;pedirConfirmacionCambio('Tamaño',op.find(x=>x[0]===act)[1],o[1],async()=>{await guardarCampoDetalle('peso',o[2]);});}},o[1]);})),
-        React.createElement("div",{style:{fontSize:11.5,color:'#8a8672',marginTop:8}},'XL y XXL se cobran con el precio especial de '+(detalleEnvio.cliente||'el cliente')+'.'));})()
-  ),
-  React.createElement("div",{className:'edx-sec'},'Notas'),
-  renderCampoLargo('nota_admin','Nota privada · solo administración','text',true),
-  detalleEnvio.estado==='siniestro'&&renderCampoLargo('valor_siniestro','Valor del producto siniestrado ($) — solo administrativos','number',false),
-  detalleEnvio.nota&&React.createElement("div",{className:'edx-nota'},React.createElement("b",{style:{display:'block',fontSize:10.5,textTransform:'uppercase',letterSpacing:.8,color:'#8a8672',marginBottom:3}},'Indicación de entrega'),detalleEnvio.nota),
-  React.createElement("div",{className:'edx-sec'},'Historial'),
-  React.createElement("div",{className:'edx-tl',style:{marginBottom:16}},
-    cargandoHistorial?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Cargando historial..."):
-    historialReal.length===0?React.createElement("div",{style:{padding:16,textAlign:'center',color:'var(--text-soft)',fontSize:12}},"Sin registros de historial detallado para este envío (puede ser un paquete anterior a esta función)."):
-    historialReal.map((h,i)=>/*#__PURE__*/React.createElement("div",{key:h.id||i,className:'edx-tl-it',style:{'--dc':estadoInfo(h.estado).color}},
-      /*#__PURE__*/React.createElement("div",{style:{flex:1}},
-        /*#__PURE__*/React.createElement("div",{style:{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}},
-          /*#__PURE__*/React.createElement("span",{style:{fontSize:13,fontWeight:700,color:estadoInfo(h.estado).color}},estadoInfo(h.estado).label),
-          /*#__PURE__*/React.createElement("span",{style:{fontSize:9,fontWeight:700,padding:'1px 7px',borderRadius:10,background:canalInfo(h.canal).bg,color:canalInfo(h.canal).color}},canalInfo(h.canal).label)
-        ),
-        /*#__PURE__*/React.createElement("div",{style:{fontSize:12,color:'var(--text-mid)',marginTop:3,fontWeight:600}},h.usuario||'Sistema'),
-        h.nota&&/*#__PURE__*/React.createElement("div",{style:{fontSize:11,color:'var(--text-soft)',marginTop:2,fontStyle:'italic'}},h.nota),
-        // Evidencia geo-verificada (Fase 1/Tasa de Gestión): solo existe en entradas Reprogramado
-        // con la verificación GPS activa. gestion_verificada true = quedó dentro del radio
-        // configurado (verde); false = el mensajero SÍ mandó GPS pero quedó fuera del radio (rojo,
-        // para que salte a la vista si algo no corresponde); null con lat/lng presente = no se pudo
-        // comparar contra el domicilio (ej. el envío todavía no tenía coordenadas geocodificadas en
-        // ese momento) -- ninguno de los dos casos es un error de carga, así que se muestra neutro.
-        h.gestion_lat!=null&&h.gestion_lng!=null&&/*#__PURE__*/React.createElement("div",{style:{marginTop:5,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}},
-          /*#__PURE__*/React.createElement("span",{style:{fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:10,whiteSpace:'nowrap',background:h.gestion_verificada===true?'rgba(46,125,79,0.12)':h.gestion_verificada===false?'rgba(176,48,48,0.14)':'rgba(122,125,106,0.12)',color:h.gestion_verificada===true?'#2e7d4f':h.gestion_verificada===false?'#b03030':'#7a7d6a',border:'1px solid '+(h.gestion_verificada===true?'rgba(46,125,79,0.4)':h.gestion_verificada===false?'rgba(176,48,48,0.5)':'rgba(122,125,106,0.3)')}},
-            h.gestion_verificada===true?'✓ Dentro del radio':h.gestion_verificada===false?'⚠ FUERA DEL RADIO':'○ Sin comparar',
-            h.gestion_distancia_m!=null?(' · '+Math.round(h.gestion_distancia_m)+' m del domicilio'):''
-          ),
-          /*#__PURE__*/React.createElement("a",{href:'https://www.google.com/maps?q='+h.gestion_lat+','+h.gestion_lng,target:'_blank',rel:'noopener noreferrer',onClick:function(ev){ev.stopPropagation();},style:{fontSize:10,fontWeight:700,color:'var(--gold)',textDecoration:'underline'}},'📍 Ver ubicación en Maps')
-        )
-      ),
-      /*#__PURE__*/React.createElement("div",{style:{fontSize:10,color:'var(--text-soft)',fontFamily:'JetBrains Mono',whiteSpace:'nowrap',textAlign:'right'}},new Date(h.created_at).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})),
-      (esAdmin||esSuperAdmin)&&React.createElement("button",{onClick:async()=>{
-        if(!window.confirm('¿Borrar esta entrada del historial? No se puede deshacer.'))return;
-        // Antes, borrar la entrada que representaba el estado ACTUAL dejaba un aviso rojo aparte
-        // ("Revertir al estado anterior") que había que confirmar con un click extra. Luis pidió
-        // que no exista ese botón: si borrás la entrada del estado vigente, el envío cae solo al
-        // estado de la entrada más reciente que quede en el historial -- sin un paso manual más,
-        // y sin dejar un nuevo registro de "cambio de estado" (es una corrección, no un evento nuevo).
-        const eraLaActual=historialReal.length>0&&historialReal[0].id===h.id;
-        try{
-          await db.from('historial_envios').delete().eq('id',h.id);
-          const restante=historialReal.filter(x=>x.id!==h.id);
-          setHistorialReal(restante);
-          if(eraLaActual&&restante.length>0&&restante[0].estado!==detalleEnvio.estado){
-            const nuevoEstado=restante[0].estado;
-            try{await db.from('envios').update({estado:nuevoEstado}).eq('codigo',detalleEnvio.codigo);}catch(errEst){console.warn('No se pudo sincronizar el estado tras borrar historial:',errEst.message);}
-            setDetalleEnvio(prev=>prev?Object.assign({},prev,{estado:nuevoEstado}):prev);
-            setEnvios(prev=>prev.map(e=>e.id===detalleEnvio.id?Object.assign({},e,{estado:nuevoEstado}):e));
-            toast('✓ Entrada borrada — el envío volvió a "'+estadoInfo(nuevoEstado).label+'"');
-          }else{
-            toast('✓ Entrada de historial borrada');
-          }
-        }catch(e){toast('⚠ No se pudo borrar la entrada del historial: '+e.message);}
-      },title:'Borrar entrada',style:{background:'none',border:'none',color:'var(--danger)',cursor:'pointer',fontSize:14,fontWeight:700,padding:'0 4px',lineHeight:1,flexShrink:0}},'✕')
-    ))
-  ),
-  /*#__PURE__*/React.createElement(FotosEntregaConRecarga,{key:detalleEnvio.codigo+'_'+fotosReloadKey,codigo:detalleEnvio.codigo,fotoEtiquetaInicial:detalleEnvio.foto_etiqueta,esAdmin:(esAdmin||esSuperAdmin)}),
-  React.createElement("div",{className:'edx-sec'},'Cambiar estado'),
-  /*#__PURE__*/React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},estadosEditables.map(est=>/*#__PURE__*/React.createElement("button",{key:est.val,onClick:()=>{if(est.val===detalleEnvio.estado)return;pedirConfirmacionCambio('Estado',estadoInfo(detalleEnvio.estado).label,est.label,async()=>{await cambiarEstado(new Set([detalleEnvio.id]),est.val);const _cod=detalleEnvio.codigo;try{const _r=await db.from('envios').select('estado').eq('codigo',_cod).maybeSingle();const _est=(_r&&_r.data&&_r.data.estado)||est.val;setDetalleEnvio(prev=>prev&&prev.codigo===_cod?({...prev,estado:_est}):prev);}catch(_e){setDetalleEnvio(prev=>({...prev,estado:est.val}));}setFotosReloadKey&&setFotosReloadKey(k=>k+1);setTimeout(()=>cargarHistorialReal(_cod),400);});},style:{padding:'6px 12px',borderRadius:7,border:'1px solid '+est.color,background:detalleEnvio.estado===est.val?est.bg:'transparent',color:est.color,fontSize:11,fontWeight:700,cursor:'pointer',opacity:detalleEnvio.estado===est.val?1:0.7}},detalleEnvio.estado===est.val?'✓ ':'',est.label))),
-  /*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setDetalleEnvio(null)},"Cerrar"))),atrasadosDetalleOpen&&/*#__PURE__*/React.createElement(Modal,{title:'⚠ Piezas No Entregadas — Detalle Completo',wide:true,onClose:()=>setAtrasadosDetalleOpen(false)},
+asignarModal&&/*#__PURE__*/React.createElement(Modal,{title:'Asignar '+selected.size+' envío'+(selected.size>1?'s':''),onClose:()=>setAsignarModal(false)},/*#__PURE__*/React.createElement("div",{className:"form-group"},/*#__PURE__*/React.createElement("label",{className:"form-label"},"Selecciona el mensajero"),/*#__PURE__*/React.createElement("select",{className:"form-input",value:mensajeroAsignar,onChange:e=>setMensajeroAsignar(e.target.value),autoFocus:true},/*#__PURE__*/React.createElement("option",{value:""},"Seleccionar..."),mensajerosActivos.map(m=>/*#__PURE__*/React.createElement("option",{key:m.id,value:m.nombre},m.nombre.replace(/,\s*/g,' '))))),/*#__PURE__*/React.createElement("div",{style:{padding:'10px 14px',background:'var(--gold-dim)',borderRadius:8,border:'1px solid var(--gold-border)',fontSize:12,color:'var(--text-mid)',marginBottom:16}},"Los env\xEDos pasar\xE1n autom\xE1ticamente a estado ",/*#__PURE__*/React.createElement("strong",null,"Asignado"),"."),/*#__PURE__*/React.createElement("div",{className:"modal-actions"},/*#__PURE__*/React.createElement("button",{className:"btn-secondary",onClick:()=>setAsignarModal(false)},"Cancelar"),/*#__PURE__*/React.createElement("button",{className:"btn-primary",onClick:asignarMensajero},"Asignar"))),fichaUI,atrasadosDetalleOpen&&/*#__PURE__*/React.createElement(Modal,{title:'⚠ Piezas No Entregadas — Detalle Completo',wide:true,onClose:()=>setAtrasadosDetalleOpen(false)},
   /*#__PURE__*/React.createElement('div',{style:{fontSize:12,color:'var(--text-soft)',marginBottom:14,lineHeight:1.5}},'Todas las piezas no entregadas del período elegido abajo: atrasadas en ruta o reprogramadas (sin importar si van en la 1ra reagenda o en varias), con toda su información y el motivo real de cada una. Respeta los filtros de cliente, mensajero, tipo y búsqueda activos en la pantalla.'),
   /*#__PURE__*/React.createElement('div',{style:{display:'flex',gap:8,alignItems:'center',marginBottom:14,flexWrap:'wrap'}},
     /*#__PURE__*/React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:12,letterSpacing:2,color:'var(--text-soft)',marginRight:2}},'PERÍODO:'),

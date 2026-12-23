@@ -799,7 +799,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261223014216;
+window.__MODULES_VERSION=20261223015645;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -16746,6 +16746,8 @@ function acc(k){if(!perfil)return false;if(perfil.esSuperAdmin)return true;const
   if(it.def&&it.def.t==='persona'){if(v===true)return true;return it.persona==='cobros'?!!puedeCobros:!!puedeSupOp;}
   if(it.fin)return false;if(v!==undefined)return v===true;return accDefaultRol(it,rol,permisos);}
 window.__acc=acc;
+/* 23-12-2026: datos para abrir la ficha gestionable de un envío (modules/gestion-envios.js, soloFicha) desde otras pantallas. */
+window.__gestionFicha=function(){return{puede:!!(perfil&&!perfil.esAdministracion&&acc('envios')),props:{mensajeros:mensajerosActivos,clientes:clientes,toast:toast,usuario:usuarioActivo,esSuperAdmin:!!perfil.esSuperAdmin,esAdmin:!!perfil.esAdmin}};};
 /* 05-11-2026: pulso para Supervisión -- cada minuto el panel de un admin/operador avisa que está
    abierto, en qué sección está y si hubo actividad (mouse/teclado/toque) en el último minuto y medio.
    No pasa por la cola offline (no es una escritura crítica) y si falla no hace nada. El super admin

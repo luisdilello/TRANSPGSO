@@ -67,6 +67,7 @@ async function abrir(id,toast){
   var w=window.open('','_blank');
   if(w){try{w.document.write('<p style="font-family:sans-serif;padding:30px;color:#555">Preparando acta…</p>');}catch(e){}}
   try{if(typeof id==='function')id=await id();var d=await traerDatos(id);var html=htmlActa(d);
+    var T=window.__traducir;if(T&&T.idioma!=='es'){await T.abrir(w,html);return;}
     if(w&&!w.closed){w.document.open();w.document.write(html);w.document.close();}
     else{var blob=new Blob([html],{type:'text/html'});var u=URL.createObjectURL(blob);window.open(u,'_blank');}
   }catch(e){if(w&&!w.closed)w.close();(toast||alert)('No se pudo abrir el acta: '+(e.message||e));}

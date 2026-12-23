@@ -283,7 +283,20 @@ function FeedVivo(p){
 var NODO_INFO={en_bodega:['En bodega','#4aa3c8','pendientes en bodega'],en_bodega_fecha:['Bodega por fecha','#5b8def','esperando su fecha de entrega'],en_ruta:['En ruta ahora','#e8b84a','todavía en ruta'],entregado:['Entregado','#36c47f','entregados'],reprogramado:['Reprogramado','#b06ad6','reprogramados'],cancelado:['Cancelado y retorno','#e0473f','cancelados, retornos y siniestros']};
 // 11-11-2026: cada comuna del panel se abre y muestra sus paquetes; cada paquete abre la ficha del
 // envío (mismo detalle que Gestión de Envíos) con Anterior/Siguiente. En el portal del cliente solo lista.
+// 23-12-2026: quien puede entrar a Envíos gestiona desde aquí con la misma ficha de Gestión de Envíos
+// (mensajero, estado, datos, notas, fotos, reportar). El resto y el portal del cliente siguen viendo la ficha de lectura.
 function VerEnvio3D(p){
+  var G=null;try{G=window.__gestionFicha&&window.__gestionFicha();}catch(e){G=null;}
+  var _l=R.useState(window.GestionEnvios?'ok':'no'),listo=_l[0],setListo=_l[1];
+  var puede=!!(G&&G.puede&&window.loadScriptOnce);
+  R.useEffect(function(){if(!puede||listo!=='no')return;window.loadScriptOnce('gestion-envios','modules/gestion-envios.js').then(function(){setListo(window.GestionEnvios?'ok':'err');},function(){if(window.__moduleLoaders)window.__moduleLoaders['gestion-envios']=null;setListo('err');});},[]);
+  if(!puede||listo==='err')return h(VerEnvioLectura,p);
+  if(listo!=='ok')return null;
+  var n=p.codigos.length,cod=p.codigos[p.i];
+  return h(window.GestionEnvios,Object.assign({},G.props,{soloFicha:{codigo:cod,posicion:(p.i+1)+' de '+n+' · '+p.titulo,
+    onAnterior:p.i>0?function(){p.mover(-1);}:null,onSiguiente:p.i<n-1?function(){p.mover(1);}:null,onClose:p.onClose,onCambio:p.onCambio}}));
+}
+function VerEnvioLectura(p){
   var A=window.__app||{},db=A.db;var cod=p.codigos[p.i];
   var _e=R.useState(null),env=_e[0],setEnv=_e[1];
   R.useEffect(function(){var vivo=true;setEnv('cargando');db.from('envios').select('*').eq('codigo',cod).maybeSingle().then(function(q){if(vivo)setEnv(q&&q.data?q.data:{codigo:cod,_noExiste:true});});return function(){vivo=false;};},[cod]);

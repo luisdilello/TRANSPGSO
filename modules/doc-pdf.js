@@ -214,6 +214,8 @@ function documentoHTML(o){
   return html;
 }
 function abrir(w,html){
+  // 23-12-2026: si en Informes se eligió otro idioma, el documento se traduce antes de mostrarse
+  var T=window.__traducir;if(T&&T.idioma!=='es'&&LG==='es'){T.abrir(w||window.open('','_blank'),html);return;}
   var v=w||window.open('','_blank');
   if(!v){var blob=new Blob([html],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Documento_TransPgso.html';document.body.appendChild(a);a.click();a.remove();return;}
   v.document.open();v.document.write(html);v.document.close();

@@ -78,12 +78,28 @@ function tablaHTML(columnas,filas,filaTotal,compacta){
 function piePaginaHTML(texto){
   return '<div style="font-size:10px;color:#999;text-align:center;padding:10px 16px 24px;line-height:1.6">TransPgso SpA · RUT 78.143.701-8 · Exposición 1170, Santiago · contacto@transpgso.cl'+(texto?'<br/>'+texto:'')+'</div>';
 }
+// 23-12-2026: idioma elegido en el Centro de informes (es / en / zh). Todo lo que se abre o descarga pasa por aquí.
+function traductor(){var T=window.__traducir;return T&&T.idioma!=='es'?T:null;}
+// Documento para la vista previa en el idioma elegido: mientras traduce se ve el original.
+function useDocIdioma(html,idioma,toast){
+  var _d=useState({de:'',id:'es',html:''}),d=_d[0],setD=_d[1];var _t=useState(false),trad=_t[0],setTrad=_t[1];
+  useEffect(function(){
+    if(!html||idioma==='es'||!window.__traducir){setTrad(false);return;}
+    var vivo=true;setTrad(true);
+    var t=setTimeout(function(){window.__traducir.html(html,idioma).then(function(x){if(vivo){setD({de:html,id:idioma,html:x});setTrad(false);var u=window.__traducir.ultimo;if(u&&u.sin&&toast)toast(u.aviso||'Algunas partes quedaron en español');}},
+      function(e){if(vivo){setTrad(false);toast&&toast('No se pudo traducir: '+(e.message||e));}});},500);
+    return function(){vivo=false;clearTimeout(t);};
+  },[html,idioma]);
+  return {html:idioma!=='es'&&d.de===html&&d.id===idioma?d.html:html,traduciendo:trad};
+}
 function abrirVentanaHTML(ventana,html){
+  var T=traductor();if(T){T.abrir(ventana||window.open('','_blank'),html);return;}
   var w=ventana||window.open('','_blank');
   if(!w){var mt=String(html).match(/<title>([^<]*)<\/title>/);descargarHTML(((mt&&mt[1])||'INFORME')+'.html',html);return;}
   w.document.open();w.document.write(html);w.document.close();
 }
 function descargarHTML(nombreArchivo,htmlContent){
+  var T=traductor();if(T){T.descargar(nombreArchivo,htmlContent);return;}
   var blob=new Blob([htmlContent],{type:'text/html'});
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');a.href=url;a.download=nombreArchivo;
@@ -742,7 +758,10 @@ function HubInformes(p){
   return h('div',{style:ixCaja({marginBottom:16,padding:'18px 20px'})},
     h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-end',gap:10,flexWrap:'wrap',marginBottom:14}},
       ixTitulo('Centro de informes','Elige el tipo de informe. Todos se exportan con el formato de TransPgso.'),
-      h('div',{style:{fontSize:11.5,color:IX.suave}},fmtDiaLargo(fechaHoyCL()))),
+      h('div',{style:{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
+        h('span',{style:{fontSize:12.5,fontWeight:700,color:IX.suave}},'Idioma del informe'),
+        h('div',{role:'group','aria-label':'Idioma del informe',style:{display:'inline-flex',gap:3,padding:3,borderRadius:11,background:'rgba(0,0,0,.3)',border:'1px solid rgba(255,255,255,.1)'}},
+          [['es','Español'],['en','English'],['zh','中文']].map(function(o){var on=(p.idioma||'es')===o[0];return h('button',{key:o[0],type:'button','aria-pressed':on,onClick:function(){p.onIdioma(o[0]);},style:{padding:'7px 13px',borderRadius:8,border:'none',cursor:'pointer',fontWeight:700,fontSize:13,background:on?'#d9b553':'transparent',color:on?'#1a1d13':IX.txt}},o[1]);})))),
     h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:10}},
       items.map(function(x,i){var a=p.sub===x.k;return h('button',{key:x.k,type:'button',onClick:function(){p.onSub(x.k);},className:'ix-hub-card',
         style:{textAlign:'left',cursor:'pointer',padding:'14px 16px',borderRadius:16,position:'relative',overflow:'hidden',color:IX.txt,
@@ -831,6 +850,7 @@ function InformeCierre(props){
   }
   var alertas=useMemo(function(){return datos?calcularAlertas(datos.dias,datos.total,datos.prevTotal,cfgAlertas):null;},[datos,cfgAlertas]);
   var html=useMemo(function(){return datos?htmlInformeCierre(datos.dias,datos.total,notas,datos.periodo,nombreUsuario,alertas,{extra:datos.extra}):'';},[datos,notas,nombreUsuario,alertas]);
+  var docI=useDocIdioma(html,props.idioma||'es',toast);
   var diasDatos=datos?datos.dias.map(function(d){return d.dia;}):[];
 
   var chip=function(v,label){return h('button',{key:v,className:'filter-btn',onClick:function(){setModo(v);},style:modo===v?{background:'var(--gold)',color:'var(--dark-deep)',borderColor:'var(--gold)',fontWeight:700}:{background:'#fff'}},label);};
@@ -851,7 +871,7 @@ function InformeCierre(props){
     ixBoton('Imprimir / PDF',function(){abrirVentanaHTML(null,html);},{prim:true,chico:true}),
     ixBoton('Excel',function(){exportarCierreExcel(datos.dias,datos.total,notas,datos.periodo,datos.extra);},{chico:true}),
     ixBoton('HTML',function(){descargarHTML(nombreArchivo+'.html',html);},{chico:true}),
-    ixBoton('Copiar resumen',function(){copiarAlPortapapeles(textoResumenCierre(datos.dias,datos.total,alertas,datos.periodo,datos.extra),toast,'Resumen copiado: pégalo en WhatsApp o correo');},{chico:true,title:'Texto corto con los números y alertas'}));
+    ixBoton('Copiar resumen',function(){var tx=textoResumenCierre(datos.dias,datos.total,alertas,datos.periodo,datos.extra),T=traductor(),ok='Resumen copiado: pégalo en WhatsApp o correo';if(!T){copiarAlPortapapeles(tx,toast,ok);return;}toast('Traduciendo el resumen…');T.texto(tx,T.idioma).then(function(x){copiarAlPortapapeles(x,toast,ok);},function(e){toast('No se pudo traducir: '+(e.message||e));});},{chico:true,title:'Texto corto con los números y alertas'}));
   return h('div',null,
     h('div',{className:'panel',style:{marginBottom:14}},
       h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center',marginBottom:12}},
@@ -902,9 +922,9 @@ function InformeCierre(props){
     ),
     datos&&h('div',{className:'panel'},
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',marginBottom:10}},
-        h('div',{className:'panel-title',style:{margin:0}},'Documento del informe · '+datos.periodo.label),
+        h('div',{className:'panel-title',style:{margin:0}},'Documento del informe · '+datos.periodo.label+(docI.traduciendo?' · traduciendo…':'')),
         h('div',{style:{fontSize:12,color:'var(--text-soft)'}},'Así queda al imprimir, descargar o enviar por correo. Las alertas se abren para ver el detalle.')),
-      h('iframe',{title:'Vista previa del informe',srcDoc:html,style:{width:'100%',height:'78vh',border:'1px solid var(--border)',borderRadius:10,background:'#F9F6EE'}})
+      h('iframe',{title:'Vista previa del informe',srcDoc:docI.html,style:{width:'100%',height:'78vh',opacity:docI.traduciendo?.45:1,transition:'opacity .2s',border:'1px solid var(--border)',borderRadius:10,background:'#F9F6EE'}})
     )
   );
 }
@@ -975,7 +995,7 @@ function htmlInformeLibre(inf){
 
 // Documento profesional (modules/doc-pdf.js). Si no se puede cargar, se usa el formato anterior.
 async function verInformeLibre(w,inf){
-  try{await loadScriptOnce('doc-pdf','modules/doc-pdf.js');window.__docPDF.abrir(w,window.__docPDF.informeLibreHTML(Object.assign({},inf,{nombreArchivo:nombreArchivoLibre(inf)})));}
+  try{await loadScriptOnce('doc-pdf','modules/doc-pdf.js');var T=traductor();window.__docPDF.abrir(w,window.__docPDF.conIdioma(T?T.idioma:'es',function(){return window.__docPDF.informeLibreHTML(Object.assign({},inf,{nombreArchivo:nombreArchivoLibre(inf)}));}));}
   catch(e){abrirVentanaHTML(w,htmlInformeLibre(inf));}
 }
 // Plantillas del informe libre (08-11-2026): dejan la estructura lista para completar.
@@ -1106,7 +1126,8 @@ function InformeLibre(props){
   var nMes=lista.filter(function(i){return String(i.fecha_informe||'').slice(0,7)===mesAct;}).length;
   var set=function(k){return function(e){var v=e.target.value;setEd(function(p){var n=Object.assign({},p);n[k]=v;return n;});};};
   var palabras=(ed.cuerpo||'').replace(/\[imagen:[^\]]+\]/g,'').trim().split(/\s+/).filter(Boolean).length;
-  var htmlPrev=vista==='previa'?(docListo&&window.__docPDF?window.__docPDF.informeLibreHTML(Object.assign({},ed,{autor:ed.autor||nombreUsuario,nombreArchivo:nombreArchivoLibre(ed)})):htmlInformeLibre(ed)):'';
+  var htmlPrev=vista==='previa'?(docListo&&window.__docPDF?window.__docPDF.conIdioma(props.idioma||'es',function(){return window.__docPDF.informeLibreHTML(Object.assign({},ed,{autor:ed.autor||nombreUsuario,nombreArchivo:nombreArchivoLibre(ed)}));}):htmlInformeLibre(ed)):'';
+  var docL=useDocIdioma(htmlPrev,props.idioma||'es',toast);
   var nombreMes=function(m){var p=m.split('-');return MESES[+p[1]-1]+' '+p[0];};
   var tb=function(txt,on,tit){return h('button',{type:'button',onClick:on,title:tit,style:{padding:'6px 11px',borderRadius:8,border:'1px solid var(--border)',background:'#fff',fontSize:12,fontWeight:700,cursor:'pointer',color:'var(--text)'}},txt);};
   var snippet=function(c){return String(c||'').replace(/\[imagen:[^\]]+\][^\n]*/g,'').replace(/^#\s+/gm,'').replace(/^[-•]\s+/gm,'').replace(/\s+/g,' ').trim().slice(0,110);};
@@ -1159,7 +1180,7 @@ function InformeLibre(props){
             h('div',{style:{fontSize:10,color:'var(--text-soft)',margin:'3px 0',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},'Figura '+(ix+1)+(im.pie?' · '+im.pie:'')),
             h('button',{className:'action-btn',type:'button',style:{marginTop:2,fontSize:10,padding:'2px 8px'},onClick:function(){quitarImagen(im.url);}},'Quitar'));
         }))),
-      vista==='previa'&&h('iframe',{title:'Vista previa',srcDoc:htmlPrev,style:{width:'100%',height:'72vh',border:'1px solid var(--border)',borderRadius:10,background:'#fff'}}),
+      vista==='previa'&&h('iframe',{title:'Vista previa',srcDoc:docL.html,style:{width:'100%',height:'72vh',opacity:docL.traduciendo?.45:1,transition:'opacity .2s',border:'1px solid var(--border)',borderRadius:10,background:'#fff'}}),
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}},
         h('button',{className:'btn-primary',onClick:generar,disabled:guardando},'Guardar y generar PDF'),
         h('button',{className:'btn-secondary',onClick:function(){guardar().then(function(r){if(r)toast('Informe guardado');});},disabled:guardando},guardando?'Guardando…':'Guardar'),
@@ -1376,13 +1397,20 @@ function Informes(props){
   // Las subsecciones de Operaciones usan puedeVerCierre con otro significado: se les pasa una
   // copia de props sin los permisos de Informes para no mezclarlos.
   var opsProps={mensajeros:props.mensajeros,clientes:props.clientes,toast:props.toast,usuario:props.usuario,esAdmin:props.esAdmin,esSuperAdmin:props.esSuperAdmin};
+  // 23-12-2026: idioma de lo que se genera en esta sección. Al salir vuelve a español.
+  var _id=useState('es'),idioma=_id[0],setIdioma=_id[1];
+  function elegirIdioma(i){
+    if(i==='es'){if(window.__traducir)window.__traducir.poner('es');setIdioma('es');return;}
+    loadScriptOnce('traducir','modules/traducir-informe.js').then(function(){window.__traducir.poner(i);setIdioma(i);},function(){window.__moduleLoaders['traducir']=null;props.toast&&props.toast('No se pudo cargar el traductor');});
+  }
+  React.useEffect(function(){return function(){if(window.__traducir)window.__traducir.poner('es');};},[]);
   var ver={cierre:puedeCierre,novedades:puedeNov,libre:puedeLibre,envios:esAdm,retornos:puedeRet,siniestros:puedeRet};
   return h('div',{className:'dashx'},
     h('style',null,'@media (max-width:820px){.informes-grid{grid-template-columns:1fr!important}}.ix-hub-card{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}.ix-hub-card:hover{transform:perspective(700px) rotateX(7deg) translateY(-4px)}'),
-    h(HubInformes,{sub:sub,onSub:setSub,ver:ver}),
-    sub==='cierre'&&puedeCierre&&h(InformeCierre,props),
+    h(HubInformes,{sub:sub,onSub:setSub,ver:ver,idioma:idioma,onIdioma:elegirIdioma}),
+    sub==='cierre'&&puedeCierre&&h(InformeCierre,Object.assign({},props,{idioma:idioma})),
     sub==='novedades'&&puedeNov&&(opsListo?h(window.OperacionesNovedades,opsProps):cargandoOps),
-    sub==='libre'&&puedeLibre&&h(InformeLibre,props),
+    sub==='libre'&&puedeLibre&&h(InformeLibre,Object.assign({},props,{idioma:idioma})),
     sub==='firmas-vivo'&&puedeFV&&(opsListo?h(window.OperacionesFirmasEnVivo,opsProps):cargandoOps),
     sub==='envios'&&esAdm&&h(EnviosAutomaticos,props),
     sub==='retornos'&&puedeRet&&(arListo&&window.ActasRetorno?h(window.ActasRetorno,{toast:props.toast,esAdmin:!!(props.esAdmin||props.esSuperAdmin)}):cargandoOps),
