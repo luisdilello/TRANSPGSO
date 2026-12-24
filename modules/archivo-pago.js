@@ -345,7 +345,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
 
   // Si cambia algo de un mensajero ya pagado, su detalle publicado en la app se actualiza solo.
   var pubRef=useRef({});
-  useEffect(function(){if(!calc||!cargado.current)return;var t=setTimeout(function(){calc.filas.forEach(function(f){if(!f.pagado)return;var k=f.m,sig=f.total+'|'+f.extra+'|'+f.consumo+'|'+f.siniestros+'|'+f.multas+'|'+f.descuento+'|'+f.rendir;if(pubRef.current[k]===undefined){pubRef.current[k]=sig;return;}if(pubRef.current[k]!==sig){pubRef.current[k]=sig;publicar(f,true);}});},2500);return function(){clearTimeout(t);};},[calc]);
+  useEffect(function(){if(!calc||!cargado.current)return;var t=setTimeout(function(){calc.filas.forEach(function(f){if(!f.pagado)return;var k=f.m,sig=f.total+'|'+f.extra+'|'+f.consumo+'|'+f.siniestros+'|'+f.multas+'|'+f.descuento+'|'+f.adelanto+'|'+f.rendir;if(pubRef.current[k]===undefined){pubRef.current[k]=sig;return;}if(pubRef.current[k]!==sig){pubRef.current[k]=sig;publicar(f,true);}});},2500);return function(){clearTimeout(t);};},[calc]);
   // Guarda lo pendiente de cada mensajero para que la semana siguiente lo traiga como "Total adelanto".
   useEffect(function(){if(!calc||!cargado.current)return;var pend={};calc.filas.forEach(function(f){if(f.pendiente)pend[f.m]=f.pendiente;});
     var ant=(datos&&datos._pend)||{};if(JSON.stringify(pend)!==JSON.stringify(ant)&&(Object.keys(pend).length||Object.keys(ant).length))cambiar(function(n){n._pend=pend;});},[calc]);
