@@ -310,7 +310,7 @@ function ModalEvidencia(p){var toast=p.toast;var _t=useState(p.tipo||'cobro'),ti
           return h('div',{key:r.numero,style:{marginTop:6,fontSize:12.5,fontWeight:700,lineHeight:1.5}},
             h('span',{style:{fontFamily:'JetBrains Mono, monospace',color:K.oro}},r.numero),' · rendido el '+fdm(r.fecha)+' por '+tit(r.mensajero)+' · ',
             h('b',{style:{color:desc?'#f7dd8c':K.txt}},r.forma_recibo||'Sin forma'),
-            desc&&h('div',{style:{marginTop:4,padding:'6px 10px',borderRadius:8,background:'rgba(232,199,102,.14)',color:'#f7dd8c',fontWeight:800}},'Descuento en su pago: se descuenta '+money(r.monto_recibido)+' en la semana del '+fdm(l)+' al '+fdm(addD(l,6))+'.'));}),
+            desc&&h('div',{style:{marginTop:4,padding:'6px 10px',borderRadius:8,background:'rgba(232,199,102,.14)',color:'#f7dd8c',fontWeight:800}},'Descuento en su pago: '+money(r.monto_recibido)+((/semana del (\S+) al (\S+)/.exec(r.nota||''))?' descontado en su pago de la semana del '+RegExp.$1.slice(0,5)+' al '+RegExp.$2.slice(0,5)+'.':', se descuenta desde Archivo de Pago.')));}),
         rastro.liq.map(function(q){return h('div',{key:q.numero,style:{marginTop:6,fontSize:12.5,fontWeight:700}},h('span',{style:{fontFamily:'JetBrains Mono, monospace',color:K.oro}},q.numero),' · liquidado a '+q.cliente+' ('+fdm(q.desde)+' al '+fdm(q.hasta)+') · ',
           h('b',{style:{color:q.estado==='pagada'?K.verde:K.ambar}},q.estado==='pagada'?'Pagado al cliente '+fdm(q.pagada_fecha):'Pendiente de pago al cliente'));})),
       eti('¿Qué vas a adjuntar?'),

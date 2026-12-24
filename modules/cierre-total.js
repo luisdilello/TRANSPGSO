@@ -155,7 +155,7 @@ function CierreTotal(p){
     var filaSem=function(s){var ar=(D.arch.find(function(x){return x.semana===s.desde;})||{}).resumen;var pub=D.pub.filter(function(x){return x.semana===s.desde;});var an=D.ant.filter(function(x){return x.fecha_inicio===s.desde;});
       var arF=D.arch.find(function(x){return x.semana===s.desde;})||{};var cg=D.banco.filter(function(x){return x.tipo==='cargo'&&x.asignado_semana===s.desde;}).reduce(function(a,x){return a+(+x.monto||0);},0);
       var o={desde:s.desde,hasta:s.hasta,fuente:'ninguna',entregas:0,semana:0,extra:0,consumo:0,siniestros:0,multas:0,descuento:0,total:0,ex:null,mens:0,pagados:0,cerrada:!!(arF.datos&&arF.datos.cerrada),banco:cg};
-      if(ar&&ar.tot){var t=ar.tot;Object.assign(o,{fuente:'archivo',entregas:t.n||0,semana:t.semana||0,extra:t.extra||0,consumo:t.consumo||0,siniestros:t.siniestros||0,multas:t.multas||0,descuento:t.descuento||0,total:t.total||0,ex:ar.extras||null,mens:ar.mensajeros||0,pagados:ar.pagados||0});}
+      if(ar&&ar.tot){var t=ar.tot;Object.assign(o,{fuente:'archivo',entregas:t.n||0,semana:t.semana||0,extra:t.extra||0,consumo:t.consumo||0,siniestros:t.siniestros||0,multas:t.multas||0,rendir:t.rendir||0,descuento:t.descuento||0,total:t.total||0,ex:ar.extras||null,mens:ar.mensajeros||0,pagados:ar.pagados||0});}
       else if(pub.length){var tp=pub.reduce(function(a,x){return a+(+x.total||0);},0);Object.assign(o,{fuente:'publicado',total:tp,semana:tp,mens:pub.length,pagados:pub.filter(function(x){return x.pagado;}).length});}
       else if(an.length){var g=function(k){return an.reduce(function(a,x){return a+(+x[k]||0);},0);};Object.assign(o,{fuente:'antiguo',entregas:g('envios'),semana:g('pago_bruto'),extra:g('extra'),consumo:g('consumo'),descuento:g('adelanto'),total:g('total_pagado'),mens:an.length});}
       if(ov[s.desde]!=null&&ov[s.desde]!==''){var m=+ov[s.desde];o.fuente='manual';o.total=m;if(!o.semana)o.semana=m;}
@@ -203,7 +203,8 @@ function CierreTotal(p){
     var ivaAnt=cfg.iva_ant!=null&&cfg.iva_ant!==''?+cfg.iva_ant:prevPost;
     var f29=ivaHoy+ivaAnt+ppm+hon;
     // caja
-    var cobradoCaja=totalCli;var salidas=pagadoMens+oper+fijBruto+varBruto+gBruto+f29;var caja=cobradoCaja-salidas;var porCobrarCli=Math.max(0,totalCli-pagadoCli);
+    var rendir=S('rendir'); // descontado a mensajeros por cobros no rendidos: ese dinero es del cliente y sale al liquidarle
+    var cobradoCaja=totalCli;var salidas=pagadoMens+rendir+oper+fijBruto+varBruto+gBruto+f29;var caja=cobradoCaja-salidas;var porCobrarCli=Math.max(0,totalCli-pagadoCli);
     var ab=D.banco.filter(function(x){return x.tipo==='abono';}).reduce(function(a,x){return a+(+x.monto||0);},0),cg=D.banco.filter(function(x){return x.tipo==='cargo';}).reduce(function(a,x){return a+(+x.monto||0);},0);
     var cats={};gEmp.forEach(function(x){cats[x.categoria||'Sin categoría']=(cats[x.categoria||'Sin categoría']||0)+(+x.monto||0);});
     // ---------- LISTA DE CONTROL ----------
@@ -249,7 +250,7 @@ function CierreTotal(p){
     return {chk:chk,ivaMes:ivaMes,ivaHoy:ivaHoy,ivaPost:ivaPost,ivaAnt:ivaAnt,prevPost:prevPost,ivaModo:ivaModo,porCobrarCli:porCobrarCli,entregasMes:entregasMes,devRows:devRows.map(function(x){return {desde:x.desde,hasta:x.hasta,parte:x.parte,semana:x.semana,extra:x.extra,entMes:x.entMes};}),ajCli:ajCli,totalCli:totalCli,pagadoCli:pagadoCli,retExtra:retExtra,sinExtra:sinExtra,cli:cli,netoCli:netoCli,ivaDeb:ivaDeb,sinCli:sinCli,retCobro:retCobro,retPago:retPago,semRows:semRows,pagoEntregas:pagoEntregas,extras:extras,ex:ex,exConDetalle:exConDetalle,consumo:consumo,sinMen:sinMen,multas:multas,pagadoMens:pagadoMens,
       oper:oper,gEmp:gEmp,gSocio:gSocio,gBruto:gBruto,gNeto:gNeto,gIva:gIva,fijBruto:fijBruto,fijNeto:fijNeto,fijIva:fijIva,adel:adel,sueldoLuis:sueldoLuis,adelSueldo:adelSueldo,adelGan:adelGan,varBruto:varBruto,varNeto:varNeto,varIva:varIva,
       ingresos:ingresos,costoMens:costoMens,egresos:egresos,resultado:resultado,margen:ingresos?resultado/ingresos:0,ivaCred:ivaCred,rem:rem,ivaPagar:ivaPagar,ppmBase:ppmBase,ppm:ppm,hon:hon,f29:f29,
-      cobradoCaja:cobradoCaja,salidas:salidas,caja:caja,bancoAb:ab,bancoCg:cg,cats:cats,entregas:S('entregas'),faltan:semRows.filter(function(x){return x.fuente==='ninguna'||x.fuente==='antiguo';}).length};
+      rendir:rendir,cobradoCaja:cobradoCaja,salidas:salidas,caja:caja,bancoAb:ab,bancoCg:cg,cats:cats,entregas:S('entregas'),faltan:semRows.filter(function(x){return x.fuente==='ninguna'||x.fuente==='antiguo';}).length};
   },[D,F,p.clientes,gc]);
   // Mes cerrado: se muestran los números congelados al cerrar (snapshot). Lo que cambió después se ve como aviso y pasa al mes siguiente.
   var C=(F&&F.cerrado&&F.snapshot&&F.snapshot.C)?F.snapshot.C:Clive;
@@ -281,7 +282,7 @@ function CierreTotal(p){
       var gs='<table class="tabla"><thead><tr><th>Gasto</th><th>Tipo</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+(F.fijos||[]).map(function(x){return '<tr><td>'+e(x.concepto)+(x.factura?' (factura)':'')+'</td><td>Fijo</td><td style="'+R+'">'+$$(x.monto)+'</td></tr>';}).join('')+(F.variables||[]).map(function(x){return '<tr><td>'+e(x.concepto)+(x.factura?' (factura)':'')+'</td><td>Variable</td><td style="'+R+'">'+$$(x.monto)+'</td></tr>';}).join('')
         +c.gEmp.map(function(x){return '<tr><td>'+e((x.categoria||'')+' · '+(x.proveedor||x.descripcion||''))+'</td><td>Registrado '+dmy(x.fecha)+'</td><td style="'+R+'">'+$$(x.monto)+'</td></tr>';}).join('')
         +'<tr><td style="'+TS+'">Total</td><td style="'+TS+'"></td><td style="'+R+';'+TS+'">'+$$(c.fijBruto+c.varBruto+c.gBruto)+'</td></tr></tbody></table>';
-      var cj='<table class="tabla"><tbody>'+[['Cobrado a clientes (con IVA, menos siniestros, más retiros)',$$(c.cobradoCaja)],['Pagado a mensajeros','-'+$$(c.pagadoMens)],['Operadores','-'+$$(c.oper)],['Gastos fijos, variables y registrados','-'+$$(c.fijBruto+c.varBruto+c.gBruto)],['F29 del mes','-'+$$(c.f29)]].map(function(r){return '<tr><td>'+e(r[0])+'</td><td style="'+R+'">'+r[1]+'</td></tr>';}).join('')+'<tr><td style="'+TS+'">Caja estimada del mes</td><td style="'+R+';'+TS+'">'+$$(c.caja)+'</td></tr>'
+      var cj='<table class="tabla"><tbody>'+[['Cobrado a clientes (con IVA, menos siniestros, más retiros)',$$(c.cobradoCaja)],['Pagado a mensajeros','-'+$$(c.pagadoMens)]].concat(c.rendir?[['Por cobrar descontado a mensajeros (se paga al cliente)','-'+$$(c.rendir)]]:[],[['Operadores','-'+$$(c.oper)],['Gastos fijos, variables y registrados','-'+$$(c.fijBruto+c.varBruto+c.gBruto)],['F29 del mes','-'+$$(c.f29)]]).map(function(r){return '<tr><td>'+e(r[0])+'</td><td style="'+R+'">'+r[1]+'</td></tr>';}).join('')+'<tr><td style="'+TS+'">Caja estimada del mes</td><td style="'+R+';'+TS+'">'+$$(c.caja)+'</td></tr>'
         +(c.bancoAb||c.bancoCg?'<tr><td>Banco: abonos '+$$(c.bancoAb)+' · cargos '+$$(c.bancoCg)+'</td><td style="'+R+'">'+$$(c.bancoAb-c.bancoCg)+'</td></tr>':'')+'</tbody></table>';
       var html=Dd.documentoHTML({tipo:'CIERRE DE MES',folio:'CM-'+mes.replace('-',''),fechaDoc:dmy(hoyCL()),titulo:tit,subtitulo:'Del '+dmy(desde)+' al '+dmy(hasta)+(F.cerrado?' · cerrado':' · borrador'),
         metaPares:[['Ingresos netos',$$(c.ingresos)],['Egresos',$$(c.egresos)],['Resultado',$$(c.resultado)],['Margen',pct(c.margen)],['F29 a pagar',$$(c.f29)],['Caja estimada',$$(c.caja)]],
