@@ -102,7 +102,7 @@ async function guardar(){if(!form.nombre||(!editando&&!form.clave)){toast(editan
     // propósito), se crea una ficha nueva automáticamente en vez de dejarlo sin tarifas.
     let mensajeroIdFinal=form.mensajero_id||null;
     if(form.rol==='rider'&&!mensajeroIdFinal){
-      const{data:nuevoM,error:errM}=await db.from('mensajeros').insert({nombre:normNombre(form.nombre),activo:true,tarifa:1800,tarifa_retiro:500,ver_ganancias:false}).select().single();
+      const{data:nuevoM,error:errM}=await db.from('mensajeros').insert({nombre:normNombre(form.nombre),activo:true,tarifa:0,tarifa_retiro:500,ver_ganancias:false}).select().single();
       if(errM)throw errM;
       mensajeroIdFinal=nuevoM.id;
     }
@@ -147,7 +147,7 @@ async function guardar(){if(!form.nombre||(!editando&&!form.clave)){toast(editan
     }
     let mensajeroIdFinal=form.mensajero_id||fichaLibreId||null;
     if(form.rol==='rider'&&!mensajeroIdFinal){
-      const{data:nuevoM,error:errM}=await db.from('mensajeros').insert({nombre:normNombre(form.nombre),activo:true,tarifa:1800,tarifa_retiro:500,ver_ganancias:false}).select().single();
+      const{data:nuevoM,error:errM}=await db.from('mensajeros').insert({nombre:normNombre(form.nombre),activo:true,tarifa:0,tarifa_retiro:500,ver_ganancias:false}).select().single();
       if(errM)throw errM;
       mensajeroIdFinal=nuevoM.id;
     }else if(form.rol==='rider'&&mensajeroIdFinal){

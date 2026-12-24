@@ -25,7 +25,7 @@ function GestionMensajeros(_ref15){let mensajerosProp=_ref15.mensajeros,setMensa
     if(usuariosRider===null)return[];
     return mensajerosProp.filter(m=>!_idsCU.has(m.id)&&!_nomCU.has((m.nombre||'').trim().toUpperCase()));
   },[mensajerosProp,usuariosRider,_idsCU,_nomCU]);
-  const _useState25=useState(''),search=_useState25[0],setSearch=_useState25[1];const _useState26=useState('todos'),filtro=_useState26[0],setFiltro=_useState26[1];const _useState27=useState(null),modal=_useState27[0],setModal=_useState27[1];const _useState28=useState({nombre:'',tarifa:1200}),form=_useState28[0],setForm=_useState28[1];const _useState29=useState(null),confirmDel=_useState29[0],setConfirmDel=_useState29[1];
+  const _useState25=useState(''),search=_useState25[0],setSearch=_useState25[1];const _useState26=useState('todos'),filtro=_useState26[0],setFiltro=_useState26[1];const _useState27=useState(null),modal=_useState27[0],setModal=_useState27[1];const _useState28=useState({nombre:'',tarifa:0}),form=_useState28[0],setForm=_useState28[1];const _useState29=useState(null),confirmDel=_useState29[0],setConfirmDel=_useState29[1];
 const _usVP=useState(false),verPausados=_usVP[0],setVerPausados=_usVP[1];const _usOrd=useState('nombre'),orden=_usOrd[0],setOrden=_usOrd[1];
 const _usDup=useState(null),grupoDuplicados=_usDup[0],setGrupoDuplicados=_usDup[1]; // [{clave, filas:[...], keepId}]
 const _usDupL=useState(false),buscandoDup=_usDupL[0],setBuscandoDup=_usDupL[1];

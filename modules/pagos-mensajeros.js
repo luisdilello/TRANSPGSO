@@ -1,4 +1,6 @@
 (function(){
+// 24-12-2026: tarifa 0 = mensajero nuevo sin tarifa asignada (paga 0); los 1.200 solo aplican si no hay dato.
+function tarOr(){for(var i=0;i<arguments.length;i++){var v=arguments[i];if(v!=null&&v!==''&&!isNaN(+v))return +v;}return 1200;}
 
 var useEffect=React.useEffect, useRef=React.useRef, useState=React.useState;
 
@@ -2703,7 +2705,7 @@ const _useExpandido=useState({}),expandido=_useExpandido[0],setExpandido=_useExp
 
   const menMap={};
 
-  mensajeros.forEach(m=>{menMap[m.nombre]={nombre:m.nombre,tarifa:m.tarifa||1200,tarifaRetiro:m.tarifaRetiro||500,envios:0,retiros:0};});
+  mensajeros.forEach(m=>{menMap[m.nombre]={nombre:m.nombre,tarifa:tarOr(m.tarifa),tarifaRetiro:m.tarifaRetiro||500,envios:0,retiros:0};});
 
   enviosSemana.forEach(e=>{
 
@@ -2721,13 +2723,13 @@ const _useExpandido=useState({}),expandido=_useExpandido[0],setExpandido=_useExp
 
   mensajeros.filter(m=>m.activo!==false&&m.activo!=='paused').forEach(m=>{
 
-    if(!menMap[m.nombre])menMap[m.nombre]={nombre:m.nombre,tarifa:m.tarifa||1200,tarifaRetiro:m.tarifaRetiro||500,envios:0,retiros:0};
+    if(!menMap[m.nombre])menMap[m.nombre]={nombre:m.nombre,tarifa:tarOr(m.tarifa),tarifaRetiro:m.tarifaRetiro||500,envios:0,retiros:0};
 
   });
 
   return Object.values(menMap).filter(m=>m.nombre&&m.nombre.trim()).map((m,i)=>{
 
-    const tarifa=m.tarifa||1200;
+    const tarifa=tarOr(m.tarifa);
 
     const bruto=m.envios*tarifa;
 
@@ -2775,7 +2777,7 @@ const _useExpandido=useState({}),expandido=_useExpandido[0],setExpandido=_useExp
 
       if(menActual){
 
-        const tarifa=menActual.tarifa||p.tarifa||1200;
+        const tarifa=tarOr(menActual.tarifa,p.tarifa);
 
         // Respetar tarifas por comuna si quedaron guardadas (ver calcularEnviosSemana)
 
@@ -2834,7 +2836,7 @@ const _useExpandido=useState({}),expandido=_useExpandido[0],setExpandido=_useExp
 
     const nuevos=mensajeros.filter(m=>m.activo!==false&&!savedNames.has(m.nombre.replace(/,\s*/g,' ').toUpperCase().trim()))
 
-      .map((m,i)=>({id:Date.now()+i,nombre:m.nombre,envios:0,tarifa:m.tarifa||1200,bruto:0,ajuste:0,iva:0,tipoIVA:'ninguno',totalBruto:0,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:0,estado:'PENDIENTE',obs:''}));
+      .map((m,i)=>({id:Date.now()+i,nombre:m.nombre,envios:0,tarifa:tarOr(m.tarifa),bruto:0,ajuste:0,iva:0,tipoIVA:'ninguno',totalBruto:0,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:0,estado:'PENDIENTE',obs:''}));
 
     return updated.concat(nuevos);
 
@@ -3140,11 +3142,11 @@ useEffect(()=>{
 
     const tarifaMap={};
 
-    mensajeros.forEach(m=>{tarifaMap[normNom(m.nombre)]=m.tarifa||1200;});
+    mensajeros.forEach(m=>{tarifaMap[normNom(m.nombre)]=tarOr(m.tarifa);});
 
     setPagos(prev=>prev.map(p=>{
 
-      const tarifaActual=tarifaMap[normNom(p.nombre)]||p.tarifa||1200;
+      const tarifaActual=tarOr(tarifaMap[normNom(p.nombre)],p.tarifa);
 
       if(tarifaActual===p.tarifa)return p; // sin cambio de tarifa base: no tocar bruto (puede venir de tarifa por comuna)
 
@@ -3160,7 +3162,7 @@ useEffect(()=>{
 
   }
 
-},[mensajeros,pagos.length]);useEffect(()=>{if(mensajerosDia.length>0){const normNom2=n=>(n||'').replace(/,\s*/g,' ').replace(/\s+/g,' ').trim().toUpperCase();const tarifaMap={};mensajeros.forEach(m=>{tarifaMap[normNom2(m.nombre)]=m.tarifa||1200;});setPagos(prev=>{const prevMap={};prev.forEach(p=>{prevMap[normNom2(p.nombre)]=p;});return mensajerosDia.filter(m=>m.total>0).map((m,i)=>{const tarifa=tarifaMap[normNom2(m.nombre)]||1200;const bruto=m.entregados*tarifa;const existing=prevMap[normNom2(m.nombre)];if(existing)return{...existing,envios:m.entregados};return{id:m.id||i,nombre:m.nombre,envios:m.entregados,tarifa,bruto,ajuste:0,iva:0,totalBruto:bruto,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:bruto,estado:'PENDIENTE',obs:''};});});}},[mensajerosDia]);function updatePago(id,field,val){setPagos(prev=>prev.map(p=>{if(p.id!==id)return p;const strFields=['estado','obs','tipoIVA','prestamoDescontado','adelantoDescontado'];const updated={...p,[field]:strFields.includes(field)?val:+val};if(field==='tipoIVA'){if(val==='ninguno'){updated.iva=0;}else if(val==='manual'){}else{const rate=val==='honorarios'?0.1525:val==='factura'?0.19:0;updated.iva=Math.round(updated.bruto*rate/(1+rate));}}if(field==='tarifa'){updated.bruto=updated.envios*+val+(updated.extraPeriferia||0);const rate=updated.tipoIVA==='honorarios'?0.1525:updated.tipoIVA==='factura'?0.19:0;if(rate>0)updated.iva=Math.round(updated.bruto*rate/(1+rate));}if(!strFields.includes(field)){updated.totalBruto=updated.bruto+updated.ajuste-updated.iva;updated.totalPagar=updated.totalBruto+updated.extra+(updated.bonoEfectividad||0)-(updated.descuentoEfectividad||0)-updated.adelanto-updated.prestamo-updated.consumo-(updated.descSiniestro||0)-(updated.penalizacion||0);}if(field==='tipoIVA'){updated.totalBruto=updated.bruto+updated.ajuste-updated.iva;updated.totalPagar=updated.totalBruto+updated.extra+(updated.bonoEfectividad||0)-(updated.descuentoEfectividad||0)-updated.adelanto-updated.prestamo-updated.consumo-(updated.descSiniestro||0)-(updated.penalizacion||0);}return updated;}));}
+},[mensajeros,pagos.length]);useEffect(()=>{if(mensajerosDia.length>0){const normNom2=n=>(n||'').replace(/,\s*/g,' ').replace(/\s+/g,' ').trim().toUpperCase();const tarifaMap={};mensajeros.forEach(m=>{tarifaMap[normNom2(m.nombre)]=tarOr(m.tarifa);});setPagos(prev=>{const prevMap={};prev.forEach(p=>{prevMap[normNom2(p.nombre)]=p;});return mensajerosDia.filter(m=>m.total>0).map((m,i)=>{const tarifa=tarOr(tarifaMap[normNom2(m.nombre)]);const bruto=m.entregados*tarifa;const existing=prevMap[normNom2(m.nombre)];if(existing)return{...existing,envios:m.entregados};return{id:m.id||i,nombre:m.nombre,envios:m.entregados,tarifa,bruto,ajuste:0,iva:0,totalBruto:bruto,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:bruto,estado:'PENDIENTE',obs:''};});});}},[mensajerosDia]);function updatePago(id,field,val){setPagos(prev=>prev.map(p=>{if(p.id!==id)return p;const strFields=['estado','obs','tipoIVA','prestamoDescontado','adelantoDescontado'];const updated={...p,[field]:strFields.includes(field)?val:+val};if(field==='tipoIVA'){if(val==='ninguno'){updated.iva=0;}else if(val==='manual'){}else{const rate=val==='honorarios'?0.1525:val==='factura'?0.19:0;updated.iva=Math.round(updated.bruto*rate/(1+rate));}}if(field==='tarifa'){updated.bruto=updated.envios*+val+(updated.extraPeriferia||0);const rate=updated.tipoIVA==='honorarios'?0.1525:updated.tipoIVA==='factura'?0.19:0;if(rate>0)updated.iva=Math.round(updated.bruto*rate/(1+rate));}if(!strFields.includes(field)){updated.totalBruto=updated.bruto+updated.ajuste-updated.iva;updated.totalPagar=updated.totalBruto+updated.extra+(updated.bonoEfectividad||0)-(updated.descuentoEfectividad||0)-updated.adelanto-updated.prestamo-updated.consumo-(updated.descSiniestro||0)-(updated.penalizacion||0);}if(field==='tipoIVA'){updated.totalBruto=updated.bruto+updated.ajuste-updated.iva;updated.totalPagar=updated.totalBruto+updated.extra+(updated.bonoEfectividad||0)-(updated.descuentoEfectividad||0)-updated.adelanto-updated.prestamo-updated.consumo-(updated.descSiniestro||0)-(updated.penalizacion||0);}return updated;}));}
 // Luis pidió, sobre el desglose de Descuento por Efectividad de la tarjeta de pago, poder
 // "excluir" un paquete puntual si el descuento de ese código no corresponde (ej. el mensajero
 // tiene un justificativo). Al excluirlo: (1) se resta ESE paquete del detalle y del monto
@@ -3573,7 +3575,7 @@ async function calcularEnviosSemana(){
         var totalEnviosComuna=Object.values(enviosPorComuna).reduce(function(a,b){return a+b;},0);
 
         var tarsCom={}; // 12-10-2026: tarifa única por mensajero, sin tarifas por comuna
-        var tarifaUnica=cfgPagoDe(key).tarifa||p.tarifa||1200;
+        var tarifaUnica=tarOr(mensCfg[key]?cfgPagoDe(key).tarifa:null,p.tarifa);
 
         // Calcular bruto usando tarifa específica por comuna
 
@@ -3718,7 +3720,7 @@ function recalcAll(){
 
     const key=m.nombre.replace(/,\s*/g,' ').toUpperCase().trim();
 
-    menMap[key]={nombre:m.nombre,tarifa:m.tarifa||1200};
+    menMap[key]={nombre:m.nombre,tarifa:tarOr(m.tarifa)};
 
   });
 
@@ -3740,7 +3742,7 @@ function recalcAll(){
 
         const nombre=menActual?menActual.nombre:p.nombre;
 
-        const tarifa=menActual?menActual.tarifa:p.tarifa||1200;
+        const tarifa=menActual?menActual.tarifa:tarOr(p.tarifa);
 
         // Si tenemos el detalle de envíos por comuna (cargado por "Calcular"),
 
@@ -3797,7 +3799,7 @@ function recalcAll(){
 
     const nuevos=mensajeros.filter(m=>m.activo!==false&&!updatedNames.has(m.nombre.replace(/,\s*/g,' ').toUpperCase().trim()))
 
-      .map((m,i)=>({id:Date.now()+i,nombre:m.nombre,envios:0,tarifa:m.tarifa||1200,bruto:0,ajuste:0,iva:0,tipoIVA:'ninguno',totalBruto:0,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:0,estado:'PENDIENTE',obs:''}));
+      .map((m,i)=>({id:Date.now()+i,nombre:m.nombre,envios:0,tarifa:tarOr(m.tarifa),bruto:0,ajuste:0,iva:0,tipoIVA:'ninguno',totalBruto:0,adelanto:0,extra:0,prestamo:0,consumo:0,descSiniestro:0,penalizacion:0,totalPagar:0,estado:'PENDIENTE',obs:''}));
 
     return updated.concat(nuevos);
 
@@ -3810,7 +3812,7 @@ function recalcAll(){
 // notara. Ahora se sincroniza sola: apenas cambia algo relevante del roster de mensajeros
 // (comparando una "firma" liviana en vez de la referencia del array, que cambia en cada
 // render del padre aunque no haya cambios reales) se llama a recalcAll() en silencio.
-const firmaMensajeros=mensajeros.map(m=>m.nombre+'|'+(m.tarifa||1200)+'|'+(m.activo!==false)).sort().join(';');
+const firmaMensajeros=mensajeros.map(m=>m.nombre+'|'+tarOr(m.tarifa)+'|'+(m.activo!==false)).sort().join(';');
 const _firmaMensajerosPrev=useRef(null);
 React.useEffect(()=>{
   if(!_pagosCargados.current)return;
