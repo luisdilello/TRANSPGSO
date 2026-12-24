@@ -1575,6 +1575,37 @@ function CobrosClientesTab(_ref4){
     setSinPorCliente(function(m){var n=Object.assign({},m);n[cliK]=(n[cliK]||[]).map(function(y){return y.id===x.id?Object.assign({},y,pl):y;});return n;});
     db.from('siniestros').update(pl).eq('id',x.id).then(function(r){if(!r.error){var nm=(resumen.find(function(z){return String(z.nombre||'').trim().toUpperCase()===cliK;})||{}).nombre;if(nm)recalcularCliente(nm);}if(r.error){toast&&toast('No se guardó: '+r.error.message);setSinPorCliente(function(m){var n=Object.assign({},m);n[cliK]=(n[cliK]||[]).map(function(y){return y.id===x.id?ant:y;});return n;});}});}
   var PAGO_CLI_TXT={no_pagado:'Sin resolver',descuento_facturacion:'Descuento en factura',transferencia_proveedor:'Transferencia',mediacion:'Mediación',sin_informar:'Sin informar'};
+  // 24-12-2026: listado de siniestros de la tarjeta de un cliente en Excel, PDF o HTML. Es para enviárselo al cliente:
+  // no lleva el mensajero ni la nota interna.
+  var _exS=React.useState(null),expSin=_exS[0],setExpSin=_exS[1];
+  async function exportarSiniestros(nombre,ss,formato){if(expSin)return;
+    var w=formato==='pdf'?window.open('','_blank'):null;
+    if(formato==='pdf'&&!w){toast&&toast('El navegador bloqueó la ventana. Habilita las ventanas emergentes para exportar.');return;}
+    if(w){w.document.write('<meta charset="utf-8"><p style="font-family:Arial;padding:30px;color:#555">Preparando el listado…</p>');w.document.close();}
+    setExpSin(nombre+formato);
+    try{
+      var E={},cods=ss.map(function(x){return x.codigo;}).filter(Boolean);
+      for(var i=0;i<cods.length;i+=200){var q=await db.from('envios').select('codigo,destinatario,comuna').in('codigo',cods.slice(i,i+200));if(q.error)throw q.error;(q.data||[]).forEach(function(e){E[e.codigo]=e;});}
+      var fd=function(s){return String(s||'').slice(0,10).split('-').reverse().join('-');};
+      var L=ss.map(function(x){var e=E[x.codigo]||{};return {cod:x.codigo||'',fecha:fd(x.fecha_siniestro),dest:e.destinatario||'',com:e.comuna||'',pago:PAGO_CLI_TXT[x.pago_cliente||'no_pagado']||x.pago_cliente,valor:+x.valor||0,desc:x.descontado_cliente?(+x.descontado_cliente_valor||0):0};});
+      var tv=L.reduce(function(a,x){return a+x.valor;},0),td=L.reduce(function(a,x){return a+x.desc;},0),per=fd(periodo.desde)+' al '+fd(periodo.hasta);
+      var arch='Siniestros '+String(nombre).replace(/[^\p{L}\p{N} _-]+/gu,' ').replace(/\s+/g,' ').trim()+' '+fd(periodo.desde)+' al '+fd(periodo.hasta);
+      if(formato==='excel'){
+        exportToExcel(arch,[{name:'Siniestros',headers:['N°','Código','Fecha','Destinatario','Comuna','Forma de pago','Valor','Descuento en el cobro'],
+          rows:L.map(function(x,i){return [i+1,x.cod,x.fecha,x.dest,x.com,x.pago,x.valor||'Por definir',x.desc];}),totalsRow:['','TOTAL','','','','',tv,td]}]);
+      }else{
+        await loadScriptOnce('doc-pdf','modules/doc-pdf.js');var D=window.__docPDF,e=D.esc,R='text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B';
+        var html=D.documentoHTML({tipo:'SINIESTROS',folio:'',fechaDoc:fd(new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'})),titulo:'Listado de siniestros',subtitulo:'Período del '+per,
+          metaPares:[['Cliente',nombre],['Siniestros',String(L.length)],['Valor total',fmt(tv)],['Descuento en el cobro',fmt(td)]],
+          cuerpo:'<div class="sec"><h2>Detalle</h2><table class="tabla"><thead><tr><th>N°</th><th>Código</th><th>Fecha</th><th>Destinatario</th><th>Comuna</th><th>Forma de pago</th><th style="text-align:right">Valor</th><th style="text-align:right">Descuento</th></tr></thead><tbody>'
+            +L.map(function(x,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap;font-weight:700">'+e(x.cod)+'</td><td style="white-space:nowrap">'+x.fecha+'</td><td>'+e(x.dest)+'</td><td>'+e(x.com)+'</td><td>'+e(x.pago)+'</td><td style="'+R+'">'+(x.valor?fmt(x.valor):'Por definir')+'</td><td style="'+R+'">'+(x.desc?fmt(x.desc):'—')+'</td></tr>';}).join('')
+            +'<tr><td style="'+TS+'" colspan="6">Total</td><td style="'+R+';'+TS+'">'+fmt(tv)+'</td><td style="'+R+';'+TS+'">'+fmt(td)+'</td></tr></tbody></table></div>',
+          nombreArchivo:arch});
+        if(formato==='pdf'){D.abrir(w,html.replace(/<\/body><\/html>\s*$/,function(){return '<scr'+'ipt>(function(){var n=0,t=setInterval(function(){if(typeof html2pdf!=="undefined"&&document.readyState==="complete"){clearInterval(t);descargarPDF();}else if(++n>40)clearInterval(t);},250);})();</scr'+'ipt></body></html>';}));}
+        else{var u=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=arch+'.html';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u);},1500);}
+      }
+    }catch(x){if(w)w.close();toast&&toast('No se pudo exportar: '+(x&&x.message||x));}
+    setExpSin(null);}
 
   // Recibido = r.total de 'resumen' (ya cuenta TODO envío de ese cliente despachado en el
   // rango, sin importar su estado). Retornado = conteo de 'retornos' (fecha real, arriba).
@@ -1929,6 +1960,8 @@ function CobrosClientesTab(_ref4){
             return h('div',{style:{marginBottom:10,padding:'8px 10px',borderRadius:12,background:'rgba(211,47,47,.05)',border:'1px solid rgba(211,47,47,.22)'}},
               h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:'uppercase',color:'#b03030',marginBottom:3}},
                 h('span',null,'Siniestros del período ('+ss.length+')'+(esP?' · cerrados':'')),h('span',{className:'mono',style:{letterSpacing:0}},fmt(tv)+(sinV?' · '+sinV+' sin valor':''))),
+              h('div',{style:{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:5,margin:'2px 0 5px'}},h('span',{style:{fontSize:10.5,fontWeight:700,color:'var(--text-soft)',marginRight:2}},'Exportar'),
+                [['excel','Excel'],['pdf','PDF'],['html','HTML']].map(function(b){return h('button',{key:b[0],type:'button',disabled:!!expSin,title:'Descargar los siniestros de '+r.nombre+' en '+b[1],onClick:function(){exportarSiniestros(r.nombre,ss,b[0]);},style:{border:'1px solid rgba(176,48,48,.35)',background:'#fff',color:'#b03030',borderRadius:999,padding:'2px 9px',fontSize:10.5,fontWeight:800,fontFamily:'inherit',cursor:expSin?'default':'pointer',opacity:expSin&&expSin!==r.nombre+b[0]?.5:1}},expSin===r.nombre+b[0]?'…':b[1]);})),
               (function(){var conV=ss.filter(function(x){return x.valor;});var todos=conV.length>0&&conV.every(function(x){return x.descontado_cliente;});
                 return h('label',{style:{display:'flex',alignItems:'center',gap:7,fontSize:11,fontWeight:800,color:'#5a4a1a',marginBottom:5,cursor:conV.length?'pointer':'default'}},
                   h('input',{type:'checkbox',checked:todos,disabled:esP||!conV.length,onChange:function(e){var on=e.target.checked;conV.forEach(function(x){if(!!x.descontado_cliente!==on)sinCliSet(cliK,x,on?'descuento_facturacion':'no_pagado');});},style:{accentColor:'#2e7d4f',width:15,height:15}}),
