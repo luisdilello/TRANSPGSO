@@ -229,7 +229,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     db.rpc('archivo_marcar_multas',{p_ids:ids,p_semana:sem.desde,p_on:!!v}).then(function(r){if(r.error)toast('No se marcaron las multas: '+r.error.message);else setMultSis(function(l){return l.map(function(x){return ids.indexOf(x.id)>=0?Object.assign({},x,{descontado:!!v,descontado_semana:v?sem.desde:null}):x;});});});}
   // Detalle de pago en la app: se publica al marcar Pagado. Lo ve el mensajero si tiene "App" activo y no está en un equipo; si está en un equipo lo ve su jefe de ruta.
   function enEquipo(m){return equipos.some(function(j){return (j.equipo||[]).map(norm).indexOf(m)>=0;});}
-  function verApp(m){var mm=mens.find(function(x){return norm(x.nombre)===m;});return !!(mm&&mm.ver_detalle_pago)&&!enEquipo(m);}
+  function verApp(m){var mm=fichaDe(m);return !!(mm&&mm.ver_detalle_pago)&&!enEquipo(m);}
   function publicar(f,v){if(bloq())return;if(!v){db.from('pagos_publicados').delete().eq('semana',sem.desde).eq('mensajero',f.m).then(function(){});return;}
     var o=reciboOpts(f.m);if(!o)return;var doc=Object.assign({},o);delete doc._lin;
     db.from('pagos_publicados').upsert({semana:sem.desde,mensajero:f.m,visible:verApp(f.m),total:f.total,doc:doc,pagado:hoyCL(),updated_at:new Date().toISOString()},{onConflict:'semana,mensajero'}).then(function(r){if(r.error)toast('No se publicó el detalle en la app: '+r.error.message);});}
@@ -240,7 +240,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   function guardarFicha(m,v){var x=fichaDe(m);if(!x){toast('No encuentro la ficha de '+m+': la tarifa quedó solo en esta semana');return;}
     db.from('mensajeros').update({tarifa:v}).eq('id',x.id).select('id').then(function(r){if(r.error||!(r.data||[]).length){toast('No se guardó en la ficha: '+(r.error?r.error.message:'sin permiso'));return;}
       setMens(function(l){return l.map(function(y){return y.id===x.id?Object.assign({},y,{tarifa:v}):y;});});toast(m+': '+$$(v)+' quedó como su tarifa fija');});}
-  function toggleApp(f,v){var mm=mens.find(function(x){return norm(x.nombre)===f.m;});if(!mm){toast('No encuentro la ficha de '+f.m);return;}
+  function toggleApp(f,v){var mm=fichaDe(f.m);if(!mm){toast('No encuentro la ficha de '+f.m);return;}
     setMens(function(l){return l.map(function(x){return x.id===mm.id?Object.assign({},x,{ver_detalle_pago:v}):x;});});
     db.from('mensajeros').update({ver_detalle_pago:v}).eq('id',mm.id).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});
     if(f.pagado)db.from('pagos_publicados').update({visible:v&&!enEquipo(f.m)}).eq('semana',sem.desde).eq('mensajero',f.m).then(function(){});}
@@ -255,7 +255,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
 
   // ── cálculo (igual a las fórmulas del Excel) ──
   var calc=useMemo(function(){if(!base)return null;
-    var M={};mens.forEach(function(m){M[norm(m.nombre)]=m;});
+    var M={};mens.forEach(function(m){var k=norm(m.nombre);if(!M[k]||m.activo!==false)M[k]=m;});
     var C={};clis.forEach(function(c){C[norm(c.nombre)]=c;});
     var porM={},porC={},porDia={},comunas={};
     base.forEach(function(e){var m=e.mensajero||'SIN MENSAJERO';var o=porM[m]=porM[m]||{n:0,per:0,ph:0,phPer:0,dias:{},com:{}};o.n++;
