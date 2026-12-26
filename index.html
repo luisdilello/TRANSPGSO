@@ -804,12 +804,14 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261225214450;
+window.__MODULES_VERSION=20261225214542;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
 var EMPRESA_PGSO={n:'TransPgso SpA',rut:'78.143.701-8',dir:'Exposición 1170, Santiago Centro',mail:'contacto@transpgso.cl',fono:'+56 9 4211 2940',web:'www.transpgso.cl'};
 function cabeceraPGSO(o){o=o||{};var E=EMPRESA_PGSO;var logo=o.logo||((location&&location.origin&&location.origin!=='null'?location.origin:'https://sistema.transpgso.cl')+'/logo.jpg');
+  // 25-12-2026: todos los documentos muestran el mismo logo 3D grande, sobre blanco
+  var fondoLogo=/^data:/.test(logo);if(/(^|\/)logo\.jpg/.test(logo)){logo=((location&&location.origin&&location.origin!=='null')?location.origin:'https://sistema.transpgso.cl')+'/vendor/logo-transparente.png';fondoLogo=true;}
   var css='<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet"><style>.pgcab,.pgcab *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
    +'.pgcab{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:10px 18px 10px 10px;margin:0 0 16px;border-radius:18px;background:linear-gradient(115deg,#575c40 0%,#3A3D2E 42%,#2c2f20 70%,#4a4e36 100%);border:2px solid #C8A84B;box-shadow:0 6px 0 #8a6d1f,0 14px 26px rgba(43,46,32,.28),inset 0 1px 0 rgba(255,255,255,.18);color:#f1ecda;font-family:"DM Sans",Arial,sans-serif;text-align:left;page-break-inside:avoid}'
    +'.pgcab:before{content:"";position:absolute;top:-60%;left:30%;width:70%;height:220%;background:radial-gradient(closest-side,rgba(247,221,140,.32),rgba(247,221,140,0));transform:rotate(18deg);pointer-events:none}.pgcab>*{position:relative}'
@@ -822,7 +824,7 @@ function cabeceraPGSO(o){o=o||{};var E=EMPRESA_PGSO;var logo=o.logo||((location&
    +'@media (max-width:640px){.pgcab{grid-template-columns:auto 1fr;gap:10px;padding:8px}.pgcab .pg-logo{height:78px;width:auto;max-width:130px;border-radius:14px}.pgcab .pg-marca{font-size:34px}.pgcab .pg-lema{letter-spacing:3px;font-size:9.5px}.pgcab .pg-dat{display:none}.pgcab .pg-der{grid-column:1/-1;text-align:left}.pgcab .pg-tipo{font-size:28px}}</style>';
   // plano: para PDF generados con html2pdf/html2canvas (no soporta texto con degradado)
   if(o.plano)css+='<style>.pgcab .pg-marca{background:none;color:#f5d77e;-webkit-text-fill-color:#f5d77e;text-shadow:0 3px 0 #5a4512;filter:none}.pgcab .pg-tipo{text-shadow:0 3px 0 #6d531a}</style>';
-  return css+'<div class="pgcab"><img class="pg-logo" src="'+logo+'" alt="TransPgso"'+(/^data:/.test(logo)?' style="background:#fff;padding:6px 10px"':'')+'><div><div class="pg-marca">TransPgso</div><div class="pg-lema">LAST MILE DELIVERY</div>'
+  return css+'<div class="pgcab"><img class="pg-logo" src="'+logo+'" alt="TransPgso"'+(fondoLogo?' style="background:#fff;padding:6px 10px"':'')+'><div><div class="pg-marca">TransPgso</div><div class="pg-lema">LAST MILE DELIVERY</div>'
     +(o.sinDatos?'':'<div class="pg-dat"><b>'+E.n+'</b> · RUT '+E.rut+'<br>'+E.dir+'<br>'+E.mail+' · '+E.fono+'</div>')+'</div>'
     +'<div class="pg-der">'+(o.tipo?'<div class="pg-tipo">'+o.tipo+'</div>':'')+(o.numero?'<span class="pg-num">'+o.numero+'</span>':'')+(o.fecha?'<div class="pg-fch">'+o.fecha+'</div>':'')+(o.extra?'<div class="pg-extra">'+o.extra+'</div>':'')+'</div></div>';}
 window.cabeceraPGSO=cabeceraPGSO;window.EMPRESA_PGSO=EMPRESA_PGSO;try{window.loadScriptOnce=window.loadScriptOnce||loadScriptOnce;}catch(e){}
