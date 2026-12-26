@@ -100,7 +100,7 @@ function CierreTotal(p){
       lunes.length?db.from('pagos_publicados').select('semana,total,pagado').in('semana',lunes):Promise.resolve({data:[]}),
       lunes.length?db.from('cierres_semanales').select('fecha_inicio,total_pagado,pago_bruto,extra,consumo,adelanto,envios').in('fecha_inicio',lunes):Promise.resolve({data:[]}),
       db.from('soporte_firmas_pagos').select('operador,desde,hasta,firmas,monto_firmas,sueldo,total').gte('hasta',desde).lte('hasta',hasta),
-      db.from('gastos_empresa').select('fecha,monto,categoria,proveedor,tipo_doc,imputacion,descripcion,origen').eq('mes_cuenta',mes),
+      db.from('gastos_empresa').select('fecha,monto,categoria,proveedor,tipo_doc,imputacion,descripcion,origen,iva').eq('mes_cuenta',mes),
       todo(function(){return db.from('movimientos_banco').select('fecha,monto,tipo,cliente_nombre,mensajero_nombre,asignado_semana,conciliado').gte('fecha',desde).lte('fecha',hasta);}),
       db.from('cobros_cliente_estado').select('cliente,desde,hasta,pagado,total_pagado,pagado_at,pagado_por').gte('desde',desde).lte('hasta',hasta),
       lunes.length?db.from('ruleta_giros').select('mensajero,semana,monto,entregado,pago_semana,premio_nombre').in('semana',lunes).gt('monto',0):Promise.resolve({data:[]}),
@@ -192,7 +192,7 @@ function CierreTotal(p){
     var fx=function(re){return fij.filter(function(x){return re.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);};
     var cub=excl?[]:[['Combustible y autopistas',['Combustible','Peajes y TAG'],/combustible|bencina|autopista|peaje|\btag\b/i],['Sistema y aplicaciones',['Software y suscripciones'],/software|sistema|\bti\b/i]].map(function(q){var t=gEmp.filter(function(x){return x.origen==='correo'&&q[1].indexOf(x.categoria)>=0;}).reduce(function(a,x){return a+(+x.monto||0);},0),f=fx(q[2]);return {n:q[0],real:t,fijo:f,cub:Math.min(t,f)};}).filter(function(q){return q.cub>0;});
     var cubTot=cub.reduce(function(a,q){return a+q.cub;},0);
-    var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0)-cubTot,gIva=excl?0:gEmp.reduce(function(a,x){return a+ivaDe(+x.monto||0,x.tipo_doc==='factura');},0),gNeto=gBruto-gIva;
+    var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0)-cubTot,gIva=excl?0:gEmp.reduce(function(a,x){return a+(x.tipo_doc==='factura'&&x.iva!=null?+x.iva:ivaDe(+x.monto||0,x.tipo_doc==='factura'));},0),gNeto=gBruto-gIva;
     // estado de resultados
     var ingresos=netoCli+ajCli+retCobro-sinCli+consumo+sinMen+multas;
     var costoMens=pagoEntregas+extras;
