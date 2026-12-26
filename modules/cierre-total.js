@@ -100,7 +100,7 @@ function CierreTotal(p){
       lunes.length?db.from('pagos_publicados').select('semana,total,pagado').in('semana',lunes):Promise.resolve({data:[]}),
       lunes.length?db.from('cierres_semanales').select('fecha_inicio,total_pagado,pago_bruto,extra,consumo,adelanto,envios').in('fecha_inicio',lunes):Promise.resolve({data:[]}),
       db.from('soporte_firmas_pagos').select('operador,desde,hasta,firmas,monto_firmas,sueldo,total').gte('hasta',desde).lte('hasta',hasta),
-      db.from('gastos_empresa').select('fecha,monto,categoria,proveedor,tipo_doc,imputacion,descripcion').eq('mes_cuenta',mes),
+      db.from('gastos_empresa').select('fecha,monto,categoria,proveedor,tipo_doc,imputacion,descripcion,origen').eq('mes_cuenta',mes),
       todo(function(){return db.from('movimientos_banco').select('fecha,monto,tipo,cliente_nombre,mensajero_nombre,asignado_semana,conciliado').gte('fecha',desde).lte('fecha',hasta);}),
       db.from('cobros_cliente_estado').select('cliente,desde,hasta,pagado,total_pagado,pagado_at,pagado_por').gte('desde',desde).lte('hasta',hasta),
       lunes.length?db.from('ruleta_giros').select('mensajero,semana,monto,entregado,pago_semana,premio_nombre').in('semana',lunes).gt('monto',0):Promise.resolve({data:[]}),
@@ -188,7 +188,11 @@ function CierreTotal(p){
     var adelSueldo=Math.min(adel,sueldoLuis),adelGan=adel-adelSueldo;
     var fijBruto=fij.reduce(function(a,x){return a+(+x.monto||0);},0),fijNeto=fij.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),fijIva=fijBruto-fijNeto;
     var varBruto=vari.reduce(function(a,x){return a+(+x.monto||0);},0),varNeto=vari.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),varIva=varBruto-varNeto;
-    var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0),gIva=excl?0:gEmp.reduce(function(a,x){return a+ivaDe(+x.monto||0,x.tipo_doc==='factura');},0),gNeto=gBruto-gIva;
+    // 26-12-2026: lo que se anota solo desde el correo o la cartola (Copec, autopistas, Anthropic) primero se cubre con el gasto fijo del mismo tipo; solo suma lo que se pase
+    var fx=function(re){return fij.filter(function(x){return re.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);};
+    var cub=excl?[]:[['Combustible y autopistas',['Combustible','Peajes y TAG'],/combustible|bencina|autopista|peaje|\btag\b/i],['Sistema y aplicaciones',['Software y suscripciones'],/software|sistema|\bti\b/i]].map(function(q){var t=gEmp.filter(function(x){return x.origen==='correo'&&q[1].indexOf(x.categoria)>=0;}).reduce(function(a,x){return a+(+x.monto||0);},0),f=fx(q[2]);return {n:q[0],real:t,fijo:f,cub:Math.min(t,f)};}).filter(function(q){return q.cub>0;});
+    var cubTot=cub.reduce(function(a,q){return a+q.cub;},0);
+    var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0)-cubTot,gIva=excl?0:gEmp.reduce(function(a,x){return a+ivaDe(+x.monto||0,x.tipo_doc==='factura');},0),gNeto=gBruto-gIva;
     // estado de resultados
     var ingresos=netoCli+ajCli+retCobro-sinCli+consumo+sinMen+multas;
     var costoMens=pagoEntregas+extras;
@@ -212,9 +216,10 @@ function CierreTotal(p){
     var cats={};gEmp.forEach(function(x){cats[x.categoria||'Sin categoría']=(cats[x.categoria||'Sin categoría']||0)+(+x.monto||0);});
     // ---------- LISTA DE CONTROL ----------
     var chk=[];var add=function(k,niv,tit,det){chk.push({k:k,niv:niv,tit:tit,det:det||''});};
-    var fx=function(re){return fij.filter(function(x){return re.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);};
-    var rep2=[['Software y suscripciones',/software|sistema|\bti\b/i],['Combustible',/combustible|bencina/i],['Peajes y TAG',/autopista|tag|estacionamiento/i],['Arriendo',/arriendo/i],['Servicios básicos',/servicios b/i],['Internet y telefonía',/tel[eé]fono|internet/i]].filter(function(r){return cats[r[0]]&&fx(r[1]);});
-    add('doble',rep2.length?'warn':'ok','Gastos sin repetir entre fijos y registrados',rep2.length?rep2.map(function(r){return r[0]+': '+$$(cats[r[0]])+' registrados y '+$$(fx(r[1]))+' en Gastos fijos';}).join(' · ')+'. Si es el mismo gasto, baja el monto fijo para no contarlo dos veces.':'');
+    var catsM={};gEmp.forEach(function(x){if(x.origen!=='correo')catsM[x.categoria]=(catsM[x.categoria]||0)+(+x.monto||0);});
+    var rep2=[['Software y suscripciones',/software|sistema|\bti\b/i],['Combustible',/combustible|bencina/i],['Peajes y TAG',/autopista|tag|estacionamiento/i],['Arriendo',/arriendo/i],['Servicios básicos',/servicios b/i],['Internet y telefonía',/tel[eé]fono|internet/i]].filter(function(r){return catsM[r[0]]&&fx(r[1]);});
+    add('doble',rep2.length?'warn':'ok','Gastos sin repetir entre fijos y registrados',rep2.length?rep2.map(function(r){return r[0]+': '+$$(catsM[r[0]])+' registrados y '+$$(fx(r[1]))+' en Gastos fijos';}).join(' · ')+'. Si es el mismo gasto, baja el monto fijo para no contarlo dos veces.':'');
+    if(cub.length)add('cubierto','ok','Copec, autopistas y Anthropic sin contarse dos veces',cub.map(function(q){return q.n+': '+$$(q.real)+' reales contra '+$$(q.fijo)+' en Gastos fijos'+(q.real>q.fijo?', se suma solo la diferencia de '+$$(q.real-q.fijo):', ya está cubierto');}).join(' · ')+'.');
     var errC=cli.filter(function(x){return x.error;});
     add('calc',errC.length?'err':'ok','Cobro a clientes calculado con el motor oficial',errC.length?'No se pudo calcular: '+errC.map(function(x){return x.c;}).join(', ')+'. Usa Actualizar.':cli.length+' clientes, el mismo cálculo de Cobros a Clientes.');
     var st=cli.filter(function(x){return x.sinTarifa>0;});
@@ -510,7 +515,7 @@ function CierreTotal(p){
       cerr?null:h('button',{className:'ct-btn g',style:{marginTop:10},onClick:add},'+ Agregar')):null);}
 
   var regEl=c.gEmp.length?h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'Gastos registrados en Mis gastos'),h('span',null,c.gEmp.length+' gastos con respaldo'),h('label',{style:{marginLeft:'auto',fontSize:12,cursor:'pointer'}},h('input',{type:'checkbox',disabled:cerr,checked:!cfg.exclGastos,onChange:function(e){var v=!e.target.checked;cambiar(function(n){n.cfg=n.cfg||{};n.cfg.exclGastos=v;});}}),' incluir en el cierre')),
-    Object.keys(c.cats).sort(function(a,b){return c.cats[b]-c.cats[a];}).map(function(k){var t=c.gBruto||1;return h('div',{key:k,style:{display:'grid',gridTemplateColumns:'160px 1fr 110px',gap:10,alignItems:'center',fontSize:12.5,padding:'3px 0'}},h('span',null,k),h('div',{className:'ct-bar'},h('div',{style:{width:(c.cats[k]/t*100)+'%',background:ORO}})),h('b',{className:'r',style:{textAlign:'right',fontVariantNumeric:'tabular-nums'}},$$(c.cats[k])));})):null;
+    Object.keys(c.cats).sort(function(a,b){return c.cats[b]-c.cats[a];}).map(function(k){var t=Object.keys(c.cats).reduce(function(a,q){return a+c.cats[q];},0)||1;return h('div',{key:k,style:{display:'grid',gridTemplateColumns:'160px 1fr 110px',gap:10,alignItems:'center',fontSize:12.5,padding:'3px 0'}},h('span',null,k),h('div',{className:'ct-bar'},h('div',{style:{width:(c.cats[k]/t*100)+'%',background:ORO}})),h('b',{className:'r',style:{textAlign:'right',fontVariantNumeric:'tabular-nums'}},$$(c.cats[k])));})):null;
 
   var notas=h('div',{className:'ct-card'},h('div',{className:'ct-h'},h('b',null,'Notas del cierre')),h('textarea',{className:'ct-in',rows:3,disabled:cerr,value:F.notas||'',placeholder:'Observaciones del mes, pendientes, acuerdos…',onChange:function(e){var v=e.target.value;cambiar(function(n){n.notas=v;});}}));
 
