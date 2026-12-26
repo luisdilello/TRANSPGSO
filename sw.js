@@ -13,13 +13,13 @@
 // que ya tiene la app (ver controllerchange en index.html). Si no se bumpea, un mensajero
 // que dejó la PWA abierta en segundo plano sigue corriendo el JS viejo indefinidamente,
 // aunque el index.html ya esté actualizado en GitHub Pages.
-const APP_VERSION = '20261224170911';
+const APP_VERSION = '20261225214450';
 const CACHE_NAME = 'transpgso-' + APP_VERSION;
 const LOGO_ICON = 'logo.jpg';
 
 // Shell propio de la app -- el mensajero nunca necesita los modulos de modules/*.js (esos son
 // solo del panel admin: Gestion de Envios, Pagos, etc., se cargan aparte y solo para admins).
-const ASSETS_PROPIOS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/logo.jpg'];
+const ASSETS_PROPIOS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/logo.jpg', '/logo-etiqueta.jpg', '/vendor/logo-transparente.png'];
 // Librerias externas criticas para que la app de mensajero funcione: React, Supabase (base de
 // datos), y el lector de codigos de barra (zxing) que usan Colecta/Retiro Masivo/Asignacion.
 const ASSETS_EXTERNOS = [

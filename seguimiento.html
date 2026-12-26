@@ -16,7 +16,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;color:var(--marfil);min-height:1
   background:radial-gradient(80% 50% at 85% 0%,rgba(200,168,75,.22),transparent 60%),radial-gradient(70% 50% at 0% 100%,rgba(120,110,60,.18),transparent 60%),linear-gradient(170deg,#262a1b 0%,#151810 50%,#0b0d07 100%);background-attachment:fixed}
 .wrap{max-width:560px;margin:0 auto;padding:22px 16px calc(28px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:22px}
-.top img{width:52px;height:52px;border-radius:14px;object-fit:cover;border:1px solid rgba(200,168,75,.5)}
+.top img{width:112px;height:66px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
 .marca{font-family:'Bebas Neue';font-size:26px;letter-spacing:4px;color:var(--oro2);line-height:1}
 .marca small{display:block;font-family:'DM Sans';font-size:11px;letter-spacing:3px;color:var(--sub);font-weight:700;margin-top:3px}
 h1{font-family:'Bebas Neue';font-weight:400;font-size:40px;letter-spacing:1.5px;line-height:1;margin:0 0 6px}
@@ -72,7 +72,7 @@ button{padding:0 18px;border-radius:14px;border:none;font:800 14px 'DM Sans';col
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><img src="/logo.jpg" alt="TransPgso"><div class="marca">TRANSPGSO<small>SIGUE TU ENVÍO</small></div></div>
+  <div class="top"><img src="/vendor/logo-transparente.png" alt="TransPgso"><div class="marca">TRANSPGSO<small>SIGUE TU ENVÍO</small></div></div>
   <h1>¿Dónde está mi pedido?</h1>
   <p class="lead">Escribe el código de tu envío (el número de la etiqueta) y mira su estado en tiempo real.</p>
   <form id="f"><input id="c" inputmode="text" autocomplete="off" placeholder="Ej: 48621349749" aria-label="Código de envío"><button type="submit">Buscar</button></form>
