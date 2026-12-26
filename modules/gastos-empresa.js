@@ -8,7 +8,7 @@ var A=window.__app||{};var db=A.db;var h=React.createElement,useState=React.useS
 var ORO='#e8c766',TXT='#f1ecda',SUAVE='rgba(233,228,210,.65)',VERDE='#36c47f',ROJO='#ff5a5a',NAR='#ff9d5c';
 var BUCKET='gastos-empresa';
 var CAT_ADEL='Adelanto a mensajero';
-var CATEGORIAS=['Adelanto a mensajero','Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Local y bodega','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Honorarios y asesorías','Comisiones bancarias','Multas','Retiro del socio','Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis','Otro'];
+var CATEGORIAS=['Adelanto a mensajero','Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Local y bodega','Arreglos y seguridad','Muebles y equipos','Aseo','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Honorarios y asesorías','Comisiones bancarias','Multas','Retiro del socio','Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis','Otro'];
 var SOLO_SOCIO=['Retiro del socio','Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis'];// 26-12-2026: plata que toma Luis (Mis gastos)
 var DOCS=[['factura','Factura'],['boleta','Boleta'],['comprobante','Comprobante de transferencia'],['sin_documento','Sin documento']];
 var MEDIOS=[['transferencia','Transferencia'],['debito','Tarjeta de débito'],['credito','Tarjeta de crédito'],['efectivo','Efectivo (giro)'],['cheque','Cheque'],['pac','Cargo automático (PAC)']];
