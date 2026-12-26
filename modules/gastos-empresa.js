@@ -8,7 +8,8 @@ var A=window.__app||{};var db=A.db;var h=React.createElement,useState=React.useS
 var ORO='#e8c766',TXT='#f1ecda',SUAVE='rgba(233,228,210,.65)',VERDE='#36c47f',ROJO='#ff5a5a',NAR='#ff9d5c';
 var BUCKET='gastos-empresa';
 var CAT_ADEL='Adelanto a mensajero';
-var CATEGORIAS=['Adelanto a mensajero','Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Local y bodega','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Honorarios y asesorías','Comisiones bancarias','Multas','Retiro del socio','Otro'];
+var CATEGORIAS=['Adelanto a mensajero','Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Local y bodega','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Honorarios y asesorías','Comisiones bancarias','Multas','Retiro del socio','Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis','Otro'];
+var SOLO_SOCIO=['Retiro del socio','Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis'];// 26-12-2026: plata que toma Luis (Mis gastos)
 var DOCS=[['factura','Factura'],['boleta','Boleta'],['comprobante','Comprobante de transferencia'],['sin_documento','Sin documento']];
 var MEDIOS=[['transferencia','Transferencia'],['debito','Tarjeta de débito'],['credito','Tarjeta de crédito'],['efectivo','Efectivo (giro)'],['cheque','Cheque'],['pac','Cargo automático (PAC)']];
 var IMPUT=[['empresa','Gasto de la empresa'],['socio','Retiro del socio']];
@@ -59,11 +60,11 @@ function GastosEmpresa(props){
   var _q=useState(''),q=_q[0],setQ=_q[1];
   var _up=useState(0),subiendo=_up[0],setSubiendo=_up[1];
   var esSuper=!!(A.perfil&&A.perfil.esSuperAdmin)||!!((window.__app||{}).perfil&&window.__app.perfil.esSuperAdmin);
-  var CATS=esSuper?CATEGORIAS:CATEGORIAS.filter(function(c){return c!=='Retiro del socio';});var IMPS=esSuper?IMPUT:IMPUT.filter(function(o){return o[0]!=='socio';});
+  var CATS=esSuper?CATEGORIAS:CATEGORIAS.filter(function(c){return SOLO_SOCIO.indexOf(c)<0;});var IMPS=esSuper?IMPUT:IMPUT.filter(function(o){return o[0]!=='socio';});
   var _mn=useState([]),mensajeros=_mn[0],setMensajeros=_mn[1];
   useEffect(function(){db.from('mensajeros').select('nombre').eq('activo',true).order('nombre').then(function(r){if(r&&r.data)setMensajeros(r.data.map(function(m){return String(m.nombre||'').replace(/,/g,'').replace(/\s+/g,' ').trim();}).filter(Boolean));});},[]);
   function cargar(){var p=mes.split('-');var fin=new Date(+p[0],+p[1],0).getDate();
-    db.from('gastos_empresa').select('*').gte('fecha',mes+'-01').lte('fecha',mes+'-'+String(fin).padStart(2,'0')).order('fecha',{ascending:false}).order('id',{ascending:false})
+    db.from('gastos_empresa').select('*').eq('mes_cuenta',mes).order('fecha',{ascending:false}).order('id',{ascending:false})
       .then(function(r){if(r.error){toast('No se pudieron cargar los gastos: '+r.error.message);setLista([]);return;}setLista(r.data||[]);});}
   useEffect(function(){setLista(null);cargar();},[mes]);
   var L=lista||[];
@@ -92,7 +93,7 @@ function GastosEmpresa(props){
     setBusy(true);
     var quien='';try{var u=await db.auth.getUser();quien=(u.data&&u.data.user&&u.data.user.email)||'';}catch(e){}
     var fila={fecha:g.fecha,monto:m,categoria:g.categoria,proveedor:esAdel?g.mensajero:((g.proveedor||'').trim()||null),rut_proveedor:g.rut_proveedor?rutFmt(g.rut_proveedor):null,tipo_doc:g.tipo_doc,n_documento:(g.n_documento||'').trim()||null,
-      medio:g.medio,mensajero:esAdel?g.mensajero:null,imputacion:g.categoria==='Retiro del socio'?'socio':esAdel?'empresa':g.imputacion,descripcion:(g.descripcion||'').trim()||null,comprobantes:g.comprobantes||[],movimiento_id:g.movimiento_id||null,updated_at:new Date().toISOString()};
+      medio:g.medio,mensajero:esAdel?g.mensajero:null,imputacion:SOLO_SOCIO.indexOf(g.categoria)>=0?'socio':esAdel?'empresa':g.imputacion,descripcion:(g.descripcion||'').trim()||null,comprobantes:g.comprobantes||[],movimiento_id:g.movimiento_id||null,updated_at:new Date().toISOString()};
     var antes=g.id?L.find(function(x){return x.id===g.id;}):null;
     var r=g.id?await db.from('gastos_empresa').update(fila).eq('id',g.id).select().single():await db.from('gastos_empresa').insert(Object.assign({creado_por:quien},fila)).select().single();
     if(r.error){setBusy(false);toast('No se pudo guardar: '+r.error.message);return;}
@@ -102,7 +103,7 @@ function GastosEmpresa(props){
       if(cambio){if(eraAdel)await revertirAdelanto(antes.mensajero,Math.round(+antes.monto),antes.fecha,gid);if(esAdel)await sumarAdelanto(fila.mensajero,Math.round(m),fila.fecha,gid,fila.descripcion);}
     }catch(eA){toast('El gasto se guardó, pero no se pudo registrar el adelanto: '+(eA.message||eA));}
     // conciliación del cargo enlazado
-    var just=(esAdel?'Adelanto: '+fila.mensajero:'Gasto: '+fila.categoria+(fila.proveedor?' · '+fila.proveedor:''))+(fila.n_documento?' · '+lbl(DOCS,fila.tipo_doc)+' '+fila.n_documento:'');
+    var just=(fila.imputacion==='socio'?'Gasto: Retiro del socio':esAdel?'Adelanto: '+fila.mensajero:'Gasto: '+fila.categoria+(fila.proveedor?' · '+fila.proveedor:''))+(fila.n_documento?' · '+lbl(DOCS,fila.tipo_doc)+' '+fila.n_documento:'');
     if(antes&&antes.movimiento_id&&antes.movimiento_id!==fila.movimiento_id)await db.from('movimientos_banco').update({justificacion:null,conciliado:false}).eq('id',antes.movimiento_id).or('justificacion.like.Gasto:%,justificacion.like.Adelanto:%');
     if(fila.movimiento_id)await db.from('movimientos_banco').update({justificacion:just,conciliado:true}).eq('id',fila.movimiento_id);
     setBusy(false);setEd(null);toast(g.id?'Gasto actualizado':'Gasto registrado');cargar();if(props.onCambio&&(fila.movimiento_id||(antes&&antes.movimiento_id)))props.onCambio();}
@@ -148,7 +149,7 @@ function GastosEmpresa(props){
           h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8}},
             h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,lineHeight:1,color:'#fff'}},money(g.monto)),h('div',{style:{fontSize:12,color:SUAVE,fontWeight:700}},dmy(g.fecha))),
           h('div',{style:{fontWeight:800,fontSize:13.5,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},g.categoria===CAT_ADEL?'Adelanto a '+(g.mensajero||g.proveedor||'—'):(g.proveedor||'Sin proveedor')),
-          h('div',{style:{display:'flex',gap:5,flexWrap:'wrap'}},chip(g.categoria,c),g.imputacion==='socio'&&g.categoria!=='Retiro del socio'&&chip('Retiro socio',NAR),chip(lbl(DOCS,g.tipo_doc)+(g.n_documento?' '+g.n_documento:''),'#9aa08a')),
+          h('div',{style:{display:'flex',gap:5,flexWrap:'wrap'}},chip(g.categoria,c),g.imputacion==='socio'&&SOLO_SOCIO.indexOf(g.categoria)<0&&chip('Retiro socio',NAR),chip(lbl(DOCS,g.tipo_doc)+(g.n_documento?' '+g.n_documento:''),'#9aa08a')),
           h('div',{style:{fontSize:11.5,color:SUAVE}},lbl(MEDIOS,g.medio)+((g.comprobantes||[]).length>1?' · '+g.comprobantes.length+' respaldos':''),' · ',
             g.movimiento_id?h('span',{style:{color:'#7fe3a8',fontWeight:800}},'Conciliado'+(mv?' '+dmy(mv.fecha):'')):g.medio==='efectivo'?'':h('span',{style:{color:NAR,fontWeight:800}},'Sin enlazar a cartola')),
           g.descripcion&&h('div',{style:{fontSize:11.5,color:TXT,opacity:.85,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},g.descripcion)));})),
@@ -172,10 +173,10 @@ function GastosEmpresa(props){
         h('div',{className:'ge-grid',style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}},
           campo('FECHA DEL GASTO',h('input',Object.assign({},inp,{type:'date',value:ed.fecha,onChange:function(e){upd('fecha',e.target.value);}}))),
           campo('MONTO ($)',h('input',Object.assign({},inp,{inputMode:'numeric',placeholder:'Ej.: 45.990',value:ed.monto?Math.round(numero(ed.monto)).toLocaleString('es-CL'):'',onChange:function(e){upd('monto',String(numero(e.target.value)));},style:Object.assign({},inp.style,{fontWeight:800,fontSize:15})}))),
-          campo('CATEGORÍA',h('select',Object.assign({},inp,{value:ed.categoria,onChange:function(e){upd('categoria',e.target.value);if(e.target.value==='Retiro del socio')upd('imputacion','socio');}}),h('option',{value:''},'Elige una categoría'),CATS.map(function(c){return h('option',{key:c,value:c},c);}))),
+          campo('CATEGORÍA',h('select',Object.assign({},inp,{value:ed.categoria,onChange:function(e){upd('categoria',e.target.value);if(SOLO_SOCIO.indexOf(e.target.value)>=0)upd('imputacion','socio');}}),h('option',{value:''},'Elige una categoría'),CATS.map(function(c){return h('option',{key:c,value:c},c);}))),
           ed.categoria===CAT_ADEL?campo('MENSAJERO',h('select',Object.assign({},inp,{value:ed.mensajero||'',onChange:function(e){upd('mensajero',e.target.value);},style:Object.assign({},inp.style,{fontWeight:800})}),h('option',{value:''},'Elige el mensajero'),
             (ed.mensajero&&mensajeros.indexOf(ed.mensajero)<0?[ed.mensajero]:[]).concat(mensajeros).map(function(n){return h('option',{key:n,value:n},n);}))):
-          campo('IMPUTACIÓN',h('select',Object.assign({},inp,{value:ed.categoria==='Retiro del socio'?'socio':ed.imputacion,disabled:ed.categoria==='Retiro del socio',onChange:function(e){upd('imputacion',e.target.value);}}),IMPS.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);}))),
+          campo('IMPUTACIÓN',h('select',Object.assign({},inp,{value:SOLO_SOCIO.indexOf(ed.categoria)>=0?'socio':ed.imputacion,disabled:SOLO_SOCIO.indexOf(ed.categoria)>=0,onChange:function(e){upd('imputacion',e.target.value);}}),IMPS.map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);}))),
           ed.categoria===CAT_ADEL?h('div',{style:{gridColumn:'1 / -1',fontSize:12,color:SUAVE,lineHeight:1.4,padding:'2px 2px 4px'}},'El adelanto queda registrado como pendiente en Pagos y Cobros → Adelantos para descontarlo en el pago del mensajero.'):null,
           ed.categoria!==CAT_ADEL&&campo('PROVEEDOR O A QUIÉN SE PAGÓ',h('input',Object.assign({},inp,{placeholder:'Ej.: Copec, Entel, arrendador…',value:ed.proveedor||'',onChange:function(e){upd('proveedor',e.target.value);}}))),
           ed.categoria!==CAT_ADEL&&campo('RUT DEL PROVEEDOR',h('input',Object.assign({},inp,{placeholder:'Opcional',value:ed.rut_proveedor||'',onChange:function(e){upd('rut_proveedor',e.target.value);},onBlur:function(e){if(e.target.value)upd('rut_proveedor',rutFmt(e.target.value));}}))),
@@ -198,5 +199,5 @@ function GastosEmpresa(props){
         h('div',{style:{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}},btn('Cancelar',function(){setEd(null);},false,busy),btn(busy?'Guardando…':(ed.id?'Guardar cambios':'Registrar gasto'),guardar,true,busy||subiendo>0))))
   );
 }
-window.GastosEmpresa=GastosEmpresa;
+window.GastosEmpresa=GastosEmpresa;window.__gastosUtil={subir:subir};
 })();
