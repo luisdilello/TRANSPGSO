@@ -101,7 +101,8 @@ function cargosUtiles(movs,dir,men,pagos){var porM={},rm={};(pagos||[]).forEach(
   var socios=dir.filter(function(d){return d.tipo==='socio';}).map(function(d){return rutDe(d.patron);});
   movs.forEach(function(m){var r=rutDe(m.descripcion);if(!r||socios.indexOf(r)>=0)return;if((porM[Math.round(m.monto)]||[]).some(function(f){return dias(f,m.fecha)<=5;}))rm[r]=1;});
   var M=men.map(function(x){return nombresDe(x.nombre||x);});var D=dir.filter(function(d){return d.activo!==false&&d.tipo!=='socio';}).map(function(d){return {p:NRM(d.patron),ex:d.modo==='exacta'};});
-  return movs.filter(function(m){var k=NRM(m.descripcion);if(rm[rutDe(m.descripcion)])return false;if(D.some(function(d){return d.ex?d.p===k:k.indexOf(d.p)>=0;}))return false;return !esMensajero(m.descripcion,M);});}
+  return movs.filter(function(m){var k=NRM(m.descripcion);if(socios.indexOf(rutDe(m.descripcion))>=0)return true;// la cuenta de Luis siempre se revisa
+    if(rm[rutDe(m.descripcion)])return false;if(D.some(function(d){return d.ex?d.p===k:k.indexOf(d.p)>=0;}))return false;return !esMensajero(m.descripcion,M);});}
 // Calza gastos sin enlazar con cargos libres. Solo cuando no hay duda: misma cantidad de gastos y de cargos de ese monto.
 function casar(gastos,cargos){var libres=cargos.slice(),pares=[];
   var sirve=function(g,c){var mc=c.fecha.slice(0,7);if(COBROS.indexOf(g.categoria)>=0)return c.fecha>=g.mes_cuenta+'-01'&&c.fecha<=finMes(mover(g.mes_cuenta,1));
