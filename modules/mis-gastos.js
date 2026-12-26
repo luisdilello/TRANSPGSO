@@ -83,7 +83,14 @@ function marcarRepetidas(lineas,exist){var c={},porMonto={};exist.forEach(functi
   return lineas.map(function(x){var k=x.mes+'|'+x.orig,q=x.mes+'|'+x.monto;var o=Object.assign({},x);if(c[k]>0){c[k]--;o.ya=true;}else if(porMonto[q]>0){porMonto[q]--;o.quiza=true;}o.on=!o.ya&&!o.quiza;return o;});}
 
 // ───────── cartola ─────────
-function patronDe(desc){var s=NRM(desc);var r=s.match(/^0*(\d{7,9}[\dK])\b.*TRANSF/);if(r)return 'RUT '+r[1];
+// 26-12-2026: cargos que no son gasto, con su razón. Nada de esto suma ni resta en ningún total.
+var MOTIVOS=[['descontado','Se lo desconté a un mensajero'],['pastelitos','Pastelitos: se los pago a quien los vende'],['mensajero','Pago a un mensajero en otra cuenta'],['operadores','Sueldo de Hiram, Liz u otro (ya está en gastos fijos)'],['otro','Otra razón']];
+function nomMotivo(k){var x=MOTIVOS.find(function(m){return m[0]===k;});return x?x[1]:'Sin razón anotada';}
+var MOT_REGLA=['pastelitos','mensajero','operadores'];// estas se recuerdan por persona; las demás son de ese cargo
+// Personas con más de una cuenta (mismo RUT): el banco escribe el nombre distinto en cada una.
+var VARIAS={};
+function aQuien(desc){var m=String(desc||'').match(/Transf\.?\s+a\s+(.*)$/i);return m?m[1].trim():'';}
+function patronDe(desc){var s=NRM(desc);var r=s.match(/^0*(\d{7,9}[\dK])\b.*TRANSF/);if(r)return 'RUT '+r[1]+(VARIAS[r[1]]?' '+(NRM(aQuien(desc)).split(' ')[0]||''):'');
   return s.replace(/^COMPRA\s+/,'').replace(/^(MERPAGO|MP|SUMUP|TUU|MERCADOPAGO)\s*\*\s*/,'$1 ').replace(/\b\d{3,}\b/g,'').replace(/\s+/g,' ').trim();}
 function bonito(desc){var s=String(desc||'').trim();var r=s.match(/^\d{7,10}[\dkK]?\s+Transf\.?\s+a\s+(.*)$/i);
   var t=r?r[1]:s.replace(/^Compra\s+/i,'').replace(/^(MERPAGO|MP|SUMUP|TUU)\s*\*\s*/i,'');
@@ -97,12 +104,16 @@ function esMensajero(desc,men){var m=String(desc||'').match(/Transf\.?\s+a\s+(.*
 // Deja solo los cargos que pueden ser un gasto: fuera mensajeros, clientes, sueldos y proveedores del directorio.
 // pagos: [{f,m}] pagos semanales a mensajeros. Si una cuenta recibió justo ese monto en esos días, es la cuenta de un mensajero
 // (muchos cobran a nombre de otra persona) y ninguno de sus cargos es gasto.
-function cargosUtiles(movs,dir,men,pagos){var porM={},rm={};(pagos||[]).forEach(function(p){var k=Math.round(p.m);(porM[k]=porM[k]||[]).push(String(p.f).slice(0,10));});
+function cargosUtiles(movs,dir,men,pagos,sueldos){var porM={},rm={};(pagos||[]).forEach(function(p){var k=Math.round(p.m);(porM[k]=porM[k]||[]).push(String(p.f).slice(0,10));});
   var socios=dir.filter(function(d){return d.tipo==='socio';}).map(function(d){return rutDe(d.patron);});
   movs.forEach(function(m){var r=rutDe(m.descripcion);if(!r||socios.indexOf(r)>=0)return;if((porM[Math.round(m.monto)]||[]).some(function(f){return dias(f,m.fecha)<=5;}))rm[r]=1;});
-  var M=men.map(function(x){return nombresDe(x.nombre||x);});var D=dir.filter(function(d){return d.activo!==false&&d.tipo!=='socio';}).map(function(d){return {p:NRM(d.patron),ex:d.modo==='exacta'};});
+  var M=men.map(function(x){return nombresDe(x.nombre||x);});var D=dir.filter(function(d){return d.activo!==false&&d.tipo!=='socio';}).map(function(d){return {p:NRM(d.patron),ex:d.modo==='exacta',t:d.tipo};});
   return movs.filter(function(m){var k=NRM(m.descripcion);if(socios.indexOf(rutDe(m.descripcion))>=0)return true;// la cuenta de Luis siempre se revisa
-    if(rm[rutDe(m.descripcion)])return false;if(D.some(function(d){return d.ex?d.p===k:k.indexOf(d.p)>=0;}))return false;return !esMensajero(m.descripcion,M);});}
+    if(rm[rutDe(m.descripcion)])return false;var q=NRM(aQuien(m.descripcion));
+    // la cartola corta los nombres largos
+    var dd=D.find(function(d){return d.ex?d.p===k:k.indexOf(d.p)>=0||(q.length>=9&&d.p.indexOf(q)===0);});
+    if(dd&&dd.t==='trabajador'&&sueldos&&sueldos.length)return sueldos.indexOf(Math.round(m.monto))<0;// el sueldo va en gastos fijos; el resto se revisa
+    if(dd)return false;return !esMensajero(m.descripcion,M);});}
 // Calza gastos sin enlazar con cargos libres. Solo cuando no hay duda: misma cantidad de gastos y de cargos de ese monto.
 function casar(gastos,cargos){var libres=cargos.slice(),pares=[];
   var sirve=function(g,c){var mc=c.fecha.slice(0,7);if(COBROS.indexOf(g.categoria)>=0)return c.fecha>=g.mes_cuenta+'-01'&&c.fecha<=finMes(mover(g.mes_cuenta,1));
@@ -120,11 +131,12 @@ function casar(gastos,cargos){var libres=cargos.slice(),pares=[];
   pend.forEach(function(g){delete g._ok;});
   return {pares:pares,libres:libres};}
 var SEGURO=/\b(ANTHROPIC|OPENAI|GOOGLE|SUPABASE|CAPCUT|RESEND|CLOUDFLARE|COPEC|SHELL|ARAMCO)\b/;
-function agrupar(libres,reglas,ignor){var R={};reglas.forEach(function(r){R[r.patron]=r;});var g={},ocultos=0;
-  libres.forEach(function(m){if(ignor[m.id]){ocultos++;return;}var p=patronDe(m.descripcion),r=R[p];if(r&&(r.decision==='no'||r.decision==='mensajero')){ocultos++;return;}
+function agrupar(libres,reglas,ignor){var R={};reglas.forEach(function(r){R[r.patron]=r;});var g={},ocultos=0,mot={};
+  var ocultar=function(k,m){ocultos++;var x=mot[k]=mot[k]||{k:k,n:0,tot:0,movs:[]};x.n++;x.tot+=+m.monto;x.movs.push(m);};
+  libres.forEach(function(m){if(ignor[m.id]){ocultar(ignor[m.id].motivo||'',m);return;}var p=patronDe(m.descripcion),r=R[p];if(r&&(r.decision==='no'||r.decision==='mensajero')){ocultar(r.decision==='mensajero'?'mensajero':r.motivo||'',m);return;}
     var x=g[p]=g[p]||{p:p,desc:bonito(m.descripcion),movs:[],tot:0,sug:null,cat:null};x.movs.push(m);x.tot+=+m.monto;
     if(r){x.sug=r.decision;x.cat=r.categoria;x.regla=true;}else if(SEGURO.test(p)){x.sug='empresa';x.cat=categoria(x.desc);x.regla=true;}});
-  return {lista:Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return (b.regla?1:0)-(a.regla?1:0)||b.tot-a.tot;}),ocultos:ocultos};}
+  return {lista:Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return (b.regla?1:0)-(a.regla?1:0)||b.tot-a.tot;}),ocultos:ocultos,mot:mot};}
 // ───────── chat: de quién es cada pantallazo ─────────
 var CAT_MEN='Adelanto a mensajero';
 // nombre de mensajero igual que en el Archivo de Pago (con tildes y ñ)
@@ -141,13 +153,17 @@ function mensajeroDe(cap,ctx){var R=ctx.reglas||[];var ps=patronesCap(cap);var r
   if(!cap.destino)return null;
   var l=ctx.men.filter(function(n){return compartidos(cap.destino,n)>=2;});if(l.length===1)return l[0];
   var t=Object.keys(ctx.tit).filter(function(r){return compartidos(cap.destino,ctx.tit[r].nombre)>=2;});return t.length===1?ctx.tit[t[0]].men:null;}
-function patronesCap(cap){var a=[];if(cap.rut)a.push('RUT '+cap.rut);if(cap.destino)a.push('NOM '+limpioN(cap.destino));return a;}
+function patronesCap(cap){var a=[];if(cap.rut&&!VARIAS[cap.rut])a.push('RUT '+cap.rut);if(cap.destino)a.push('NOM '+limpioN(cap.destino));return a;}
 // "adelanto a yosbel", "empresa enchufes", "mío", "sueldo"…
 function interpretar(t,men){var o=String(t||'').replace(/\s+/g,' ').trim(),n=nrm(o);var r={tipo:null,cat:null,men:null,adel:/\badelantos?\b/.test(n),reemb:/de mi bolsillo|lo pague yo|yo lo pague|pagar(le)? a luis/.test(n),desc:''};if(!n)return r;
   if(/\bempresa\b/.test(n))r.tipo='empresa';
   else if(/\b(mio|mia|mios|personal|para mi)\b|\badelanto (mio|luis|a luis|de luis|para mi)\b/.test(n))r.tipo='socio';
   else if(/^(es |fue )?(mi )?sueldo( mio| luis| de \w+)?$/.test(n)){r.tipo='socio';r.cat='Sueldo Luis';}
   else if(/^(es |fue )?(mi )?ganancia( mia| luis| de \w+)?$/.test(n)){r.tipo='socio';r.cat='Ganancia Luis';}
+  if(!r.tipo&&/\bpastelitos?\b/.test(n))r.motivo='pastelitos';
+  else if(!r.tipo&&!r.adel&&/\b(hiram|liz)\b/.test(n))r.motivo='operadores';
+  else if(!r.tipo&&/\b(desconte|descontado|descontada)\b/.test(n))r.motivo='descontado';
+  if(r.motivo){r.desc=cap(o);return r;}
   if(!r.tipo||r.adel){var tk=nombresDe(o);var l=men.filter(function(m){return compartidos(o,m)>=2;});
     if(!l.length&&r.adel)l=men.filter(function(m){return nombresDe(m).some(function(x){return x.length>=4&&x!=='LUIS'&&tk.indexOf(x)>=0;});});
     if(l.length===1&&(r.adel||n.split(' ').length<=5)&&r.tipo!=='empresa'){r.men=l[0];r.tipo='mensajero';}else if(l.length>1&&r.adel)r.varios=l;}
@@ -176,6 +192,7 @@ function resolver(cap,int,ctx){var it={monto:cap.monto,fecha:cap.fecha||ctx.hoy,
   if(cap.seguro===false)it.aviso='Revisa el monto: la imagen no se lee bien.';
     it.personal=/DI LELLO/.test(NRM(cap.origen));
   var esLuis=/DI LELLO/.test(NRM(cap.destino));var m=int.men||(esLuis?null:mensajeroDe(cap,ctx));it.men=m;it.luis=esLuis;
+  if(int.motivo){it.estado='neutro';it.motivo=int.motivo;it.desc=int.desc;return it;}
   var ig=buscarIgual({monto:cap.monto,fecha:it.fecha,operacion:cap.operacion,destino:cap.destino,men:m},ctx.gastos);if(ig){it.estado='repetido';it.igual=ig.id;return it;}
   if(m&&int.tipo!=='empresa'&&int.tipo!=='socio'){var pg=ctx.pagos.some(function(p){return p.men&&nomArch(p.men)===m&&Math.round(p.m)===cap.monto&&dias(p.f,it.fecha)<=7;});if(pg&&!int.adel){it.estado='pago';return it;}}
   var firme=cap.seguro!==false&&cap.estado!=='pendiente';
@@ -187,7 +204,7 @@ function resolver(cap,int,ctx){var it={monto:cap.monto,fecha:cap.fecha||ctx.hoy,
   var ps=patronesCap(cap),reg=(ctx.reglas||[]).find(function(x){return ps.indexOf(x.patron)>=0&&(x.decision==='empresa'||x.decision==='socio');});
   if(reg){it.sug=reg.decision;it.cat=reg.categoria;it.recuerdo=true;return it;}
   return it;}
-window.__gastosMotor={titulares:titulares,interpretar:interpretar,resolver:resolver,semanaAdelanto:semanaAdelanto,leerLinea:leerLinea,leerNotas:leerNotas,marcarRepetidas:marcarRepetidas,cargosUtiles:cargosUtiles,casar:casar,agrupar:agrupar,categoria:categoria,patronDe:patronDe,bonito:bonito,COBROS:COBROS};
+window.__gastosMotor={titulares:titulares,interpretar:interpretar,resolver:resolver,semanaAdelanto:semanaAdelanto,leerLinea:leerLinea,leerNotas:leerNotas,marcarRepetidas:marcarRepetidas,cargosUtiles:cargosUtiles,casar:casar,agrupar:agrupar,categoria:categoria,patronDe:patronDe,bonito:bonito,COBROS:COBROS,varias:function(o){VARIAS=o;}};
 // ───────── pantalla ─────────
 var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useMemo=React.useMemo,useRef=React.useRef;
 var TXT='#2b2e20',SUAVE='#74776a',VERDE='#2e7d4f',ROJO='#b03030',AMB='#96650f';
@@ -293,7 +310,7 @@ function ChatGastos(p){
     var pend=u.items.map(function(x,i){return i;}).filter(function(i){return u.items[i].estado==='pregunta';}),hechos=u.items.map(function(x,i){return i;}).filter(function(i){return u.items[i].estado==='anotado';});
     if(/^(borra|elimina|quita|deshaz|cancela)/.test(n)){var q=hechos.slice(-1)[0];if(q==null){await decir('sistema','No hay nada anotado que borrar en lo último.');return;}await quitar(u.id,q,'quitado');await decir('sistema','Listo, lo quité.');return;}
     if(pend.length){var hizo=0;for(var k=0;k<pend.length;k++){var it=u.items[pend[k]];if(int.desc)await ponerItem(u.id,pend[k],{desc:int.desc});var men=int.men||it.men;
-        if(int.tipo==='mensajero'||(int.tipo==='adelanto'&&men)){await anotar(u.id,pend[k],{tipo:'mensajero',men:men});hizo++;}else if(int.tipo&&int.tipo!=='adelanto'){await anotar(u.id,pend[k],{tipo:int.tipo,cat:int.cat});hizo++;}else if(int.varios)await ponerItem(u.id,pend[k],{opciones:int.varios});}
+        if(int.motivo){await ponerItem(u.id,pend[k],{estado:'neutro',motivo:int.motivo});hizo++;}else if(int.tipo==='mensajero'||(int.tipo==='adelanto'&&men)){await anotar(u.id,pend[k],{tipo:'mensajero',men:men});hizo++;}else if(int.tipo&&int.tipo!=='adelanto'){await anotar(u.id,pend[k],{tipo:int.tipo,cat:int.cat});hizo++;}else if(int.varios)await ponerItem(u.id,pend[k],{opciones:int.varios});}
       if(!hizo)await decir('sistema',int.desc?'Anotado el detalle. ¿Es de la empresa o tuyo?':'¿Es de la empresa o tuyo?');return;}
     if(hechos.length&&(int.tipo||int.desc)){var h1=hechos.slice(-1)[0],i1=u.items[h1];
       if(int.tipo&&int.tipo!=='adelanto'&&(int.tipo!==i1.tipo||int.men||int.cat)){await quitar(u.id,h1);if(int.desc)await ponerItem(u.id,h1,{desc:int.desc});await anotar(u.id,h1,{tipo:int.tipo,men:int.men,cat:int.cat,forzar:!i1.personal});await decir('sistema','Corregido.');}
@@ -316,10 +333,11 @@ function ChatGastos(p){
         h('div',{className:'mc-ac'},ops.map(function(o){return B(nomM(o),'oro',K({tipo:'mensajero',men:o}),o);}),it.men?B('Adelanto a '+nomM(it.men),it.sug==='mensajero'?'oro':'',K({tipo:'mensajero',men:it.men})):null,
           it.men?B('Es su pago semanal','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pago'});});}):null,
           B('Empresa',it.sug==='empresa'?'osc':'',K({tipo:'empresa',cat:it.sug==='empresa'?it.cat:null})),B(it.luis?'Adelanto mío':'Mío',it.sug==='socio'?'oro':'',K({tipo:'socio',cat:it.cat})),
-          h('select',{key:'o',className:'mg-b mini',value:'',disabled:!!busy,'aria-label':'Otra opción',style:{flex:'1 1 64px',maxWidth:110},onChange:function(e){var v=e.target.value;if(!v)return;if(v==='no')hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'quitado'});});else if(v.indexOf('M:')===0)K({tipo:'mensajero',men:v.slice(2)})();else K({tipo:'socio',cat:v})();}},h('option',{value:''},'Otro'),h('option',{value:'Sueldo Luis'},'Mi sueldo'),h('option',{value:'Ganancia Luis'},'Mi ganancia'),h('option',{value:'Retiro de IVA'},'Retiro de IVA'),h('option',{value:'no'},'No anotar'),h('optgroup',{label:'Adelanto a mensajero'},ctx.men.map(function(n){return h('option',{key:n,value:'M:'+n},nomM(n));})))));}
+          h('select',{key:'o',className:'mg-b mini',value:'',disabled:!!busy,'aria-label':'Otra opción',style:{flex:'1 1 64px',maxWidth:110},onChange:function(e){var v=e.target.value;if(!v)return;if(v==='no')hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'quitado'});});else if(v.indexOf('no:')===0)hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'neutro',motivo:v.slice(3)});});else if(v.indexOf('M:')===0)K({tipo:'mensajero',men:v.slice(2)})();else K({tipo:'socio',cat:v})();}},h('option',{value:''},'Otro'),h('option',{value:'Sueldo Luis'},'Mi sueldo'),h('option',{value:'Ganancia Luis'},'Mi ganancia'),h('option',{value:'Retiro de IVA'},'Retiro de IVA'),h('option',{value:'no'},'No anotar'),h('optgroup',{label:'No es gasto porque…'},MOTIVOS.map(function(q){return h('option',{key:q[0],value:'no:'+q[0]},q[1]);})),h('optgroup',{label:'Adelanto a mensajero'},ctx.men.map(function(n){return h('option',{key:n,value:'M:'+n},nomM(n));})))));}
     else if(it.estado==='repetido')cu=h(React.Fragment,null,h('div',{className:'mc-av',style:{marginTop:6}},ig?'Ya lo tienes anotado: «'+(ig.descripcion||nomCat(ig.categoria))+'» del '+dm(ig.fecha)+'.':'Ya estaba anotado.'),h('div',{className:'mc-ac'},ig&&it.img?B('Es ese: guardar la foto ahí','oro',function(){hacer(m.id,i,async function(){var r=await db.from('gastos_empresa').update({comprobantes:(ig.comprobantes||[]).concat([it.img]),updated_at:new Date().toISOString()}).eq('id',ig.id);if(r.error)throw r.error;await ponerItem(m.id,i,{estado:'info',bien:true,aviso:'Foto agregada a «'+(ig.descripcion||nomCat(ig.categoria))+'».'});});}):null,B('Es otro gasto','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta',igual:null});});})));
     else if(it.estado==='pago')cu=h(React.Fragment,null,h('div',{style:{marginTop:6,fontSize:13.5}},'Es el pago semanal de '+nomM(it.men)+'. Ya está en el Archivo de Pago, no lo anoto como gasto.'),h('div',{className:'mc-ac'},B('No, es otra cosa','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta'});});})));
     else if(it.estado==='personal')cu=h(React.Fragment,null,h('div',{style:{marginTop:6,fontSize:13.5}},'Salió de tu cuenta personal, no de la empresa. Si es tuyo, no es un adelanto: no lo anoté.'),h('div',{className:'mc-ac'},B('Era plata de la empresa','',K({tipo:'socio',cat:it.cat,forzar:true})),B('Es gasto de la empresa','',K({tipo:'empresa'}))));
+    else if(it.estado==='neutro')cu=h(React.Fragment,null,h('div',{className:'mc-ok',style:{marginTop:6}},'No es gasto. '+nomMotivo(it.motivo)+'.'),h('div',{className:'mg-sub'},it.mov?'Ya quedó marcado en la cartola.':'Cuando subas la cartola, ese cargo se marca solo.'),h('div',{className:'mc-ac'},B('No, es otra cosa','',function(){hacer(m.id,i,async function(){if(it.mov){var r=await db.from('gastos_ignorados').delete().eq('movimiento_id',it.mov);if(r.error)throw r.error;}await ponerItem(m.id,i,{estado:'pregunta',motivo:null,mov:null});});})));
     else if(it.estado==='quitado')cu=h(React.Fragment,null,h('div',{className:'mg-sub',style:{marginTop:6}},'Sin anotar.'),h('div',{className:'mc-ac'},B('Anotarlo','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta'});});})));
     return h('div',{key:i,className:'mc-it'},cab,cu);}
   return h('div',{className:'mg-card mc'},h('style',null,cssChat),
@@ -354,14 +372,20 @@ function MisGastos(p){
         db.from('cuentas_contraparte').select('patron,modo,tipo,activo'),db.from('mensajeros').select('nombre'),
         todo(function(){return db.from('pagos_publicados').select('semana,mensajero,total').gt('total',0).order('semana').order('mensajero');}),
         todo(function(){return db.from('pagos_excel_semana').select('semana_inicio,mensajero,total_pagar').gt('total_pagar',0).order('semana_inicio').order('mensajero');}),
-        db.from('gastos_reglas').select('*'),db.from('gastos_ignorados').select('movimiento_id'),db.from('cierre_mes').select('mes,fijos').order('mes'),db.from('archivo_pago_semana').select('semana,datos,resumen').gte('semana',masD(hoy,-45)),db.from('mensajeros').select('nombre').eq('activo',true).order('nombre')]);
-      [2,3,6,7,8,9,10].forEach(function(i){if(r[i].error)throw r[i].error;});
+        db.from('gastos_reglas').select('*'),db.from('gastos_ignorados').select('movimiento_id,motivo'),db.from('cierre_mes').select('mes,fijos').order('mes'),db.from('archivo_pago_semana').select('semana,datos,resumen').gte('semana',masD(hoy,-45)),db.from('mensajeros').select('nombre').eq('activo',true).order('nombre'),db.from('gastos_chat').select('id,items').contains('items',JSON.stringify([{estado:'neutro'}]))]);
+      [2,3,6,7,8,9,10,11].forEach(function(i){if(r[i].error)throw r[i].error;});
       var mas10=function(s){var d=new Date(String(s).slice(0,10)+'T12:00:00');d.setDate(d.getDate()+10);return d.toLocaleDateString('en-CA');};
       var pagos=r[4].map(function(x){return {f:mas10(x.semana),m:x.total,men:nomArch(x.mensajero)};}).concat(r[5].map(function(x){return {f:mas10(x.semana_inicio),m:x.total_pagar,men:nomArch(x.mensajero)};}));
-      var ign={};(r[7].data||[]).forEach(function(x){ign[x.movimiento_id]=1;});
+      var ign={};(r[7].data||[]).forEach(function(x){ign[x.movimiento_id]={motivo:x.motivo};});
       var usados={};r[0].forEach(function(g){if(g.movimiento_id)usados[g.movimiento_id]=1;});
-      var utiles=cargosUtiles(r[1],r[2].data||[],r[3].data||[],pagos).filter(function(m){return !usados[m.id];});
+      // RUT con más de una cuenta: los de Luis y los trabajadores del directorio
+      var vr={};(r[2].data||[]).forEach(function(d){if(d.tipo!=='trabajador'&&d.tipo!=='socio')return;var q=NRM(d.patron).replace(/^.*TRANSF\.? A /,'');r[1].forEach(function(m){var w=NRM(aQuien(m.descripcion)),z=rutDe(m.descripcion);if(z&&(w.indexOf(q)>=0||(w.length>=9&&q.indexOf(w)===0)))vr[z]=1;});});VARIAS=vr;
+      var sue=[];(r[8].data||[]).forEach(function(c){(c.fijos||[]).forEach(function(f){if(/sueldo/i.test(f.concepto||'')&&+f.monto)sue.push(Math.round(+f.monto));});});
+      var utiles=cargosUtiles(r[1],r[2].data||[],r[3].data||[],pagos,sue).filter(function(m){return !usados[m.id];});
       var c=casar(r[0].filter(function(g){return !intentados.current[g.id];}),utiles.filter(function(m){return !ign[m.id];}));
+      // lo que en el chat quedó como "no es gasto" se marca solo cuando el cargo llega en la cartola
+      var nu=[];(r[11].data||[]).forEach(function(ms){(ms.items||[]).forEach(function(it,k){if(it.estado!=='neutro'||it.mov)return;var cs=c.libres.filter(function(m){return Math.round(m.monto)===it.monto&&dias(m.fecha,it.fecha)<=4&&!nu.some(function(z){return z.m.id===m.id;});});if(cs.length===1&&!intentados.current['m'+cs[0].id]){intentados.current['m'+cs[0].id]=1;nu.push({m:cs[0],it:it,ms:ms,k:k});}});});
+      if(nu.length){for(var a=0;a<nu.length;a++){var z=nu[a];var e1=await db.from('gastos_ignorados').upsert({movimiento_id:z.m.id,motivo:z.it.motivo||'otro'});if(e1.error)throw e1.error;z.ms.items[z.k]=Object.assign({},z.it,{mov:z.m.id});await db.from('gastos_chat').update({items:z.ms.items}).eq('id',z.ms.id);}return cargar();}
       if(c.pares.length){for(var i=0;i<c.pares.length;i++){var g=c.pares[i][0],m=c.pares[i][1];intentados.current[g.id]=1;await enlazar(g,m);}return cargar();}
       if(vivo.current){setErr('');var sem={},pagosC=pagos.slice();(r[9].data||[]).forEach(function(x){sem[x.semana]=x;(((x.resumen||{}).filas)||[]).forEach(function(f){if(f.total>0&&f.m)pagosC.push({f:mas10(x.semana),m:f.total,men:nomArch(f.m)});});});
         var tit=titulares(r[1],pagos);(r[2].data||[]).forEach(function(d){if(d.tipo==='trabajador'||d.tipo==='socio'){r[1].forEach(function(m){if(NRM(m.descripcion).indexOf(NRM(d.patron))>=0)delete tit[rutDe(m.descripcion)];});}});
@@ -386,20 +410,25 @@ function MisGastos(p){
   var debe=L.filter(function(g){return g.por_reembolsar&&!g.reembolsado_at;});
   var porAnotar=useMemo(function(){if(!D)return {lista:[],ocultos:0,n:0,tot:0};var ms=D.utiles.filter(function(m){return m.fecha.slice(0,7)===mes;});
     var luis=[],resto=[];ms.forEach(function(m){(/DI LELLO/.test(NRM(m.descripcion))?luis:resto).push(m);});
-    var a=agrupar(resto,D.reglas,D.ign);var ll=luis.filter(function(m){return !D.ign[m.id];}).map(function(m){return {p:'mov'+m.id,desc:'Transferencia a tu cuenta',movs:[m],tot:+m.monto,luis:true};});
-    a.ocultos+=luis.length-ll.length;var reg=a.lista.filter(function(x){return x.regla;}),nor=a.lista.filter(function(x){return !x.regla;});
+    var a=agrupar(resto,D.reglas,D.ign);
+    luis.forEach(function(m){var g=D.ign[m.id];if(g){var k=g.motivo||'',x=a.mot[k]=a.mot[k]||{k:k,n:0,tot:0,movs:[]};x.n++;x.tot+=+m.monto;x.movs.push(m);a.ocultos++;}});
+    // nombre con el que el banco escribe la cuenta de siempre; si sale distinto, es otra cuenta del mismo titular
+    var vz={};D.movs.forEach(function(m){if(/DI LELLO/.test(NRM(m.descripcion))){var w=NRM(aQuien(m.descripcion)).split(' ')[0];vz[w]=(vz[w]||0)+1;}});var hab=Object.keys(vz).sort(function(x,y){return vz[y]-vz[x];})[0];
+    var ll=luis.filter(function(m){return !D.ign[m.id];}).map(function(m){var w=NRM(aQuien(m.descripcion)).split(' ')[0];return {p:'mov'+m.id,desc:w===hab?'Transferencia a tu cuenta':'Transferencia a tu nombre, quizás otra cuenta',nota:w===hab?null:'El banco la escribe «'+aQuien(m.descripcion)+'», distinto a las demás.',movs:[m],tot:+m.monto,luis:true};});var reg=a.lista.filter(function(x){return x.regla;}),nor=a.lista.filter(function(x){return !x.regla;});
     a.lista=ll.concat(nor);a.reg=reg;a.n=a.lista.length;a.tot=a.lista.concat(reg).reduce(function(s,x){return s+x.tot;},0);
     // un cargo del mismo monto que algo ya anotado sin banco: ofrecer enlazarlo en vez de anotarlo dos veces
     var sinB=L.filter(function(g){return !g.movimiento_id&&!g.por_reembolsar&&!g.no_enlazar&&g.mes_cuenta===mes;});
-    a.lista.forEach(function(x){if(x.movs.length===1)x.igual=sinB.filter(function(g){return Math.abs(g.monto-x.tot)<=10;}).slice(0,2);});return a;},[D,mes]);
+    a.lista.forEach(function(x){if(x.movs.length===1)x.igual=sinB.filter(function(g){return Math.abs(g.monto-x.tot)<=10;}).slice(0,2);
+      // el mismo monto exacto descontado a un mensajero en el Archivo de Pago: la empresa ya lo recuperó
+      if(x.movs.length===1&&x.tot%1000!==0)Object.keys(D.semanas).forEach(function(k){var F=((D.semanas[k]||{}).datos||{}).filas||{};Object.keys(F).forEach(function(n){if(Math.round(+F[n].descuento||0)===Math.round(x.tot))x.desc1={men:n,s:k};});});});return a;},[D,mes]);
   var hayBanco=D?D.movs.reduce(function(a,m){return m.fecha>a?m.fecha:a;},''):'';
   var meses=useMemo(function(){var o={};L.forEach(function(g){var k=g.mes_cuenta,x=o[k]=o[k]||{m:k,e:0,a:0,s:0,g:0,o:0};var v=+g.monto||0;if(g.imputacion!=='socio'){if(g.categoria!=='Adelanto a mensajero')x.e+=v;}else if(!esCobro(g))x.a+=v;else if(g.categoria==='Sueldo Luis')x.s+=v;else if(g.categoria==='Ganancia Luis')x.g+=v;else x.o+=v;});
     return Object.keys(o).sort().reverse().map(function(k){return o[k];});},[D]);
 
-  async function decidir(gr,tipo,cat){setBusy(true);var ids=[],previa=(D.reglas||[]).find(function(r){return r.patron===gr.p;})||null,tocoRegla=false;try{
+  async function decidir(gr,tipo,cat,mot){setBusy(true);var regla=/^RUT /.test(gr.p)&&MOT_REGLA.indexOf(mot)>=0;var ids=[],previa=(D.reglas||[]).find(function(r){return r.patron===gr.p;})||null,tocoRegla=false;try{
       if(tipo==='no'){
-        if(/^RUT /.test(gr.p)){var q=await db.from('gastos_reglas').upsert({patron:gr.p,decision:'no',veces:1,updated_at:new Date().toISOString()});if(q.error)throw q.error;tocoRegla=true;}
-        else{var q2=await db.from('gastos_ignorados').upsert(gr.movs.map(function(m){return {movimiento_id:m.id};}));if(q2.error)throw q2.error;}
+        if(regla){var q=await db.from('gastos_reglas').upsert({patron:gr.p,decision:'no',motivo:mot,veces:1,updated_at:new Date().toISOString()});if(q.error)throw q.error;tocoRegla=true;}
+        else{var q2=await db.from('gastos_ignorados').upsert(gr.movs.map(function(m){return {movimiento_id:m.id,motivo:mot||'otro'};}));if(q2.error)throw q2.error;}
       }else{
         var c=cat||(tipo==='socio'?CAT_ADEL_LUIS:(gr.cat||categoria(gr.desc)));
         var r=await db.from('gastos_empresa').insert(gr.movs.map(function(m){return {fecha:m.fecha,mes_cuenta:mes,monto:+m.monto,imputacion:tipo,categoria:c,descripcion:gr.luis?(tipo==='socio'?nomCat(c):'Transferencia a tu cuenta'):gr.desc.replace(/^Transferencia a /,''),medio:/transf/i.test(m.descripcion)?'transferencia':'debito',tipo_doc:'comprobante',movimiento_id:m.id,origen:'cartola',comprobantes:[]};})).select('id,movimiento_id,imputacion,categoria,descripcion');
@@ -407,16 +436,16 @@ function MisGastos(p){
         for(var i=0;i<r.data.length;i++)await db.from('movimientos_banco').update({justificacion:justif(r.data[i]),conciliado:true}).eq('id',r.data[i].movimiento_id).is('justificacion',null);
         if(!gr.luis&&!OTRAS_CTAS.test(gr.p)){var q3=await db.from('gastos_reglas').upsert({patron:gr.p,decision:tipo,categoria:c,veces:((previa&&previa.veces)||0)+1,updated_at:new Date().toISOString()});if(q3.error)throw q3.error;tocoRegla=true;}
       }
-      setDes({t:tipo==='no'?gr.desc+': no se cuenta':$$(gr.tot)+' · '+gr.desc+' → '+(tipo==='socio'?nomCat(cat||CAT_ADEL_LUIS).toLowerCase()+' tuyo':'empresa'),f:async function(){
+      setDes({t:tipo==='no'?(mot==='despues'?'Guardado para después: ':'No es gasto: ')+$$(gr.tot)+' · '+gr.desc:$$(gr.tot)+' · '+gr.desc+' → '+(tipo==='socio'?nomCat(cat||CAT_ADEL_LUIS).toLowerCase()+' tuyo':'empresa'),f:async function(){
         if(ids.length){var a=await db.from('gastos_empresa').delete().in('id',ids);if(a.error)throw a.error;for(var k=0;k<gr.movs.length;k++)await soltarMov(gr.movs[k].id);}
         else await db.from('gastos_ignorados').delete().in('movimiento_id',gr.movs.map(function(m){return m.id;}));
         if(tocoRegla){if(previa)await db.from('gastos_reglas').upsert(previa);else await db.from('gastos_reglas').delete().eq('patron',gr.p);}}});
       await cargar();}catch(e){toast('No se pudo guardar: '+(e.message||e));await cargar();}setBusy(false);}
   async function anotarReconocidos(){setBusy(true);for(var i=0;i<porAnotar.reg.length;i++)await decidir(porAnotar.reg[i],porAnotar.reg[i].sug,porAnotar.reg[i].cat);setBusy(false);setDes(null);toast('Listo, quedaron anotados');}
   async function esEste(gr,g){setBusy(true);try{await enlazar(g,gr.movs[0]);await cargar();toast('Enlazado con el banco');}catch(e){toast('No se pudo enlazar: '+(e.message||e));}setBusy(false);}
-  async function mostrarOcultos(){if(!window.confirm('¿Volver a mostrar los cargos que marcaste como "No es gasto" este mes?'))return;setBusy(true);
-    var ms=D.utiles.filter(function(m){return m.fecha.slice(0,7)===mes;});var ids=ms.filter(function(m){return D.ign[m.id];}).map(function(m){return m.id;}),ps={};ms.forEach(function(m){ps[patronDe(m.descripcion)]=1;});var rs=D.reglas.filter(function(r){return r.decision==='no'&&ps[r.patron];}).map(function(r){return r.patron;});
-    if(ids.length)await db.from('gastos_ignorados').delete().in('movimiento_id',ids);if(rs.length)await db.from('gastos_reglas').delete().in('patron',rs);await cargar();setBusy(false);}
+  // vuelve a la lista lo marcado con una razón
+  async function volver(x){setBusy(true);try{var ids=x.movs.filter(function(m){return D.ign[m.id];}).map(function(m){return m.id;}),ps={};x.movs.forEach(function(m){if(!D.ign[m.id])ps[patronDe(m.descripcion)]=1;});
+    if(ids.length){var a=await db.from('gastos_ignorados').delete().in('movimiento_id',ids);if(a.error)throw a.error;}if(Object.keys(ps).length){var b=await db.from('gastos_reglas').delete().in('patron',Object.keys(ps));if(b.error)throw b.error;}await cargar();}catch(e){toast('No se pudo: '+(e.message||e));}setBusy(false);}
   async function reembolsado(){if(!window.confirm('¿La empresa ya te devolvió '+$$(suma(debe))+'?'))return;var r=await db.from('gastos_empresa').update({reembolsado_at:hoy}).in('id',debe.map(function(g){return g.id;}));if(r.error)toast(r.error.message);else toast('Anotado');cargar();}
 
   // ── notas pegadas ──
@@ -478,12 +507,16 @@ function MisGastos(p){
 
   var bancoEl=(porAnotar.n||porAnotar.reg&&porAnotar.reg.length||porAnotar.ocultos)?h('div',{className:'mg-card'},h('div',{className:'mg-t'},h('b',null,porAnotar.n+porAnotar.reg.length?'Salió del banco y no está anotado':'Todo lo del banco está anotado'),porAnotar.n+porAnotar.reg.length?h('span',null,$$(porAnotar.tot)+' · los pagos a mensajeros y sueldos ya están fuera'):null),
       porAnotar.reg.length?h('div',{className:'mg-g',style:{background:'#f6f3e6',borderRadius:14,padding:'12px 14px',border:'none',marginBottom:6}},h('div',null,h('b',null,'Los reconozco: '+$$(porAnotar.reg.reduce(function(s,x){return s+x.tot;},0))),h('div',{className:'mg-sub'},porAnotar.reg.map(function(x){return x.desc+' '+$$(x.tot)+(x.sug==='socio'?' (tuyo)':'');}).join(' · '))),h('div',{className:'mg-acc'},btn('Anotar todos','osc mini',anotarReconocidos))):null,
-      porAnotar.lista.slice(0,mas?999:8).map(function(x){return h('div',{key:x.p,className:'mg-g'},h('div',null,h('b',{style:{fontVariantNumeric:'tabular-nums'}},$$(x.tot)),' '+x.desc,h('div',{className:'mg-sub'},x.movs.length>1?x.movs.length+' cargos: '+x.movs.slice(0,6).map(function(m){return dm(m.fecha)+' '+$$(m.monto);}).join(' · ')+(x.movs.length>6?'…':''):dm(x.movs[0].fecha))),
-        h('div',{className:'mg-acc'},(x.igual||[]).map(function(g){return btn('Es «'+(g.descripcion||'').slice(0,24)+'»','mini',function(){esEste(x,g);},{key:g.id,style:{borderColor:VERDE,color:VERDE}});}),btn('Empresa','mini',function(){decidir(x,'empresa');}),btn(x.luis?'Adelanto':'Mío','mini',function(){decidir(x,'socio');}),
-          x.luis?btn('Sueldo','mini',function(){decidir(x,'socio','Sueldo Luis');}):btn('No es gasto','mini',function(){decidir(x,'no');},{style:{color:SUAVE}}),
-          x.luis?h('select',{className:'mg-b mini',value:'',disabled:busy,'aria-label':'Otra opción',style:{flex:'1 1 66px',maxWidth:120},onChange:function(e){var v=e.target.value;if(v)decidir(x,v==='no'?'no':'socio',v==='no'?null:v);}},[['','Otro'],['Ganancia Luis','Ganancia'],['Retiro de IVA','Retiro de IVA'],['Otro cobro Luis','Otro cobro'],['no','No es gasto']].map(function(o){return h('option',{key:o[0],value:o[0]},o[1]);})):null));}),
+      porAnotar.lista.slice(0,mas?999:8).map(function(x){return h('div',{key:x.p,className:'mg-g'},h('div',null,h('b',{style:{fontVariantNumeric:'tabular-nums'}},$$(x.tot)),' '+x.desc,h('div',{className:'mg-sub'},x.movs.length>1?x.movs.length+' cargos: '+x.movs.slice(0,6).map(function(m){return dm(m.fecha)+' '+$$(m.monto);}).join(' · ')+(x.movs.length>6?'…':''):dm(x.movs[0].fecha),x.nota?' · '+x.nota:'',x.desc1?' · Es igual al descuento de '+nomM(x.desc1.men)+' en la semana del '+dm(x.desc1.s)+'.':'')),
+        h('div',{className:'mg-acc'},(x.igual||[]).map(function(g){return btn('Es «'+(g.descripcion||'').slice(0,24)+'»','mini',function(){esEste(x,g);},{key:g.id,style:{borderColor:VERDE,color:VERDE}});}),x.desc1?btn('Se lo desconté a '+nomM(x.desc1.men),'mini',function(){decidir(x,'no',null,'descontado');},{style:{borderColor:VERDE,color:VERDE}}):null,
+          x.luis?btn('Adelanto','mini',function(){decidir(x,'socio');}):btn('Empresa','mini',function(){decidir(x,'empresa');}),x.luis?btn('Sueldo','mini',function(){decidir(x,'socio','Sueldo Luis');}):btn('Mío','mini',function(){decidir(x,'socio');}),
+          btn('Después','mini',function(){decidir(x,'no',null,'despues');}),
+          h('select',{key:'o',className:'mg-b mini',value:'',disabled:busy,'aria-label':x.luis?'Otra opción':'No es gasto, elige la razón',style:x.luis?{flex:'0 1 82px',width:82,color:SUAVE}:{flex:'1 1 84px',maxWidth:132,color:SUAVE},onChange:function(e){var v=e.target.value;if(!v)return;if(v.indexOf('no:')===0)decidir(x,'no',null,v.slice(3));else if(v==='empresa')decidir(x,'empresa');else decidir(x,'socio',v);}},
+            h('option',{value:''},x.luis?'Otro':'No es gasto'),x.luis?[h('option',{key:1,value:'empresa'},'Gasto de la empresa'),h('option',{key:2,value:'Ganancia Luis'},'Ganancia'),h('option',{key:3,value:'Retiro de IVA'},'Retiro de IVA'),h('option',{key:4,value:'Otro cobro Luis'},'Otro cobro')]:null,
+            h('optgroup',{label:'No es gasto porque…'},MOTIVOS.map(function(m){return h('option',{key:m[0],value:'no:'+m[0]},m[1]);})))));}),
       porAnotar.lista.length>8?h('button',{type:'button',className:'mg-link',onClick:function(){setMas(!mas);}},mas?'Ver menos':'Ver los '+(porAnotar.lista.length-8)+' que faltan'):null,
-      porAnotar.ocultos?h('div',{className:'mg-sub',style:{marginTop:6}},porAnotar.ocultos+' marcado(s) como "No es gasto". ',h('button',{type:'button',className:'mg-link',style:{fontSize:12,padding:0},onClick:mostrarOcultos},'Volver a mostrar')):null,
+      porAnotar.ocultos?h('div',{style:{marginTop:12,padding:'10px 14px',borderRadius:14,background:'#f6f3e6'}},h('div',{style:{fontWeight:800,fontSize:13.5,marginBottom:2}},'No cuentan como gasto'),
+        Object.keys(porAnotar.mot).sort(function(a,b){return (b==='despues')-(a==='despues')||porAnotar.mot[b].tot-porAnotar.mot[a].tot;}).map(function(k){var x=porAnotar.mot[k];return h('div',{key:k,style:{display:'flex',gap:10,alignItems:'baseline',justifyContent:'space-between',fontSize:13,padding:'5px 0'}},h('span',{style:k==='despues'?{color:AMB,fontWeight:800}:null},k==='despues'?'Por aclarar después':nomMotivo(k),h('span',{className:'mg-sub'},' · '+x.n+(x.n===1?' cargo':' cargos'))),h('span',{style:{whiteSpace:'nowrap'}},h('b',{style:{fontVariantNumeric:'tabular-nums'}},$$(x.tot)),' ',h('button',{type:'button',className:'mg-link',disabled:busy,style:{fontSize:12.5,padding:'4px 0 4px 8px'},onClick:function(){volver(x);}},'Revisar')));})):null,
       hayBanco?h('div',{className:'mg-sub',style:{marginTop:8}},'Cartola cargada hasta el '+dm(hayBanco)+'.'):null):
     h('div',{className:'mg-card'},h('div',{className:'mg-t',style:{margin:0}},h('b',null,'Banco'),h('span',null,'No hay cargos por revisar en '+nomMes(mes)+'. '+(hayBanco?'Cartola cargada hasta el '+dm(hayBanco)+'.':'')+' Se sube en Conciliación Bancaria.')));
 
