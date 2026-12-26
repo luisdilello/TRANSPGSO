@@ -190,7 +190,8 @@ function CierreTotal(p){
     var varBruto=vari.reduce(function(a,x){return a+(+x.monto||0);},0),varNeto=vari.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),varIva=varBruto-varNeto;
     // 26-12-2026: lo que se anota solo desde el correo o la cartola (Copec, autopistas, Anthropic) primero se cubre con el gasto fijo del mismo tipo; solo suma lo que se pase
     var fx=function(re){return fij.filter(function(x){return re.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);};
-    var cub=excl?[]:[['Combustible y autopistas',['Combustible','Peajes y TAG'],/combustible|bencina|autopista|peaje|\btag\b/i],['Sistema y aplicaciones',['Software y suscripciones'],/software|sistema|\bti\b/i]].map(function(q){var t=gEmp.filter(function(x){return x.origen==='correo'&&q[1].indexOf(x.categoria)>=0;}).reduce(function(a,x){return a+(+x.monto||0);},0),f=fx(q[2]);return {n:q[0],real:t,fijo:f,cub:Math.min(t,f)};}).filter(function(q){return q.cub>0;});
+    var soloG=function(x){return x.origen==='correo'||(x.origen==='chat'&&x.tipo_doc==='factura');};
+    var cub=excl?[]:[['Combustible y autopistas',['Combustible','Peajes y TAG'],/combustible|bencina|autopista|peaje|\btag\b/i],['Sistema y aplicaciones',['Software y suscripciones'],/software|sistema|\bti\b/i]].map(function(q){var t=gEmp.filter(function(x){return soloG(x)&&q[1].indexOf(x.categoria)>=0;}).reduce(function(a,x){return a+(+x.monto||0);},0),f=fx(q[2]);return {n:q[0],real:t,fijo:f,cub:Math.min(t,f)};}).filter(function(q){return q.cub>0;});
     var cubTot=cub.reduce(function(a,q){return a+q.cub;},0);
     var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0)-cubTot,gIva=excl?0:gEmp.reduce(function(a,x){return a+(x.tipo_doc==='factura'&&x.iva!=null?+x.iva:ivaDe(+x.monto||0,x.tipo_doc==='factura'));},0),gNeto=gBruto-gIva;
     // estado de resultados
@@ -216,7 +217,7 @@ function CierreTotal(p){
     var cats={};gEmp.forEach(function(x){cats[x.categoria||'Sin categoría']=(cats[x.categoria||'Sin categoría']||0)+(+x.monto||0);});
     // ---------- LISTA DE CONTROL ----------
     var chk=[];var add=function(k,niv,tit,det){chk.push({k:k,niv:niv,tit:tit,det:det||''});};
-    var catsM={};gEmp.forEach(function(x){if(x.origen!=='correo')catsM[x.categoria]=(catsM[x.categoria]||0)+(+x.monto||0);});
+    var catsM={};gEmp.forEach(function(x){if(!soloG(x))catsM[x.categoria]=(catsM[x.categoria]||0)+(+x.monto||0);});
     var rep2=[['Software y suscripciones',/software|sistema|\bti\b/i],['Combustible',/combustible|bencina/i],['Peajes y TAG',/autopista|tag|estacionamiento/i],['Arriendo',/arriendo/i],['Servicios básicos',/servicios b/i],['Internet y telefonía',/tel[eé]fono|internet/i]].filter(function(r){return catsM[r[0]]&&fx(r[1]);});
     add('doble',rep2.length?'warn':'ok','Gastos sin repetir entre fijos y registrados',rep2.length?rep2.map(function(r){return r[0]+': '+$$(catsM[r[0]])+' registrados y '+$$(fx(r[1]))+' en Gastos fijos';}).join(' · ')+'. Si es el mismo gasto, baja el monto fijo para no contarlo dos veces.':'');
     if(cub.length)add('cubierto','ok','Copec, autopistas y Anthropic sin contarse dos veces',cub.map(function(q){return q.n+': '+$$(q.real)+' reales contra '+$$(q.fijo)+' en Gastos fijos'+(q.real>q.fijo?', se suma solo la diferencia de '+$$(q.real-q.fijo):', ya está cubierto');}).join(' · ')+'.');
