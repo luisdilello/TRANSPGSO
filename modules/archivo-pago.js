@@ -183,8 +183,8 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   var _ac=useState({}),adelChat=_ac[0],setAdelChat=_ac[1];
   function leerAdelChat(l){return db.rpc('archivo_adelantos',{p_semana:l}).then(function(r){if(r.error)throw r.error;var o={};(r.data||[]).forEach(function(x){var k=norm(x.mensajero);o[k]=(o[k]||0)+(+x.monto||0);});return o;});}
   var _rd=useState({disp:[],carg:[]}),rend=_rd[0],setRend=_rd[1]; // 24-12-2026: dinero de Por cobrar que el mensajero no ha rendido
-  var tGuardar=useRef(null),cargado=useRef(false);var _rc=useState(0),recarga=_rc[0],setRecarga=_rc[1];var cerrRef=useRef(false);var _cc=useState(false),confCerrar=_cc[0],setConfCerrar=_cc[1];
-  useEffect(function(){try{localStorage.setItem('archivo_pago_semana',lunes);}catch(e){}},[lunes]);
+  var tGuardar=useRef(null),cargado=useRef(false);var _rc=useState(0),recarga=_rc[0],setRecarga=_rc[1];var cerrRef=useRef(false);var _cc=useState(false),confCerrar=_cc[0],setConfCerrar=_cc[1];var _pa=useState(null),pagoAsk=_pa[0],setPagoAsk=_pa[1];var pagoTras=useRef(null);
+  useEffect(function(){try{localStorage.setItem('archivo_pago_semana',lunes);}catch(e){}setPagoAsk(null);pagoTras.current=null;},[lunes]);
   useEffect(function(){var vivo=true;cargado.current=false;if(pubRef)pubRef.current={};setBase(null);setGuardado('');
     Promise.all([
       rpcTodo('archivo_pago_base',{p_desde:sem.desde,p_hasta:sem.hasta}),
@@ -242,7 +242,10 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     return n;});}
   // Consumos (módulo Consumos): al marcar Pagado, lo pendiente de ese mensajero pasa a PAGADO con DESC. SEMANA = esta semana; al desmarcar, vuelve a PENDIENTE.
   function syncMultas(f,v){if(bloq())return;var ids=v?f.mulL.map(function(x){return x.id;}):multSis.filter(function(x){return norm(x.mensajero)===f.m&&x.descontado_semana===sem.desde;}).map(function(x){return x.id;});if(!ids.length)return;
-    db.rpc('archivo_marcar_multas',{p_ids:ids,p_semana:sem.desde,p_on:!!v}).then(function(r){if(r.error)toast('No se marcaron las multas: '+r.error.message);else setMultSis(function(l){return l.map(function(x){return ids.indexOf(x.id)>=0?Object.assign({},x,{descontado:!!v,descontado_semana:v?sem.desde:null}):x;});});});}
+marcarMultas(ids,v);}
+  function marcarMultas(ids,v){if(bloq()||!ids.length)return;var antes=multSis;var pon=function(d,w){setMultSis(function(l){return l.map(function(x){return ids.indexOf(x.id)>=0?Object.assign({},x,{descontado:d(x),descontado_semana:w(x)}):x;});});};
+    pon(function(){return !!v;},function(){return v?sem.desde:null;});
+    db.rpc('archivo_marcar_multas',{p_ids:ids,p_semana:sem.desde,p_on:!!v}).then(function(r){if(!r.error)return;toast('No se marcaron las multas: '+r.error.message+'. Desmarca y vuelve a marcar Pagado.');var O={};antes.forEach(function(x){O[x.id]=x;});pon(function(x){return (O[x.id]||x).descontado;},function(x){return (O[x.id]||x).descontado_semana;});});}
   // Detalle de pago en la app: se publica al marcar Pagado. Lo ve el mensajero si tiene "App" activo y no está en un equipo; si está en un equipo lo ve su jefe de ruta.
   function enEquipo(m){return equipos.some(function(j){return (j.equipo||[]).map(norm).indexOf(m)>=0;});}
   function verApp(m){var mm=fichaDe(m);return !!(mm&&mm.ver_detalle_pago)&&!enEquipo(m);}
@@ -267,6 +270,18 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   function syncConsumo(f,v){if(bloq())return;if(f.consManual)return;var L=consList.filter(function(x){return norm(x.mensajero_nombre)===f.m&&(v?(x.a_descuento&&x.estado==='pendiente'&&!x.desc_semana):x.desc_semana===sem.desde);});if(!L.length)return;
     var cam=v?{estado:'pagado',desc_semana:sem.desde}:{estado:'pendiente',desc_semana:null};
     db.from('consumos_mensajeros').update(cam).in('id',L.map(function(x){return x.id;})).then(function(r){if(r.error)toast('No se actualizaron los consumos: '+r.error.message);else setConsList(function(l){return l.map(function(x){return L.some(function(y){return y.id===x.id;})?Object.assign({},x,cam):x;});});});}
+  function marcarPago(f,v){if(bloq())return;cambiar(function(n){var x=fila(n,f.m);x.pagado=v?hoyCL():null;if(v)x.tarPag=f.tarifa;else delete x.tarPag;});syncConsumo(f,v);syncRetiros(f,v);syncRuleta(f,v);syncMultas(f,v);publicar(f,v);pagarRendir(f,v);if(v&&f.rendD.length)toast(f.m+' queda debiendo '+$$(sumaR(f.rendD))+' por rendir: no se descontó en este pago.');}
+  // 27-12-2026: con adelanto y Descuento en $0 se pregunta antes de marcar Pagado. Si ya se escribió un descuento (aunque sea parcial) no pregunta.
+  function descPosible(f){return Math.round(Math.min(f.adelanto,Math.max(0,f.total)));}
+  function pedirPago(f,v){if(bloq())return;if(v&&f.adelanto>0&&!f.descuento&&descPosible(f)>0){setPagoAsk(f.m);return;}marcarPago(f,v);}
+  function descontarYPagar(f){var d=descPosible(f);pagoTras.current={m:f.m,d:d};setPagoAsk(null);cambiar(function(n){fila(n,f.m).descuento=d;});}
+  function avisoPago(){var f=pagoAsk&&c.filas.find(function(x){return x.m===pagoAsk;});if(!f||f.pagado||BLOQ)return null;var d=descPosible(f),q=f.adelanto-d;var cerrar=function(){setPagoAsk(null);};
+    var ln=function(t,x,b){return h('div',{style:{display:'flex',justifyContent:'space-between',gap:12,padding:'7px 0',borderTop:'1px solid '+BD,fontWeight:b?900:600}},h('span',null,t),h('span',{style:{fontFamily:MONO}},x));};
+    return h('div',{onClick:cerrar,style:{position:'fixed',inset:0,background:'rgba(10,14,20,.55)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center',padding:16}},h('div',{role:'dialog','aria-label':'Adelanto sin descontar',onClick:function(e){e.stopPropagation();},style:{background:'#fff',color:TX,borderRadius:14,padding:18,width:'100%',maxWidth:400,boxSizing:'border-box',fontSize:13.5,boxShadow:'0 24px 60px -20px rgba(0,0,0,.6)'}},
+      h('div',{style:{fontWeight:900,fontSize:16,marginBottom:4}},'¿Le pagas sin descontar el adelanto?'),h('div',{style:{color:'#5b6876',marginBottom:10}},f.m+' tiene un adelanto pendiente y el Descuento está en $0.'),
+      ln('Adelanto pendiente',$$(f.adelanto)),ln('Pago si descuentas '+$$(d),$$(f.total-d),true),ln('Pago sin descontar',$$(f.total)),
+      h('div',{style:{color:'#5b6876',fontSize:12,margin:'8px 0 12px'}},(q>0?'Descontando ahora, quedan '+$$(q)+' para la semana siguiente. ':'')+'Si quieres cobrar otro monto, cancela y escríbelo en Descuento.'),
+      h('div',{style:{display:'flex',flexDirection:'column',gap:8}},h(Btn,{prim:true,onClick:function(){descontarYPagar(f);}},'Descontar '+$$(d)+' y pagar'),h(Btn,{onClick:function(){setPagoAsk(null);marcarPago(f,true);}},'Pagar sin descontar'),h(Btn,{onClick:cerrar},'Cancelar'))));}
   function fila(n,nombre){n.filas=n.filas||{};n.filas[nombre]=n.filas[nombre]||{};return n.filas[nombre];}
 
   // ── cálculo (igual a las fórmulas del Excel) ──
@@ -304,10 +319,12 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var rulPor={},rulL={};rulSis.forEach(function(g){var k=norm(g.mensajero);var m=+g.monto||0;if(!m)return;rulPor[k]=(rulPor[k]||0)+m;(rulL[k]=rulL[k]||[]).push(g);});
     var MD=D.multas||{};var mulRows=[],mulPor={},mulL={};
     // 16-12-2026: solo multas aprobadas por Luis con valor (las de Fernando sin aprobar vuelven al Banco).
-    multSis.filter(function(x){return (+x.monto||0)>0&&x.aprobado_por&&x.aprobado_por!=='Histórico';}).forEach(function(x){var k=norm(x.mensajero);var inc=x.descontado_semana===sem.desde?true:(MD[x.id]!=null?!!MD[x.id]:true);// 14-12-2026: toda multa aprobada sin descontar entra sola en la semana abierta (antes solo desde el 30-11)
+    multSis.filter(function(x){return (+x.monto||0)>0&&x.aprobado_por&&x.aprobado_por!=='Histórico';}).forEach(function(x){var k=norm(x.mensajero);var yaPag=!!(F[k]&&F[k].pagado);
+      // 27-12-2026: si al mensajero ya se le pagó esta semana, una multa aprobada después no toca ese pago: se descuenta en la semana siguiente.
+      var inc=x.descontado_semana===sem.desde?true:yaPag?false:(MD[x.id]!=null?!!MD[x.id]:true);// 14-12-2026: toda multa aprobada sin descontar entra sola en la semana abierta (antes solo desde el 30-11)
       var det=(x.reps||[]).map(function(r){return (r.codigo&&r.codigo!=='—'?r.codigo:'')+(r.comentario?(r.codigo?': ':'')+r.comentario:'')+(r.decision==='multa'&&r.decision_monto?' ($'+nf(r.decision_monto)+')':'');}).filter(Boolean);
       var cods=(x.reps||[]).filter(function(r){return r.decision==='multa';}).map(function(r){return {cod:r.codigo&&r.codigo!=='—'?r.codigo:'',com:r.comentario||'',monto:+r.decision_monto||0};});
-      var o={id:x.id,m:k,fecha:x.fecha,motivo:x.motivo||'',nota:x.nota||'',det:det,cods:cods,monto:+x.monto||0,inc:inc,manual:MD[x.id]!=null};mulRows.push(o);if(inc&&o.monto){mulPor[k]=(mulPor[k]||0)+o.monto;(mulL[k]=mulL[k]||[]).push(o);}});
+      var o={id:x.id,m:k,fecha:x.fecha,motivo:x.motivo||'',nota:x.nota||'',det:det,cods:cods,monto:+x.monto||0,inc:inc,pag:yaPag,manual:MD[x.id]!=null};mulRows.push(o);if(inc&&o.monto){mulPor[k]=(mulPor[k]||0)+o.monto;(mulL[k]=mulL[k]||[]).push(o);}});
     // 17-12-2026: lo que se marca en verde esta semana en la tabla de Siniestros pasa solo a la columna Siniestros
     // del mensajero (valor del siniestro). Si escribes un monto a mano en la columna, manda lo escrito.
     var sinSemPor={};sinSis.forEach(function(s){if(!enSemSin(s))return;var k=norm(s.mensajero);var v=+s.descontado_mensajero_valor||0;if(v){sinSemPor[k]=(sinSemPor[k]||0)+v;}});
@@ -349,6 +366,8 @@ function ArchivoPago(props){var toast=props.toast||function(){};
     var tm=setTimeout(function(){resRef.current=k;db.from('archivo_pago_semana').upsert({semana:sem.desde,resumen:r},{onConflict:'semana'}).then(function(x){if(x.error)console.warn('resumen cierre',x.error.message);});},2500);
     return function(){clearTimeout(tm);};},[calc]);
 
+  // Al elegir «Descontar y pagar», se marca Pagado recién cuando el descuento ya está en el cálculo (así el recibo sale con él).
+  useEffect(function(){var t=pagoTras.current;if(!t||!calc)return;var f=calc.filas.find(function(x){return x.m===t.m;});if(!f||f.descuento!==t.d)return;pagoTras.current=null;if(!f.pagado)marcarPago(f,true);},[calc]);
   // Si cambia algo de un mensajero ya pagado, su detalle publicado en la app se actualiza solo.
   var pubRef=useRef({});
   useEffect(function(){if(!calc||!cargado.current)return;var t=setTimeout(function(){calc.filas.forEach(function(f){if(!f.pagado)return;var k=f.m,sig=f.total+'|'+f.extra+'|'+f.consumo+'|'+f.siniestros+'|'+f.multas+'|'+f.descuento+'|'+f.adelanto+'|'+f.rendir;if(pubRef.current[k]===undefined){pubRef.current[k]=sig;return;}if(pubRef.current[k]!==sig){pubRef.current[k]=sig;publicar(f,true);}});},2500);return function(){clearTimeout(t);};},[calc]);
@@ -456,7 +475,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
 
   var cuerpo=null;
   if(hoja==='detalle')cuerpo=hojaDetalle();else if(hoja==='resumen')cuerpo=hojaResumen();else if(hoja==='base')cuerpo=hojaBase();else{var jn=hoja.slice(3);var j=equipos.find(function(x){return x.nombre===jn;});cuerpo=j?hojaEquipo(j):null;}
-  return h('div',{className:'ap-wrap',style:{padding:'4px 20px 30px'}},head,cuerpo,verCons?h(ConsumoSemana,{sem:sem,toast:toast,onClose:function(){setVerCons(false);}}):null);
+  return h('div',{className:'ap-wrap',style:{padding:'4px 20px 30px'}},head,cuerpo,avisoPago(),verCons?h(ConsumoSemana,{sem:sem,toast:toast,onClose:function(){setVerCons(false);}}):null);
 
   // ── DETALLE DE PAGO ──
   function hojaDetalle(){
@@ -478,7 +497,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
         var pn=prevN[f.m]||0;var dd=diasL.map(function(d){return ((c.porM[f.m]||{}).dias||{})[d]||0;});
         return h('tr',{key:f.m,className:'ap-row',style:{opacity:f.pagado?.72:1}},
           h('td',{style:Object.assign({},tdS,{fontWeight:800,position:'sticky',left:0,zIndex:1,width:NW,minWidth:NW,maxWidth:NW,boxSizing:'border-box',background:'#fff',overflow:'hidden'},MOV?{whiteSpace:'normal',fontSize:11,lineHeight:1.2,padding:'5px 6px'}:null)},h('div',{style:{display:'flex',alignItems:'center',gap:6}},h('span',{style:{display:'inline-flex',alignItems:MOV?'flex-start':'center',gap:MOV?3:6,flexDirection:MOV?'column':'row',minWidth:0,overflow:'hidden'}},f.m,f.sinTarifa?h('span',{style:{color:'#d64545',fontSize:10.5,fontWeight:900}},'SIN TARIFA'):null,f.tarManual&&f.tarifa>0&&fichaDe(f.m)&&tarFicha(f.m)!==f.tarifa&&!BLOQ?h('button',{type:'button',className:'ap-liq',style:{border:'1px solid #f0b429',background:'#fff8e6',color:'#8a5200',borderRadius:6,padding:'2px 7px',fontSize:10.5,fontWeight:800,letterSpacing:.4,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'},title:'Esta semana paga '+$$(f.tarifa)+', pero su tarifa fija es '+$$(tarFicha(f.m))+'. Clic para dejar '+$$(f.tarifa)+' como tarifa fija',onClick:function(){guardarFicha(f.m,f.tarifa);}},'FIJAR '+nf(f.tarifa)):null,h('button',{type:'button',className:'ap-liq',title:'Recibo de pago de '+f.m+' (Descargar PDF / Imprimir)',onClick:function(){reciboLiq(f.m);},style:{border:'1px solid '+BD,background:'#f6f8fa',borderRadius:7,padding:'2px 7px',fontSize:10,fontWeight:900,letterSpacing:.4,color:'#1f8f86',cursor:'pointer',fontFamily:'inherit'}},'DETALLE')),h('span',{style:{marginLeft:'auto',display:'flex',alignItems:'center',gap:MOV?6:10,flexShrink:0},title:'Pagado · App'},h('label',{style:{display:'flex',alignItems:'center',gap:4,cursor:'pointer',fontSize:10.5,minWidth:MOV?18:62,fontWeight:700,color:f.pagado?'#1f8f86':'#7a8899'}},
-            h('input',{type:'checkbox',checked:!!f.pagado,onChange:function(e){var v=e.target.checked;cambiar(function(n){var x=fila(n,f.m);x.pagado=v?hoyCL():null;if(v)x.tarPag=f.tarifa;else delete x.tarPag;});syncConsumo(f,v);syncRetiros(f,v);syncRuleta(f,v);syncMultas(f,v);publicar(f,v);pagarRendir(f,v);if(v&&f.rendD.length)toast(f.m+' queda debiendo '+$$(sumaR(f.rendD))+' por rendir: no se descontó en este pago.');}}),f.pagado?dm(f.pagado):'')),h('span',{title:enEquipo(f.m)?'Está en un equipo: su detalle lo ve el jefe de ruta':'El mensajero ve su detalle de pago en la app cuando marcas Pagado',style:{display:'flex',minWidth:22,justifyContent:'center'}},enEquipo(f.m)?h('span',{style:{fontSize:10.5,fontWeight:800,color:'#7a8899'}},'Jefe'):h('input',{type:'checkbox',checked:verApp(f.m),onChange:function(e){toggleApp(f,e.target.checked);}})))),
+            h('input',{type:'checkbox',checked:!!f.pagado,onChange:function(e){pedirPago(f,e.target.checked);}}),f.pagado?dm(f.pagado):'')),h('span',{title:enEquipo(f.m)?'Está en un equipo: su detalle lo ve el jefe de ruta':'El mensajero ve su detalle de pago en la app cuando marcas Pagado',style:{display:'flex',minWidth:22,justifyContent:'center'}},enEquipo(f.m)?h('span',{style:{fontSize:10.5,fontWeight:800,color:'#7a8899'}},'Jefe'):h('input',{type:'checkbox',checked:verApp(f.m),onChange:function(e){toggleApp(f,e.target.checked);}})))),
           h('td',{style:Object.assign({},tdN,{fontWeight:900,fontSize:13,background:'#e9f7f3',color:f.total<0?'#d64545':'#12352f',position:'sticky',left:NW,zIndex:1,boxShadow:'2px 0 0 '+ORO})},$$(f.total)),
           h('td',{style:tdN,title:pn?'Semana anterior: '+pn:''},nf(f.n),pn?h('span',{style:{fontSize:10,marginLeft:5,color:f.n>=pn?'#1f8f86':'#d64545',fontWeight:800}},(f.n>=pn?'+':'')+(f.n-pn)):null),
           h(Celda,{valor:f.tarifa,manual:f.tarManual,money:false,w:66,title:'Tarifa por envío de esta semana (la de su ficha es '+$$((c.M[f.m]||{}).tarifa||0)+')',onChange:function(v){cambiar(function(n){fila(n,f.m).tarifa=v;});if(v>0&&!tarFicha(f.m))guardarFicha(f.m,v);}}),
@@ -891,15 +910,15 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   // ── MULTAS: incidencias que terminaron en multa (Banco de incidencias), por fecha de la falta dentro de la semana ──
   function tablaMultas(){var rows=c.mulRows;var g={};rows.forEach(function(x){(g[x.m]=g[x.m]||[]).push(x);});var ks=Object.keys(g).sort();
     var tt=rows.filter(function(x){return x.inc;}).reduce(function(a,x){return a+x.monto;},0);
-    function setM(id,v){cambiar(function(n){n.multas=n.multas||{};n.multas[id]=v;});}
+    function setM(L,v){if(bloq())return;if(L[0].pag)marcarMultas(L.map(function(x){return x.id;}),v);cambiar(function(n){n.multas=n.multas||{};L.forEach(function(x){n.multas[x.id]=v;});});}
     var cuerpo=[];ks.forEach(function(k){var L=g[k];var sg=L.filter(function(x){return x.inc;}).reduce(function(a,x){return a+x.monto;},0);var allOn=L.every(function(x){return x.inc;});
-      cuerpo.push(h('tr',{key:'g'+k},h('td',{style:Object.assign({},tdS,{background:'#fbeeee',borderTop:'1px solid #f0caca'})},h('input',{type:'checkbox',checked:allOn,onChange:function(e){var v=e.target.checked;cambiar(function(n){n.multas=n.multas||{};L.forEach(function(x){n.multas[x.id]=v;});});}})),
-        h('td',{colSpan:3,style:Object.assign({},tdS,{background:'#fbeeee',borderTop:'1px solid #f0caca',fontWeight:900,color:'#7a1d22'})},k,h('span',{style:{fontWeight:600,color:'#9a5b5f',marginLeft:8,fontSize:11.5}},L.length+(L.length===1?' multa':' multas'))),
+      cuerpo.push(h('tr',{key:'g'+k},h('td',{style:Object.assign({},tdS,{background:'#fbeeee',borderTop:'1px solid #f0caca'})},h('input',{type:'checkbox',checked:allOn,onChange:function(e){setM(L,e.target.checked);}})),
+        h('td',{colSpan:3,style:Object.assign({},tdS,{background:'#fbeeee',borderTop:'1px solid #f0caca',fontWeight:900,color:'#7a1d22'})},k,h('span',{style:{fontWeight:600,color:'#9a5b5f',marginLeft:8,fontSize:11.5}},L.length+(L.length===1?' multa':' multas')+(L[0].pag&&!allOn?' · ya pagado: '+(L.some(function(x){return x.inc;})?'las sin marcar pasan':'pasa'+(L.length>1?'n':''))+' a la semana siguiente':''))),
         h('td',{style:Object.assign({},tdN,{background:'#fbeeee',borderTop:'1px solid #f0caca',fontWeight:900,color:sg?'#b4232a':'#9aa5b1'})},$$(sg))));
       // una fila por código multado (con su valor); casilla, fecha y falta abarcan los códigos de la misma incidencia
       L.forEach(function(x){var C=x.cods&&x.cods.length?x.cods:[{cod:'',com:x.det.join(' · '),monto:x.monto}];var n=C.length;
         C.forEach(function(cd,j){var celdas=[];
-          if(j===0){celdas.push(h('td',{key:'c',rowSpan:n,style:Object.assign({},tdS,{paddingLeft:16,verticalAlign:'top'})},h('input',{type:'checkbox',checked:x.inc,title:x.inc?'Se descuenta esta semana':'No se descuenta',onChange:function(e){setM(x.id,e.target.checked);}})),
+          if(j===0){celdas.push(h('td',{key:'c',rowSpan:n,style:Object.assign({},tdS,{paddingLeft:16,verticalAlign:'top'})},h('input',{type:'checkbox',checked:x.inc,title:x.inc?'Se descuenta esta semana':x.pag?'Ya estaba pagado: se descuenta en la semana siguiente':'No se descuenta',onChange:function(e){setM([x],e.target.checked);}})),
             h('td',{key:'f',rowSpan:n,style:Object.assign({},tdS,{verticalAlign:'top'})},dmy(x.fecha)),
             h('td',{key:'m',rowSpan:n,style:Object.assign({},tdS,{whiteSpace:'normal',maxWidth:340,fontWeight:700,verticalAlign:'top'})},x.motivo,n>1?h('div',{style:{fontWeight:600,fontSize:11,color:'#9a5b5f'}},n+' códigos · '+$$(x.monto)):null,x.nota?h('div',{style:{fontWeight:400,fontSize:11,color:'#7a8899'}},x.nota):null));}
           celdas.push(h('td',{key:'d',style:Object.assign({},tdS,{whiteSpace:'normal',maxWidth:380,fontSize:11.5,color:'#4a5560'})},cd.cod?h('b',{style:{fontFamily:MONO,color:TX,marginRight:6}},cd.cod):null,cd.com||(cd.cod?'':'—')),
