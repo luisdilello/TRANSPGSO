@@ -175,7 +175,7 @@ function patronesCap(cap){var a=[];if(cap.rut&&cap.cuenta)a.push('CTA '+cap.rut+
 // "adelanto a yosbel", "empresa enchufes", "mío", "sueldo"…
 function interpretar(t,men){var o=String(t||'').replace(/\s+/g,' ').trim(),n=nrm(o);var r={tipo:null,cat:null,men:null,adel:/\badelantos?\b/.test(n),reemb:/de mi bolsillo|lo pague yo|yo lo pague|pagar(le)? a luis/.test(n),desc:''};if(!n)return r;
   if(/\bempresa\b/.test(n))r.tipo='empresa';
-  else if(/\b(mio|mia|mios|personal|para mi)\b|\badelanto (mio|luis|a luis|de luis|para mi)\b/.test(n))r.tipo='socio';
+  else if(/\b(mio|mia|mios|personal|para mi)\b|\badelanto (mio|luis|a luis|de luis|para mi)\b|^(a |para )?luis adelanto\b/.test(n))r.tipo='socio';
   else if(/^(es |fue )?(mi )?sueldo( mio| luis| de \w+)?$/.test(n)){r.tipo='socio';r.cat='Sueldo Luis';}
   else if(/^(es |fue )?(mi )?ganancia( mia| luis| de \w+)?$/.test(n)){r.tipo='socio';r.cat='Ganancia Luis';}
   if(!r.tipo&&/\bpastelitos?\b/.test(n))r.motivo='pastelitos';
@@ -206,7 +206,9 @@ function resolver(cap,int,ctx){var it={monto:cap.monto,fecha:cap.fecha||ctx.hoy,
     desc:int.desc||cap.glosa||'',estado:'pregunta',aviso:'',sug:null,men:null,tipo:null,cat:null};
   if(!/[a-z]{3}/i.test(it.desc)||/^(adelanto|transferencia|pago|transf)\.?$/i.test(it.desc))it.desc=int.desc||'';
   if(!cap.monto){it.estado='info';it.aviso='No pude leer el monto'+(cap.glosa?' ('+cap.glosa+')':'')+'. Escríbelo tú: monto y qué fue.';return it;}
-  if(cap.sentido==='entrada'){it.estado='info';it.aviso='Esto es plata que entró. No es un gasto, no lo anoté.';return it;}
+  // 27-12-2026: una transferencia a la cuenta de Luis es plata que sale de la empresa, aunque el lector la vea como entrada; y si él dice qué es, manda él
+  if(/^luis$/i.test(it.desc))it.desc='';
+  if(cap.sentido==='entrada'&&!int.tipo&&!int.motivo&&!/DI LELLO/.test(NRM(cap.destino))){it.estado='info';it.entro=true;it.aviso='Esto es plata que entró. No es un gasto, no lo anoté.';return it;}
   if(cap.estado==='rechazada'){it.estado='info';it.aviso='El pago salió rechazado. No lo anoté.';return it;}
   if(cap.estado==='pendiente')it.aviso='Ojo: aparece como pendiente, todavía no sale la plata.';
   if(cap.seguro===false)it.aviso='Confirma el monto: no se ve con claridad.';
@@ -383,6 +385,7 @@ function ChatGastos(p){
     else if(it.estado==='pago')cu=h(React.Fragment,null,h('div',{style:{marginTop:6,fontSize:13.5}},'Es el pago semanal de '+nomM(it.men)+'. Ya está en el Archivo de Pago, no lo anoto como gasto.'),h('div',{className:'mc-ac'},B('No, es otra cosa','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta'});});})));
     else if(it.estado==='personal')cu=h(React.Fragment,null,h('div',{style:{marginTop:6,fontSize:13.5}},'Salió de tu cuenta personal, no de la empresa. Si es tuyo, no es un adelanto: no lo anoté.'),h('div',{className:'mc-ac'},B('Era plata de la empresa','',K({tipo:'socio',cat:it.cat,forzar:true})),B('Es gasto de la empresa','',K({tipo:'empresa'}))));
     else if(it.estado==='neutro')cu=h(React.Fragment,null,h('div',{className:'mc-ok',style:{marginTop:6}},'No es gasto. '+nomMotivo(it.motivo)+'.'),h('div',{className:'mg-sub'},it.mov?'Ya quedó marcado en la cartola.':'Cuando subas la cartola, ese cargo se marca solo.'),h('div',{className:'mc-ac'},B('No, es otra cosa','',function(){hacer(m.id,i,async function(){if(it.mov){var r=await db.from('gastos_ignorados').delete().eq('movimiento_id',it.mov);if(r.error)throw r.error;}await ponerItem(m.id,i,{estado:'pregunta',motivo:null,mov:null});});})));
+    else if(it.estado==='info'&&it.entro)cu=h('div',{className:'mc-ac'},B('No, es un gasto','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta',aviso:'',entro:false});});}));
     else if(it.estado==='quitado')cu=h(React.Fragment,null,h('div',{className:'mg-sub',style:{marginTop:6}},'Sin anotar.'),h('div',{className:'mc-ac'},B('Anotarlo','',function(){hacer(m.id,i,function(){return ponerItem(m.id,i,{estado:'pregunta'});});})));
     return h('div',{key:i,className:'mc-it'},cab,cu);}
   return h('div',{className:'mg-card mc'},h('style',null,cssChat),
