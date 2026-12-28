@@ -112,7 +112,7 @@ function CierreTotal(p){
       var viejos=function(d){return ((d||{}).gastosFijos||[]).filter(function(x){return x&&x.concepto;}).map(function(x,i){return {id:i+1,concepto:x.concepto,monto:+x.monto||0,factura:false};});};
       return db.from('cierres_mensuales').select('data').eq('mes',nomMes(mes)).maybeSingle().then(function(v){var pf=viejos((v.data||{}).data);if(pf.length)return {fijos:pf,cfg:{}};
       return db.from('cierre_mes').select('fijos,cfg').lt('mes',mes).order('mes',{ascending:false}).limit(1).then(function(q){
-        var prev=(q.data||[])[0];if(prev){return {fijos:prev.fijos||[],cfg:{ppm:(prev.cfg||{}).ppm,factor_hon:(prev.cfg||{}).factor_hon}};}
+        var prev=(q.data||[])[0];if(prev){return {fijos:prev.fijos||[],cfg:Object.assign({ppm:(prev.cfg||{}).ppm,factor_hon:(prev.cfg||{}).factor_hon},(prev.cfg||{}).sinPaquete?{sinPaquete:prev.cfg.sinPaquete}:{})};}
         return db.from('cierres_mensuales').select('data').order('updated_at',{ascending:false}).limit(1).then(function(o){var gf=(((o.data||[])[0]||{}).data||{}).gastosFijos||[];
           return {fijos:viejos({gastosFijos:gf}),cfg:{}};});
       });}).then(function(base){if(!vivo)return;setF({mes:mes,fijos:base.fijos,variables:[],cfg:Object.assign({ppm:0.25},base.cfg||{}),notas:'',cerrado:false,_nuevo:true});setTimeout(function(){listo.current=true;},0);});
@@ -202,7 +202,8 @@ function CierreTotal(p){
       // quien tiene sueldo fijo en el mes no se cuenta además por paquete (cfg.sinPaquete)
       var xl=(D.xls||[]).filter(function(x){return x.semana_inicio===s.desde&&!(cfg.sinPaquete||[]).some(function(q){return norm(q.m)===norm(x.mensajero)&&s.desde>=(q.desde||'');});});
       if(xl.length){var gx=function(k){return xl.reduce(function(a,x){return a+(+x[k]||0);},0);};Object.assign(o,{fuente:'excel',entregas:gx('envios'),semana:gx('total_semana'),extra:gx('extra'),descuento:gx('descuento'),total:gx('total_pagar'),mens:xl.length,pagados:xl.length,cerrada:true});}
-      else if(ar&&ar.tot){var t=ar.tot;Object.assign(o,{fuente:'archivo',entregas:t.n||0,semana:t.semana||0,extra:t.extra||0,consumo:t.consumo||0,siniestros:t.siniestros||0,multas:t.multas||0,rendir:t.rendir||0,descuento:t.descuento||0,total:t.total||0,ex:ar.extras||null,mens:ar.mensajeros||0,pagados:ar.pagados||0});}
+      else if(ar&&ar.tot){var t=Object.assign({},ar.tot);var fsp=(ar.filas||[]).filter(function(x){return (cfg.sinPaquete||[]).some(function(q){return norm(q.m)===norm(x.m)&&s.desde>=(q.desde||'');});});
+        fsp.forEach(function(x){['n','semana','extra','consumo','siniestros','multas','descuento','total','rendir'].forEach(function(k){if(t[k]!=null)t[k]=(+t[k]||0)-(+x[k]||0);});});Object.assign(o,{fuente:'archivo',entregas:t.n||0,semana:t.semana||0,extra:t.extra||0,consumo:t.consumo||0,siniestros:t.siniestros||0,multas:t.multas||0,rendir:t.rendir||0,descuento:t.descuento||0,total:t.total||0,ex:ar.extras||null,mens:(ar.mensajeros||0)-fsp.length,pagados:ar.pagados||0});}
       else if(pub.length){var tp=pub.reduce(function(a,x){return a+(+x.total||0);},0);Object.assign(o,{fuente:'publicado',total:tp,semana:tp,mens:pub.length,pagados:pub.filter(function(x){return x.pagado;}).length});}
       else if(an.length){var g=function(k){return an.reduce(function(a,x){return a+(+x[k]||0);},0);};Object.assign(o,{fuente:'antiguo',entregas:g('envios'),semana:g('pago_bruto'),extra:g('extra'),consumo:g('consumo'),descuento:g('adelanto'),total:g('total_pagado'),mens:an.length});}
       if(ov[s.desde]!=null&&ov[s.desde]!==''){var m=+ov[s.desde];o.fuente='manual';o.total=m;if(!o.semana)o.semana=m;}
