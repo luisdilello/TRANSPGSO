@@ -11,7 +11,7 @@ var AG=[
   {k:'app',n:'Control App Mensajeros',corto:'App',hor:'Todos los días · 21:07',col:'#6fb6ff',rol:'Errores de la app de mensajeros: cámara, fotos, sincronización y versiones.'},
   {k:'clientes',n:'Análisis de Clientes',corto:'Clientes',hor:'Lunes · 8:23',col:'#c58cff',rol:'Volumen y efectividad por cliente, clientes en riesgo y comunas.'},
   {k:'redes',n:'Contenido para Redes',corto:'Redes',hor:'Lunes · 9:11',col:'#ff8a5c',rol:'Ideas de videos y carruseles narrados por el Pegaso, con datos reales.'},
-  {k:'correos',n:'Gastos por Correo',corto:'Gastos',hor:'Todos los días · 20:43',col:'#4fd1c5',rol:'Revisa Gmail y Outlook y anota en Gastos variables del cierre cada cobro de Anthropic.'},
+  {k:'correos',n:'Gastos por Correo',corto:'Gastos',hor:'Todos los días · 07:13',col:'#4fd1c5',rol:'Revisa Gmail cada mañana, anota combustible, autopistas y sistema en Mis gastos para el cierre, y aparta esos correos en sus carpetas.'},
   {k:'mensajeros',n:'Supervisión de Mensajeros',corto:'Mensajeros',hor:'Todos los días · 23:20',col:'#ff6b9a',rol:'Revisa cada entrega del día: fotos, GPS, ráfagas, cambios raros. Deja faltas sugeridas para que Liz las confirme.'}];
 var AGK={};AG.forEach(function(a){AGK[a.k]=a;});
 var NIV={ok:['Todo en orden','#5fcf92','rgba(95,207,146,.14)'],atencion:['Revisar','#f7dd8c','rgba(247,221,140,.14)'],alerta:['Alerta','#ff7a7a','rgba(255,90,90,.16)']};
