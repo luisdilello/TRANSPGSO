@@ -61,7 +61,7 @@ const IGNORAR=/google|maps|ResizeObserver|Failed to load resource|net::ERR|WebSo
 
   // 2) Panel superadmin: todas las secciones
   {const {ctx,pg,errs}=await pagina('superadmin');revisar('Panel (inicio)',errs,await caida(pg));
-   const tops=await pg.$$eval('.nav-btn',bs=>bs.map((b,i)=>({i,t:b.textContent.trim(),dd:b.classList.contains('nav-dropdown-toggle')})));
+   const tops=await pg.$$eval('.nav-btn',bs=>bs.map((b,i)=>({i,t:b.textContent.trim(),dd:b.classList.contains('nav-dropdown-toggle'),v:b.offsetParent!==null})).filter(x=>x.v)); // solo los visibles: algunos botones son solo de teléfono
    if(tops.length<4)fallas.push('Panel: el menú no cargó ('+tops.length+' botones)');
    for(const t of tops){
      if(!t.dd){await pg.locator('.nav-btn').nth(t.i).click();await pg.waitForTimeout(1500);revisar('Sección '+t.t,errs,await caida(pg));console.log('ok  '+t.t);continue;}
