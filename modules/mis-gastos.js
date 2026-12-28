@@ -512,11 +512,21 @@ function MisGastos(p){
   var meses=useMemo(function(){var o={};L.forEach(function(g){if(g.categoria===CAT_SOC||g.categoria===CAT_RET)return;var k=g.mes_cuenta,x=o[k]=o[k]||{m:k,e:0,a:0,s:0,g:0,o:0};var v=+g.monto||0;if(g.imputacion!=='socio'){if(g.categoria!=='Adelanto a mensajero')x.e+=v;}else if(!esCobro(g))x.a+=v;else if(g.categoria==='Sueldo Luis')x.s+=v;else if(g.categoria==='Ganancia Luis')x.g+=v;else x.o+=v;});
     return Object.keys(o).sort().reverse().map(function(k){return o[k];});},[D]);
 
+  // 28-12-2026 (Luis): lo mismo para su socio. De lo que recibe cada mes, la cuota va a bajar su inversión y el resto es ganancia.
+  var socio=useMemo(function(){if(!D)return null;var inv=(D.deudas||[]).find(function(x){return x.tipo==='inversion';});if(!inv)return null;
+    var mv=L.filter(function(g){return g.categoria===CAT_SOC;}).sort(function(a,b){return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.id-b.id;});if(!mv.length)return null;
+    var hoyM=hoy.slice(0,7),ini=mv.reduce(function(a,g){return g.mes_cuenta<a?g.mes_cuenta:a;},hoyM),cu=+inv.cuota||0,debe=+inv.total,sac=0,pt=50,p1=inv.parte!=null?+inv.parte:50,p2=inv.parte_despues!=null?+inv.parte_despues:p1,f=[];
+    for(var k=ini;k<=hoyM;k=mover(k,1)){pt=debe>0?p1:p2; // su parte cambia el mes siguiente a terminar de devolverle el capital
+      var l=mv.filter(function(g){return g.mes_cuenta===k;}),i0=suma(l.filter(function(g){return g.rubro==='Inversión';})),g0=suma(l.filter(function(g){return g.rubro==='Ganancia';})),lb=suma(l)-i0-g0;
+      var ai=Math.min(lb,Math.max(0,cu-i0),Math.max(0,debe-i0)),iv=i0+ai,gp=g0+lb-ai;debe-=iv;
+      var ex=D.cierre.find(function(c){return c.mes===k;}),fin=k<hoyM,rs=ex?(ex.snapshot&&ex.snapshot.C?ex.snapshot.C.resultado:(ex.resumen||{}).resultado):null;
+      var toca=fin&&rs!=null?rs-Math.round(rs*(100-pt)/100):0;sac+=toca-gp;f.push({m:k,rec:suma(l),iv:iv,gp:gp,toca:toca,sac:sac,debe:debe,pt:pt,n:l.length,sinG:!!ex&&fin&&rs==null});}
+    return {f:f,saldo:sac,debe:debe,total:+inv.total,cuota:cu,pt:pt,p1:p1,p2:p2,falta:f.length&&debe>0?Math.min(debe,Math.max(0,cu-f[f.length-1].iv)):0,rec:suma(mv),vacios:f.filter(function(x){return x.m<hoyM&&!x.n;}),sinG:f.filter(function(x){return x.sinG;})};},[D]);
   // 28-12-2026 (Luis): cuenta corrida con la empresa. Le corresponde su sueldo y su parte de la ganancia de cada mes terminado; se resta todo lo que ya tomó.
   var cuenta=useMemo(function(){if(!D||!D.cierre.length)return null;var hoyM=hoy.slice(0,7),ini=D.cierre[0].mes,o={},ms=[];for(var k=ini;k<=hoyM;k=mover(k,1))ms.push(k);
     var sac=0,filas=ms.map(function(k){var a=D.cierre.filter(function(c){return c.mes<=k;}).pop(),ex=D.cierre.find(function(c){return c.mes===k;});
       var su=(a.fijos||[]).filter(function(x){return /luis\s+di\s*lello/i.test(x.concepto||'');}).reduce(function(s,x){return s+(+x.monto||0);},0);
-      var fin=k<hoyM,rs=ex?(ex.snapshot&&ex.snapshot.C?ex.snapshot.C.resultado:(ex.resumen||{}).resultado):null;var pt=ex&&ex.cfg&&ex.cfg.parte_luis!=null?+ex.cfg.parte_luis:50;
+      var fin=k<hoyM,rs=ex?(ex.snapshot&&ex.snapshot.C?ex.snapshot.C.resultado:(ex.resumen||{}).resultado):null;var so=socio&&socio.f.find(function(x){return x.m===k;}),pt=100-(so?so.pt:socio?socio.p1:50);
       var ga=fin&&rs!=null?Math.round(rs*pt/100):0;var m=L.filter(function(g){return g.mes_cuenta===k&&g.imputacion==='socio'&&g.categoria!==CAT_SOC;});
       var ad=suma(m.filter(function(g){return !esCobro(g);})),co=suma(m.filter(esCobro));var d=su+ga-ad-co;sac+=d;
       return {m:k,su:su,ga:ga,ad:ad,co:co,d:d,sac:sac,pt:pt,sinG:fin&&rs==null,sinS:fin&&!m.some(function(g){return g.categoria==='Sueldo Luis';})};});
@@ -524,15 +534,6 @@ function MisGastos(p){
     var sc=D.movs.filter(function(m){return m.fecha.slice(0,7)>=ini&&/DI LELLO/.test(NRM(m.descripcion))&&!us[m.id]&&!D.ign[m.id];});
     return {f:filas,saldo:sac,sc:sc,scT:sc.reduce(function(s,m){return s+(+m.monto||0);},0),sinS:filas.filter(function(x){return x.sinS;}),sinG:filas.filter(function(x){return x.sinG;})};},[D]);
 
-  // 28-12-2026 (Luis): lo mismo para su socio. De lo que recibe cada mes, la cuota va a bajar su inversión y el resto es ganancia.
-  var socio=useMemo(function(){if(!D)return null;var inv=(D.deudas||[]).find(function(x){return x.tipo==='inversion';});if(!inv)return null;
-    var mv=L.filter(function(g){return g.categoria===CAT_SOC;}).sort(function(a,b){return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.id-b.id;});if(!mv.length)return null;
-    var hoyM=hoy.slice(0,7),ini=mv.reduce(function(a,g){return g.mes_cuenta<a?g.mes_cuenta:a;},hoyM),cu=+inv.cuota||0,debe=+inv.total,sac=0,pt=50,f=[];
-    for(var k=ini;k<=hoyM;k=mover(k,1)){var l=mv.filter(function(g){return g.mes_cuenta===k;}),i0=suma(l.filter(function(g){return g.rubro==='Inversión';})),g0=suma(l.filter(function(g){return g.rubro==='Ganancia';})),lb=suma(l)-i0-g0;
-      var ai=Math.min(lb,Math.max(0,cu-i0),Math.max(0,debe-i0)),iv=i0+ai,gp=g0+lb-ai;debe-=iv;
-      var ex=D.cierre.find(function(c){return c.mes===k;}),fin=k<hoyM,rs=ex?(ex.snapshot&&ex.snapshot.C?ex.snapshot.C.resultado:(ex.resumen||{}).resultado):null;if(ex&&ex.cfg&&ex.cfg.parte_luis!=null)pt=+ex.cfg.parte_luis;
-      var toca=fin&&rs!=null?Math.round(rs*(100-pt)/100):0;sac+=toca-gp;f.push({m:k,rec:suma(l),iv:iv,gp:gp,toca:toca,sac:sac,debe:debe,n:l.length,sinG:!!ex&&fin&&rs==null});}
-    return {f:f,saldo:sac,debe:debe,total:+inv.total,cuota:cu,pt:100-pt,rec:suma(mv),vacios:f.filter(function(x){return x.m<hoyM&&!x.n;}),sinG:f.filter(function(x){return x.sinG;})};},[D]);
   // Préstamos que la empresa le devuelve a alguien, cuota a cuota
   var prest=useMemo(function(){if(!D)return [];var us={};(D.dpagos||[]).forEach(function(x){if(x.movimiento_id)us[x.movimiento_id]=1;});
     return (D.deudas||[]).filter(function(x){return x.tipo==='prestamo';}).map(function(x){var ps=(D.dpagos||[]).filter(function(q){return q.cuenta_id===x.id;}),pg=suma(ps),ult=ps.length?ps[ps.length-1].fecha:'';
@@ -664,10 +665,11 @@ function MisGastos(p){
       h('div',{className:'mg-res',style:{marginBottom:12}},
         h('div',null,h('div',{style:{fontSize:13.5,fontWeight:700,color:SUAVE}},Math.abs(qs)<1000?'Su ganancia está al día':qs<0?'Ganancia pagada de más':'Ganancia que se le debe'),h('div',{className:'mg-n',style:{color:qs<0?ROJO:VERDE}},$$(Math.abs(qs))),h('div',{className:'mg-sub',style:{marginTop:6}},'Ha recibido '+$$(socio.rec)+' en total.')),
         h('div',null,h('div',{style:{fontSize:13.5,fontWeight:700,color:SUAVE}},'Inversión por devolverle'),h('div',{className:'mg-n'},$$(socio.debe)),barra((socio.total-socio.debe)/socio.total*100),h('div',{className:'mg-sub'},'Devuelto '+$$(socio.total-socio.debe)+' de '+$$(socio.total)))),
+      socio.falta>0?h('div',{style:{fontSize:14,marginBottom:10}},'Para completar la cuota de '+MESES[+hoy.slice(5,7)-1]+' de su inversión faltan ',h('b',null,$$(socio.falta)),'.'):null,
       socio.vacios.length||socio.sinG.length?h('div',{style:{padding:'12px 14px',borderRadius:14,background:'#fff6e0',border:'1px solid #e3c26b',fontSize:13.5,lineHeight:1.5,marginBottom:10}},socio.vacios.length?h('div',null,'No hay ningún envío anotado en '+nomL(socio.vacios)+'. Si le pagaste, mándalo por el chat y se reparte solo.'):null,socio.sinG.length?h('div',null,'Falta la ganancia de '+nomL(socio.sinG)+': ábrelo una vez en Cierre de mes.'):null):null,
       h('div',{style:{overflowX:'auto'}},h('table',{className:'mg-tab'},h('thead',null,h('tr',null,['Mes','Recibió','A su inversión','Ganancia pagada','Ganancia que le toca','Saldo de ganancia','Inversión por devolver'].map(function(t,i){return h('th',{key:t,style:i?{textAlign:'right'}:null},t);}))),
         h('tbody',null,socio.f.slice().reverse().map(function(x){return h('tr',{key:x.m,className:x.m===mes?'on':'',style:{cursor:'pointer'},onClick:function(){setMes(x.m);}},h('td',null,mesCorto(x.m)),[x.rec,x.iv,x.gp,x.toca,x.sac,x.debe].map(function(v,i){return h('td',{key:i,style:{textAlign:'right',whiteSpace:'nowrap',color:i===4&&v?(v<0?ROJO:VERDE):undefined,fontWeight:i===0||i===4?800:undefined}},v?(v<0?'− ':'')+$$(Math.abs(v)):'—');}));})))),
-      h('div',{className:'mg-sub',style:{marginTop:8}},'Cada mes, los primeros '+$$(socio.cuota)+' bajan su inversión y el resto es ganancia. Le toca el '+socio.pt+' % del resultado de cada mes terminado.'));}
+      h('div',{className:'mg-sub',style:{marginTop:8}},'Cada mes, los primeros '+$$(socio.cuota)+' bajan su inversión y el resto es ganancia. Le toca el '+socio.pt+' % del resultado de cada mes terminado'+(socio.debe>0&&socio.p2!==socio.p1?'; cuando se le devuelva todo el capital pasa al '+socio.p2+' %.':'.')));}
   var presEl=null;if(prest.length){var pers=prest.map(function(q){return q.x.persona;}).filter(function(x,i,a){return a.indexOf(x)===i;});
     presEl=h(React.Fragment,null,pers.map(function(pe){var ql=prest.filter(function(q){return q.x.persona===pe;}),em=ql.filter(function(q){return q.x.de_empresa;});
       return h('div',{key:pe,className:'mg-card'},h('div',{className:'mg-t'},h('b',null,'Préstamos de '+pe),h('span',null,'Lo que prestó y se le paga mes a mes')),
