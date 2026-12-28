@@ -106,11 +106,14 @@ function CierreTotal(p){
     db.from('cierre_mes').select('*').eq('mes',mes).maybeSingle().then(function(r){if(!vivo)return;
       if(r.data){setF(r.data);setTimeout(function(){listo.current=true;},0);return;}
       // mes nuevo: copia gastos fijos del último mes guardado (o del cierre antiguo)
+      // julio y agosto 2026 tienen su propia lista en el cierre antiguo: esa manda sobre la de otro mes
+      var viejos=function(d){return ((d||{}).gastosFijos||[]).filter(function(x){return x&&x.concepto;}).map(function(x,i){return {id:i+1,concepto:x.concepto,monto:+x.monto||0,factura:false};});};
+      return db.from('cierres_mensuales').select('data').eq('mes',nomMes(mes)).maybeSingle().then(function(v){var pf=viejos((v.data||{}).data);if(pf.length)return {fijos:pf,cfg:{}};
       return db.from('cierre_mes').select('fijos,cfg').lt('mes',mes).order('mes',{ascending:false}).limit(1).then(function(q){
         var prev=(q.data||[])[0];if(prev){return {fijos:prev.fijos||[],cfg:{ppm:(prev.cfg||{}).ppm,factor_hon:(prev.cfg||{}).factor_hon}};}
         return db.from('cierres_mensuales').select('data').order('updated_at',{ascending:false}).limit(1).then(function(o){var gf=(((o.data||[])[0]||{}).data||{}).gastosFijos||[];
-          return {fijos:gf.filter(function(x){return x&&x.concepto;}).map(function(x,i){return {id:i+1,concepto:x.concepto,monto:+x.monto||0,factura:false};}),cfg:{}};});
-      }).then(function(base){if(!vivo)return;setF({mes:mes,fijos:base.fijos,variables:[],cfg:Object.assign({ppm:0.25},base.cfg||{}),notas:'',cerrado:false,_nuevo:true});setTimeout(function(){listo.current=true;},0);});
+          return {fijos:viejos({gastosFijos:gf}),cfg:{}};});
+      });}).then(function(base){if(!vivo)return;setF({mes:mes,fijos:base.fijos,variables:[],cfg:Object.assign({ppm:0.25},base.cfg||{}),notas:'',cerrado:false,_nuevo:true});setTimeout(function(){listo.current=true;},0);});
     });return function(){vivo=false;};},[mes]);
   function cambiar(fn){setF(function(o){var n=JSON.parse(JSON.stringify(o||{}));fn(n);delete n._nuevo;
     if(listo.current){clearTimeout(tG.current);setGuard('Guardando…');tG.current=setTimeout(function(){
@@ -223,7 +226,10 @@ function CierreTotal(p){
     var varBruto=vari.reduce(function(a,x){return a+(+x.monto||0);},0),varNeto=vari.reduce(function(a,x){return a+neto(+x.monto||0,x.factura);},0),varIva=varBruto-varNeto;
     // 26-12-2026: lo que se anota solo desde el correo o la cartola (Copec, autopistas, Anthropic) primero se cubre con el gasto fijo del mismo tipo; solo suma lo que se pase
     var fx=function(re){return fij.filter(function(x){return re.test(x.concepto||'');}).reduce(function(a,x){return a+(+x.monto||0);},0);};
-    var soloG=function(x){return x.origen==='correo'||(x.origen==='chat'&&x.tipo_doc==='factura');};
+    // 27-12-2026 (Luis): el monto fijo de combustible/autopistas y el de sistema es un estimado; lo anotado en Mis gastos, venga de donde venga, es el gasto real. Se cuenta uno solo: el mayor.
+    // El estacionamiento no entra: tiene su propio gasto fijo.
+    var esEst=function(x){return /estacionamiento|parking/i.test(x.descripcion||'');};
+    var soloG=function(x){return !esEst(x)&&['Combustible','Peajes y TAG','Software y suscripciones'].indexOf(x.categoria)>=0;};
     var cub=excl?[]:[['Combustible y autopistas',['Combustible','Peajes y TAG'],/combustible|bencina|autopista|peaje|\btag\b/i],['Sistema y aplicaciones',['Software y suscripciones'],/software|sistema|\bti\b/i]].map(function(q){var t=gEmp.filter(function(x){return soloG(x)&&q[1].indexOf(x.categoria)>=0;}).reduce(function(a,x){return a+(+x.monto||0);},0),f=fx(q[2]);return {n:q[0],real:t,fijo:f,cub:Math.min(t,f)};}).filter(function(q){return q.cub>0;});
     var cubTot=cub.reduce(function(a,q){return a+q.cub;},0);
     var gBruto=excl?0:gEmp.reduce(function(a,x){return a+(+x.monto||0);},0)-cubTot,gIva=excl?0:gEmp.reduce(function(a,x){return a+(x.tipo_doc==='factura'&&x.iva!=null?+x.iva:ivaDe(+x.monto||0,x.tipo_doc==='factura'));},0),gNeto=gBruto-gIva;
@@ -250,10 +256,10 @@ function CierreTotal(p){
     var cats={};gEmp.forEach(function(x){cats[x.categoria||'Sin categoría']=(cats[x.categoria||'Sin categoría']||0)+(+x.monto||0);});
     // ---------- LISTA DE CONTROL ----------
     var chk=[];var add=function(k,niv,tit,det){chk.push({k:k,niv:niv,tit:tit,det:det||''});};
-    var catsM={};gEmp.forEach(function(x){if(!soloG(x))catsM[x.categoria]=(catsM[x.categoria]||0)+(+x.monto||0);});
-    var rep2=[['Software y suscripciones',/software|sistema|\bti\b/i],['Combustible',/combustible|bencina/i],['Peajes y TAG',/autopista|tag|estacionamiento/i],['Arriendo',/arriendo/i],['Servicios básicos',/servicios b/i],['Internet y telefonía',/tel[eé]fono|internet/i]].filter(function(r){return catsM[r[0]]&&fx(r[1]);});
+    var catsM={};gEmp.forEach(function(x){if(!soloG(x)){var k=esEst(x)?'Estacionamiento':x.categoria;catsM[k]=(catsM[k]||0)+(+x.monto||0);}});
+    var rep2=[['Estacionamiento',/estacionamiento/i],['Arriendo',/arriendo/i],['Servicios básicos',/servicios b/i],['Internet y telefonía',/tel[eé]fono|internet/i]].filter(function(r){return catsM[r[0]]&&fx(r[1]);});
     add('doble',rep2.length?'warn':'ok','Gastos sin repetir entre fijos y registrados',rep2.length?rep2.map(function(r){return r[0]+': '+$$(catsM[r[0]])+' registrados y '+$$(fx(r[1]))+' en Gastos fijos';}).join(' · ')+'. Si es el mismo gasto, baja el monto fijo para no contarlo dos veces.':'');
-    if(cub.length)add('cubierto','ok','Copec, autopistas y Anthropic sin contarse dos veces',cub.map(function(q){return q.n+': '+$$(q.real)+' reales contra '+$$(q.fijo)+' en Gastos fijos'+(q.real>q.fijo?', se suma solo la diferencia de '+$$(q.real-q.fijo):', ya está cubierto');}).join(' · ')+'.');
+    if(cub.length)add('cubierto','ok','Combustible, autopistas y sistema sin contarse dos veces',cub.map(function(q){return q.n+': '+$$(q.real)+' reales contra '+$$(q.fijo)+' estimados en Gastos fijos'+(q.real>q.fijo?', se suma solo la diferencia de '+$$(q.real-q.fijo):', ya está cubierto');}).join(' · ')+'.');
     var errC=cli.filter(function(x){return x.error;});
     add('calc',errC.length?'err':'ok','Cobro a clientes calculado con el motor oficial',errC.length?'No se pudo calcular: '+errC.map(function(x){return x.c;}).join(', ')+'. Usa Actualizar.':cli.length+' clientes, el mismo cálculo de Cobros a Clientes.');
     var st=cli.filter(function(x){return x.sinTarifa>0;});
@@ -549,7 +555,7 @@ function CierreTotal(p){
           h('td',{style:{fontSize:11,color:SUAVE}},'Correo'),
           h('td',{style:{textAlign:'right'}},cerr?null:h('button',{className:'ct-btn',style:{padding:'3px 9px',fontSize:11},onClick:function(){gcCambiar(x.id,{descartado:!off});}},off?'Volver a contar':'No contar')));}),
         grupos.map(function(g){return filasG(g);}),
-        cfg.exclGastos?null:(c.cub||[]).map(function(q){return h('tr',{key:'cub'+q.n},h('td',{colSpan:2},h('div',{style:{fontWeight:700}},'Ya está en Gastos fijos: '+q.n.toLowerCase()),h('div',{style:{fontSize:11.5,color:SUAVE}},'Se descuenta para no contarlo dos veces')),h('td',{className:'r',style:{color:VERDE}},'-'+$$(q.cub)),h('td',null),h('td',null),h('td',null));}),
+        cfg.exclGastos?null:(c.cub||[]).map(function(q){return h('tr',{key:'cub'+q.n},h('td',{colSpan:2},h('div',{style:{fontWeight:700}},'Ya está en Gastos fijos: '+q.n.toLowerCase()),h('div',{style:{fontSize:11.5,color:SUAVE}},'Real '+$$(q.real)+' · estimado '+$$(q.fijo)+(q.real>q.fijo?' · te pasaste '+$$(q.real-q.fijo):' · dentro del estimado'))),h('td',{className:'r',style:{color:VERDE}},'-'+$$(q.cub)),h('td',null),h('td',null),h('td',null));}),
         h('tr',{className:'t'},h('td',{colSpan:2},'Total gasto de la empresa'),h('td',{className:'r'},$$(tot)),h('td',null),h('td',null),h('td',null)),
         gSoc.length?filasG(['adel','Tus adelantos y cobros',gSoc,false,'No son gasto de la empresa: salen de tu sueldo o tu ganancia'],true):null,
         gFue.length?filasG(['fuera','Adelantos a mensajeros e impuestos',gFue,false,'No se suman aquí: van en el pago al mensajero o en el F29'],true):null,
