@@ -521,7 +521,7 @@ function MisGastos(p){
       var ai=Math.min(lb,Math.max(0,cu-i0),Math.max(0,debe-i0)),iv=i0+ai,gp=g0+lb-ai;debe-=iv;
       var ex=D.cierre.find(function(c){return c.mes===k;}),fin=k<hoyM,rs=ex?(ex.snapshot&&ex.snapshot.C?ex.snapshot.C.resultado:(ex.resumen||{}).resultado):null;
       var toca=fin&&rs!=null?rs-Math.round(rs*(100-pt)/100):0;sac+=toca-gp;f.push({m:k,rec:suma(l),iv:iv,gp:gp,toca:toca,sac:sac,debe:debe,pt:pt,n:l.length,sinG:!!ex&&fin&&rs==null});}
-    return {f:f,saldo:sac,debe:debe,total:+inv.total,cuota:cu,pt:pt,p1:p1,p2:p2,falta:f.length&&debe>0?Math.min(debe,Math.max(0,cu-f[f.length-1].iv)):0,rec:suma(mv),vacios:f.filter(function(x){return x.m<hoyM&&!x.n;}),sinG:f.filter(function(x){return x.sinG;})};},[D]);
+    return {f:f,saldo:sac,debe:debe,total:+inv.total,cuota:cu,pt:pt,p1:p1,p2:p2,falta:f.length&&debe>0?Math.min(debe,Math.max(0,cu-f[f.length-1].iv)):0,rec:suma(mv),vacios:f.filter(function(x){return x.m===mover(hoyM,-1)&&!x.n;}),sinG:f.filter(function(x){return x.sinG;})};},[D]);
   // 28-12-2026 (Luis): cuenta corrida con la empresa. Le corresponde su sueldo y su parte de la ganancia de cada mes terminado; se resta todo lo que ya tomó.
   var cuenta=useMemo(function(){if(!D||!D.cierre.length)return null;var hoyM=hoy.slice(0,7),ini=D.cierre[0].mes,o={},ms=[];for(var k=ini;k<=hoyM;k=mover(k,1))ms.push(k);
     var sac=0,filas=ms.map(function(k){var a=D.cierre.filter(function(c){return c.mes<=k;}).pop(),ex=D.cierre.find(function(c){return c.mes===k;});
