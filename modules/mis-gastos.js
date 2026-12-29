@@ -67,7 +67,7 @@ function leerLinea(txt,modo){var o=String(txt||'').replace(/\u00a0/g,' ').replac
   var m=o.match(new RegExp('^[-•*\\s]*\\$?\\s*'+NUM+'\\s*(?:pesos\\b)?\\s*[-:·]?\\s*(.*)$','i')),mt,un,resto;
   var alFinal=m&&/^\d{1,2}$/.test(m[1])&&!m[2]&&/\d{1,3}[.,]\d{3}\s*$/.test(m[3]);// "3 cajas 12.000"
   if(m&&!alFinal){mt=m[1];un=m[2];resto=m[3];}else{m=o.match(new RegExp('^(.*?)[\\s:·-]*\\$?\\s*\\b'+NUM+'\\s*(?:pesos)?$','i'));if(m){resto=m[1];mt=m[2];un=m[3];}else{// "Pago 20.000 limpieza"
-    m=o.match(/^(.+?)\s\$?\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,7}|\d+(?:[.,]\d)?(?=\s*(?:mil|k|lucas?|millon(?:es)?|palos?)\b))\s*(mil\b|k\b|lucas?\b|millon(?:es)?\b|palos?\b)?\s+(.+)$/i);if(!m)return null;resto=m[1]+' '+m[4];mt=m[2];un=m[3];}}
+    m=o.match(/^(.+?)\s\$?\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,7}|\d+(?:[.,]\d)?(?=\s*(?:mil|k|lucas?|millon(?:es)?|palos?)\b))\s*(mil\b|k\b|lucas?\b|millon(?:es)?\b|palos?\b)?\s+(?:pesos\b\s*)?(.+)$/i);if(!m)return null;resto=m[1]+' '+m[4];mt=m[2];un=m[3];}}
   var val=monto(mt,un);if(!val)return null;
   var n=nrm(resto),tipo=null,cat=null,duda=false,reemb=/(pagar(le)?|reembolsar|devolver) a luis\s*$|de mi bolsillo|lo pague yo|yo lo pague|me (lo )?deben?/.test(n);
   if(modo==='cobro'){tipo='socio';cat=/sueldo/.test(n)?'Sueldo Luis':/ganancia|utilidad/.test(n)?'Ganancia Luis':/\biva\b/.test(n)?'Retiro de IVA':'Otro cobro Luis';}
@@ -208,7 +208,7 @@ function interpretar(t,men){var o=String(t||'').replace(/\s+/g,' ').trim(),n=nrm
     if(!l.length&&r.adel)l=men.filter(function(m){return nombresDe(m).some(function(x){return x.length>=4&&x!=='LUIS'&&tk.indexOf(x)>=0;});});
     if(l.length===1&&(r.adel||n.split(' ').length<=5)&&r.tipo!=='empresa'){r.men=l[0];r.tipo='mensajero';}else if(l.length>1&&r.adel)r.varios=l;}
   if(!r.tipo&&!r.varios&&r.adel)r.tipo='adelanto';// falta saber de quién: lo decide el destinatario
-  var d=o.replace(/\b(de la )?empresa\b/ig,' ').replace(/\b(es |fue )?(m[ií][oa]s?|personal|para m[ií])\b/ig,' ').replace(/\badelantos?( a| de| para)?\b/ig,' ').replace(/\s*(de mi bolsillo|lo pagu[eé] yo|yo lo pagu[eé]|(falta )?pagar(le)? a luis)\s*/ig,' ').replace(/^(\W*\b(es|fue|era|un|una|de|del|la|el|por|para|a|no|si|sí)\b(?![áéíóú])\W*)+/i,'').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g,'').replace(/\s+/g,' ');
+  var d=o.replace(/\b(de la )?empresa\b/ig,' ').replace(/\b(es |fue )?(m[ií][oa]s?|personal|para m[ií])\b/ig,' ').replace(/\badelantos?( a| de| para)?\b/ig,' ').replace(/\s*(de mi bolsillo|lo pagu[eé] yo|yo lo pagu[eé]|(falta )?pagar(le)? a luis)\s*/ig,' ').replace(/^(\W*\b(es|fue|era|un|una|de|del|la|el|por|para|a|no|si|sí)\b(?![áéíóú])\W*)+/i,'').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g,'').replace(/\s+/g,' ').replace(/^(ok|okey|dale|ya)\s+(?=\S)/i,'').replace(/^gastos?\s+(?=\S)/i,'');
   if(r.cat||r.men)d=r.cat?'':d.split(' ').filter(function(w){return !r.men||nombresDe(r.men).indexOf(NRM(w))<0;}).join(' ');if(r.tipo==='socio')d=d.replace(/^luis\b\s*/i,'');
   r.desc=cap1(d.trim());return r;}
 function cap1(s){return cap(s);}
@@ -255,11 +255,11 @@ function resolver(cap,int,ctx){var it={monto:cap.monto,fecha:cap.fecha||ctx.hoy,
   if(int.tipo==='mensajero'||(int.tipo==='adelanto'&&m)){it.men=m;it.sug='mensajero';it.auto=firme&&!!m;return it;}
   if(int.tipo==='adelanto'){it.sug='socio';it.auto=firme;return it;}
   if(int.tipo){it.sug=int.tipo;it.cat=int.cat;it.auto=firme;return it;}
-  if(m){it.sug='mensajero';return it;}
+  if(m){var cd=int.desc?categoria(int.desc):'Otro';if(cd!=='Otro'){it.sug='empresa';it.cat=cd;}else it.sug='mensajero';return it;}
   var ps=patronesCap(cap),reg=null;ps.some(function(q){reg=(ctx.reglas||[]).find(function(x){return x.patron===q&&(x.decision==='empresa'||x.decision==='socio');})||null;return !!reg;});
   if(reg){it.sug=reg.decision;it.cat=reg.categoria;it.recuerdo=true;return it;}
   return it;}
-window.__gastosMotor={divisa:divisa,numF:numF,paraFactura:paraFactura,rubroDe:rubroDe,titulares:titulares,interpretar:interpretar,resolver:resolver,semanaAdelanto:semanaAdelanto,leerLinea:leerLinea,leerNotas:leerNotas,marcarRepetidas:marcarRepetidas,cargosUtiles:cargosUtiles,casar:casar,agrupar:agrupar,categoria:categoria,patronDe:patronDe,bonito:bonito,COBROS:COBROS,varias:function(o){VARIAS=o;}};
+window.__gastosMotor={divisa:divisa,numF:numF,paraFactura:paraFactura,rubroDe:rubroDe,titulares:titulares,interpretar:interpretar,resolver:resolver,semanaAdelanto:semanaAdelanto,leerLinea:leerLinea,leerNotas:leerNotas,marcarRepetidas:marcarRepetidas,cargosUtiles:cargosUtiles,casar:casar,agrupar:agrupar,categoria:categoria,esPregunta:esPregunta,patronDe:patronDe,bonito:bonito,COBROS:COBROS,varias:function(o){VARIAS=o;}};
 // ───────── pantalla ─────────
 var h=React.createElement,useState=React.useState,useEffect=React.useEffect,useMemo=React.useMemo,useRef=React.useRef;
 var TXT='#2b2e20',SUAVE='#74776a',VERDE='#2e7d4f',ROJO='#b03030',AMB='#96650f';
@@ -294,6 +294,9 @@ function justif(g){return g.imputacion==='socio'?'Gasto: Retiro del socio':'Gast
 
 // ───────── chat (26-12-2026): pantallazos, boletas y texto; lee, reconoce de quién es y anota ─────────
 var LEER_URL=(A.SUPA_URL||'https://tiambblslqdloeqdbhrs.supabase.co')+'/functions/v1/leer-gasto';
+var CHARLA_URL=(A.SUPA_URL||'https://tiambblslqdloeqdbhrs.supabase.co')+'/functions/v1/gastos-charla';
+// 29-12-2026: una pregunta o una duda nunca es el nombre de un gasto (antes «Ah? No entiendo» quedaba de título)
+function esPregunta(t){var n=nrm(t);return /[?¿]/.test(t||'')||/^(que|cual|como|cuando|cuanto|donde|por ?que|quien|ah|eh|hola|gracias|ok|okey|dale|perfecto|no se)\b/.test(n)||/\b(no (te |lo )?entien\w+|no entendi|explica\w*|cuanto|resumen|como voy|esta mal|esta bien|lo dejaste|quedo)\b/.test(n);}
 var cssChat='.mc{display:flex;flex-direction:column;padding:0;overflow:hidden;border:1px solid rgba(200,168,75,.45)}.mc-h{background:linear-gradient(150deg,#3a3f2c,#1d2016);color:#f3ecd6;padding:13px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}.mc-h b{font-size:16px}'
  +'.mc-m{background:#f3eede;padding:14px 12px;overflow-y:auto;height:min(58vh,560px);overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}.mc-b{max-width:min(88%,460px);border-radius:16px;padding:10px 13px;font-size:14.5px;line-height:1.42;overflow-wrap:anywhere}.mc-b.yo{align-self:flex-end;background:#f4e2ac;border-bottom-right-radius:5px}.mc-b.el{align-self:flex-start;background:#fffdf9;border-bottom-left-radius:5px;box-shadow:0 1px 2px rgba(43,46,32,.1)}.mc-b.it{width:min(96%,480px);max-width:none}'
  +'.mc-imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}.mc-img{border:none;padding:0;background:#ddd6c0;border-radius:11px;overflow:hidden;cursor:pointer;width:112px;height:148px}.mc-img img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}'
@@ -344,7 +347,7 @@ function ChatGastos(p){
     if(it.correo){var ec=await db.from('gastos_correo').update({gasto_id:r.data.id,estado:'anotado'}).eq('ref',it.correo);if(ec.error)throw ec.error;}
     await ponerItem(mid,i,{estado:'anotado',gasto:r.data.id,tipo:d.tipo,cat:f.categoria,men:d.men||null,semana:sem?sem.s:null,manual:sem?sem.manual:null,reemb:f.por_reembolsar});
     // memoria: por RUT o nombre del destinatario
-    if(it.destino&&!it.luis){var ps=patronesCap(it);var dec=men?'mensajero':d.tipo;await db.from('gastos_reglas').upsert(ps.map(function(q){return {patron:q,decision:dec,categoria:men?null:f.categoria,mensajero:men?d.men:null,updated_at:new Date().toISOString()};}));}}
+    if(it.destino&&!it.luis&&(men||!it.men)){/* si la cuenta es de un mensajero, un gasto de la empresa pagado ahí no cambia de quién es la cuenta */var ps=patronesCap(it);var dec=men?'mensajero':d.tipo;await db.from('gastos_reglas').upsert(ps.map(function(q){return {patron:q,decision:dec,categoria:men?null:f.categoria,mensajero:men?d.men:null,updated_at:new Date().toISOString()};}));}}
   // Factura de un gasto que ya estaba: se le agrega folio, IVA y archivo, sin crear otro gasto
   async function adjuntar(mid,i,gid){var it=msR.current.find(function(x){return x.id===mid;}).items[i];var q=await db.from('gastos_empresa').select('*').eq('id',gid).single();if(q.error)throw q.error;var g=q.data,fc=it.fac,vale=fc.vale;
     var f={comprobantes:(g.comprobantes||[]).concat(it.img?[it.img]:[]),updated_at:new Date().toISOString()};if(vale){f.tipo_doc='factura';f.iva=fc.iva;f.n_documento=fc.folio||null;f.rut_proveedor=it.rut||null;}
@@ -374,17 +377,46 @@ function ChatGastos(p){
         else if(!mv.length&&!nt.length)await decir('sistema','No veo un pago en '+(im.length>1?'esas imágenes':'esa imagen')+'. Si es un gasto, escríbeme el monto y qué fue.');
         if(mv.length){if(mv.length>1&&int.desc)int=Object.assign({},int,{desc:''});var esc=leerLinea(tx);if(esc&&mv.length===1&&mv[0].monto&&esc.monto!==mv[0].monto&&/\d{4}|\d[.,]\d{3}|mil|luca/.test(tx)){mv[0].seguro=false;}else if(esc&&mv.length===1)int=interpretar(tx.replace(/^\s*\$?[\d.,]+\s*(mil|k|lucas?)?\s*/i,''),ctx.men);await procesar(mv,int);}
         if(nt.length){await decir('sistema','Es una nota con '+nt.length+' líneas. La dejé abierta aquí abajo para que la revises antes de guardar.');p.onNotas(nt.join('\n'));}
-      }else{await decir('luis',tx);enviado=true;var dv=/\n/.test(tx)?null:divisa(tx),lin=leerNotas(tx,ctx.hoy).lineas,x=leerLinea(tx),n=nrm(tx);
+      }else{await decir('luis',tx);enviado=true;var l0=leerLinea(tx);if(esPregunta(tx)&&!/\n/.test(tx)&&(/[?¿]/.test(tx)||!(l0&&l0.monto>999))){await conversar(tx,int,nrm(tx));await p.recargar();setBusy('');return;}var dv=/\n/.test(tx)?null:divisa(tx),lin=leerNotas(tx,ctx.hoy).lineas,x=leerLinea(tx),n=nrm(tx);
         if(dv)await procesar([{clase:'texto',sentido:'salida',estado:'realizada',monto:dv.clp,dv:dv,fecha:ctx.hoy,destino:'',rut:'',origen:'',glosa:'',operacion:'',seguro:true}],interpretar(dv.resto,ctx.men));
         else if(lin.length>1){await decir('sistema','Leí '+lin.length+' líneas. Revísalas aquí abajo y guárdalas.');p.onNotas(tx);}
-        else if(/\bcuanto\b|\bresumen\b|\bcomo voy\b/.test(n)&&!(x&&x.monto>999))await decir('sistema',resumen());
         else if(x){var resto=x.orig,i2=interpretar(tx.replace(/\$?\s*\d[\d.,]*\s*(mil|k|lucas?|millon(es)?|palos?)?\b/i,' '),ctx.men);
           if(i2.tipo!=='mensajero'&&!i2.varios){i2.desc=x.desc==='Adelanto'?'':x.desc;if(x.tipo){i2.tipo=x.tipo;i2.cat=catSocio(x.cat)?x.cat:null;if(x.cat===CAT_SOC)i2.desc='';}if(x.reemb)i2.reemb=true;}
           await procesar([{clase:'texto',sentido:'salida',estado:'realizada',monto:x.monto,fecha:ctx.hoy,destino:'',rut:'',origen:'',glosa:'',operacion:'',seguro:true}],i2);}
-        else await seguir(int,n);}
+        else await conversar(tx,int,n);}
       await p.recargar();
     }catch(e){if(!enviado){setT(tx);setFs(im);toast('No se envió: '+(e.message||e));}else{try{await decir('sistema',String(e.message||'Algo falló').replace(/\.$/,'')+'. Tu imagen quedó guardada en el chat. Puedes mandarla de nuevo o escribir el monto y qué fue.');}catch(_){toast(e.message||String(e));}}}
     setBusy('');}
+  // 29-12-2026: lo que Luis escribe y no es un gasto nuevo. Las órdenes cortas («empresa», «mío», «borra») van directo;
+  // lo demás lo interpreta gastos-charla, que solo propone: aquí se valida y se guarda, y se confirma lo que de verdad quedó.
+  async function conversar(tx,int,n){
+    var u=msR.current.filter(function(m){return m.lado==='sistema'&&(m.items||[]).length;}).slice(-1)[0],q=esPregunta(tx),pal=n.split(' ').length;
+    if(!q&&u&&(/^(borra|elimina|quita|deshaz|cancela)\w*( (eso|lo|ese|el ultimo|ultimo))?$/.test(n)||(pal<=3&&(int.tipo||int.motivo))||(int.tipo==='mensajero'&&pal<=5))){await seguir(int,n);return;}
+    var its=u?u.items.map(function(x,i){var g=x.gasto?L.find(function(y){return y.id===x.gasto;}):null;return (x.estado==='anotado'||x.estado==='pregunta')?{n:i+1,estado:x.estado,monto:g?g.monto:x.monto,fecha:x.fecha,nombre:(g&&g.descripcion)||x.desc||'',pagado_a:x.destino||'',de:x.estado==='anotado'?(x.tipo==='mensajero'?'adelanto a '+x.men:x.tipo==='socio'?'Luis: '+nomCat(g?g.categoria:x.cat):'empresa'):'',categoria:g&&g.imputacion!=='socio'?g.categoria:(x.tipo==='empresa'?x.cat:'')}:null;}).filter(Boolean).slice(0,12):[];
+    var delM=L.filter(function(g){return g.mes_cuenta===p.mes;}),tot={};delM.forEach(function(g){var k=g.categoria===CAT_MEN?CAT_MEN:g.imputacion==='socio'?'Luis: '+nomCat(g.categoria):'Empresa: '+g.categoria;tot[k]=(tot[k]||0)+(+g.monto||0);});
+    var cv=msR.current.slice(0,-1).slice(-8).map(function(m){return {quien:m.lado==='luis'?'Luis':'tú',texto:m.texto||((m.items||[]).length?m.items.map(function(x){return '['+$$(x.monto)+' '+(x.desc||x.destino||'')+': '+x.estado+']';}).join(' '):'')||(m.imagenes&&m.imagenes.length?'[imagen]':'')};});
+    var j=null;try{var ac=new AbortController(),to=setTimeout(function(){ac.abort();},25000);try{var r=await fetch(CHARLA_URL,{method:'POST',headers:await A.headersIA(),signal:ac.signal,body:JSON.stringify({mensaje:tx,pregunta:q,conversacion:cv,gastos_recientes:its,hoy:ctx.hoy,mensajeros:ctx.men,categorias:CATS,
+        mes:{nombre:nomMes(p.mes),resumen:resumen(),totales:tot,gastos:delM.slice().sort(function(a,b){return b.fecha<a.fecha?-1:1;}).slice(0,60).map(function(g){return [g.sin_dia?'':g.fecha.slice(5),Math.round(g.monto),g.descripcion||'',g.categoria];})}})});if(r.ok)j=await r.json();}finally{clearTimeout(to);}}catch(e){j=null;}
+    if(!j){if(/\bcuanto\b|\bresumen\b|\bcomo voy\b/.test(n))await decir('sistema',resumen());
+      else if(!q&&(pal<=4||!u))await seguir(int,n);
+      else if(!q)await decir('sistema','No pude leer bien eso ahora y no cambié nada. Escríbelo corto (por ejemplo «bencina del furgón») o toca Editar en el gasto.');
+      else{var a=its.filter(function(x){return x.estado==='anotado';}).slice(-1)[0];await decir('sistema',a?'Así quedó: «'+a.nombre+'», '+$$(a.monto)+', '+a.de+(a.categoria?', en '+nomCat(a.categoria):'')+'. Para corregirlo toca Editar.':'No pude responderte ahora. Intenta de nuevo en un momento.');}
+      return;}
+    var sel=its.find(function(x){return x.n===j.n;})||(its.length===1?its[0]:null);
+    if(q||j.accion==='responder'||!sel){await decir('sistema',j.respuesta||'¿A cuál gasto te refieres?');return;}
+    var i=sel.n-1,it=u.items[i];
+    if(j.accion==='borrar'){if(it.estado!=='anotado'){await ponerItem(u.id,i,{estado:'quitado'});await decir('sistema','Listo, no lo anoto.');return;}await quitar(u.id,i,'quitado');await decir('sistema','Listo, quité el gasto de '+$$(sel.monto)+'.');return;}
+    var cat=CATS.indexOf(j.categoria)>=0?j.categoria:null,men=j.mensajero?ctx.men.find(function(x){return NRM(x)===NRM(j.mensajero);})||null:null,det=j.detalle&&!esPregunta(j.detalle)?cap1(j.detalle):'';
+    var tipo=j.de==='mio'||j.de==='trompiz'?'socio':j.de||null;if(tipo==='mensajero'&&!men){await decir('sistema','¿A cuál mensajero fue?');return;}
+    var cs=j.de==='trompiz'?CAT_SOC:null;
+    if(it.estado==='pregunta'){if(det)await ponerItem(u.id,i,{desc:det});if(!tipo){await decir('sistema',(det?'Le puse «'+det+'». ':'')+'¿Es de la empresa o tuyo?');return;}await anotar(u.id,i,{tipo:tipo,men:men,cat:tipo==='empresa'?cat:cs});return;}
+    var otro=tipo&&(tipo!==it.tipo||(tipo==='mensajero'&&men!==it.men)||(tipo==='socio'&&!!cs!==(it.cat===CAT_SOC)));
+    if(otro){await quitar(u.id,i);if(det)await ponerItem(u.id,i,{desc:det});await anotar(u.id,i,{tipo:tipo,men:men,cat:tipo==='empresa'?cat:cs,forzar:!it.personal});await decir('sistema','Corregido. Ahora es '+(tipo==='empresa'?'de la empresa':tipo==='mensajero'?'adelanto a '+nomM(men):cs?'de tu socio Luis Trompiz':'tuyo')+'.');return;}
+    var f={};if(det&&det!==sel.nombre)f.descripcion=det;if(it.tipo==='empresa'){var c2=cat||(det&&categoria(det)!=='Otro'?categoria(det):null);if(c2&&c2!==sel.categoria)f.categoria=c2;}
+    if(!Object.keys(f).length){await decir('sistema',j.respuesta||'Ya está así: «'+sel.nombre+'»'+(sel.categoria?', en '+nomCat(sel.categoria):'')+'.');return;}
+    var w=await db.from('gastos_empresa').update(Object.assign({updated_at:new Date().toISOString()},f)).eq('id',it.gasto).select('id');if(w.error)throw w.error;if(!(w.data||[]).length){await decir('sistema','Ese gasto ya no está anotado.');return;}
+    await ponerItem(u.id,i,Object.assign({},f.descripcion?{desc:f.descripcion}:{},f.categoria?{cat:f.categoria}:{}));
+    await decir('sistema','Listo. Quedó «'+(f.descripcion||sel.nombre)+'»'+(it.tipo==='empresa'?', de la empresa, en '+nomCat(f.categoria||sel.categoria):'')+'.');}
   // Respuesta escrita a lo último que se preguntó o anotó
   async function seguir(int,n){if(/\d{4,}|\d[.,]\d{3}/.test(n)){await decir('sistema','No entendí el monto. Escríbelo así: 20.000 limpieza empresa.');return;}
     var u=msR.current.filter(function(m){return m.lado==='sistema'&&(m.items||[]).length;}).slice(-1)[0];
@@ -396,7 +428,7 @@ function ChatGastos(p){
       if(!hizo)await decir('sistema',int.desc?'Anotado el detalle. ¿Es de la empresa o tuyo?':'¿Es de la empresa o tuyo?');return;}
     if(hechos.length&&(int.tipo||int.desc)){var h1=hechos.slice(-1)[0],i1=u.items[h1];
       if(int.tipo&&int.tipo!=='adelanto'&&(int.tipo!==i1.tipo||int.men||int.cat)){await quitar(u.id,h1);if(int.desc)await ponerItem(u.id,h1,{desc:int.desc});await anotar(u.id,h1,{tipo:int.tipo,men:int.men,cat:int.cat,forzar:!i1.personal});await decir('sistema','Corregido.');}
-      else if(int.desc){var r=await db.from('gastos_empresa').update(Object.assign({descripcion:int.desc,updated_at:new Date().toISOString()},i1.tipo==='empresa'?{categoria:categoria(int.desc)}:{})).eq('id',i1.gasto);if(r.error)throw r.error;await ponerItem(u.id,h1,{desc:int.desc});await decir('sistema','Listo, le puse «'+int.desc+'».');}
+      else if(int.desc){var r=await db.from('gastos_empresa').update(Object.assign({descripcion:int.desc,updated_at:new Date().toISOString()},i1.tipo==='empresa'&&categoria(int.desc)!=='Otro'?{categoria:categoria(int.desc)}:{})).eq('id',i1.gasto);if(r.error)throw r.error;await ponerItem(u.id,h1,{desc:int.desc});await decir('sistema','Listo, le puse «'+int.desc+'».');}
       return;}
     await decir('sistema','No te entendí. Mándame el pantallazo, o escribe el monto y qué fue. También puedes preguntarme cuánto te queda.');}
   async function agregar(files){for(var i=0;i<files.length;i++){try{var d=await prepararImagen(files[i]);setFs(function(l){if(l.length>=10){return l;}return l.concat([d]);});}catch(e){toast(e.message||String(e));}}}
