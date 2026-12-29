@@ -20,28 +20,8 @@
 (function(){
 var useState=React.useState,useEffect=React.useEffect;
 var db=window.__app.db;
-var confirmarCodigo=window.__app.confirmarCodigo;
 var sbRegistrarHistorial=window.__app.sbRegistrarHistorial;
 var fechaHoyCL=window.__app.fechaHoyCL;
-// sincronizarContadorPGSO NO está expuesto en window.__app (solo se usa en el bootstrap
-// inicial) -- se replica acá mismo el resync liviano contra la misma RPC que usa esa función,
-// para el caso raro de choque de código PGSO (ver insertarEnvioMarket más abajo).
-var PGSO_KEY='transpgso_v2_pgso_counter';
-function resincronizarContadorPGSO(){
-  return db.rpc('obtener_max_codigo_pgso').then(function(res){
-    try{
-      if(res&&res.data){
-        var m=/^PGSO(\d+)$/.exec(res.data);
-        if(m){
-          var maxDb=parseInt(m[1],10);
-          var actual=parseInt(localStorage.getItem(PGSO_KEY)||'0',10);
-          if(maxDb>actual)localStorage.setItem(PGSO_KEY,String(maxDb));
-        }
-      }
-    }catch(e){}
-  }).catch(function(){});
-}
-
 var ESTADOS_PAGO=[
   {val:'pendiente',label:'Pendiente',color:'#b07d10',bg:'rgba(176,125,16,0.12)'},
   {val:'confirmado',label:'Confirmado',color:'#2e7d4f',bg:'rgba(46,125,79,0.1)'},
@@ -126,20 +106,8 @@ function insertarEnvioMarket(pedido){
     fuente:'market',
     lat:pedido.lat!=null?+pedido.lat:null,lng:pedido.lng!=null?+pedido.lng:null
   };
-  function intentar(intentos){
-    // confirmarCodigo() es SÍNCRONA (lee/escribe localStorage, no devuelve Promise) --
-    // a diferencia de getSiguienteCodigo() en PortalCliente que la envuelve en async solo
-    // para poder usar await ahí. Acá se usa directo, sin .then().
-    var codigo=confirmarCodigo();
-    return db.from('envios').insert(Object.assign({codigo:codigo},base)).select().single().then(function(res){
-        if(!res.error)return res.data;
-        if(res.error.code==='23505'&&intentos<2){
-          return resincronizarContadorPGSO().then(function(){return intentar(intentos+1);});
-        }
-        throw res.error;
-      });
-  }
-  return intentar(0);
+  // 29-12-2026: el código lo entrega el servidor (ver crearEnvioPGSO en index.html).
+  return window.__app.crearEnvioPGSO(base);
 }
 
 
