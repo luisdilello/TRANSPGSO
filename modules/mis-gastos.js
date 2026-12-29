@@ -219,6 +219,8 @@ function semanaAdelanto(fecha,men,semanas){var d=new Date(fecha+'T12:00:00');var
   for(var i=0;i<5;i++){var x=(semanas[s]||{}).datos||{};var f=(x.filas||{})[men]||{};if(!f.pagado&&!x.cerrada)return {s:s,manual:f.adelanto!=null?+f.adelanto:null};s=masD(s,7);}return {s:s,manual:null};}
 function buscarIgual(cap,gastos){return gastos.find(function(g){if(cap.operacion&&g.n_documento&&g.n_documento===cap.operacion&&Math.round(g.monto)===cap.monto)return true;if(Math.round(g.monto)!==cap.monto)return false;
   // mismo monto a otra persona no es repetido (varios adelantos iguales el mismo día)
+  // 29-12-2026: lo que se le manda a un mensajero nunca es el adelanto propio de Luis; y si él escribe «adelanto a X», solo puede repetirse con otro adelanto de X
+  if(cap.men&&!g.mensajero&&(g.imputacion==='socio'||cap.dicho))return false;
   if(cap.operacion&&g.n_documento&&g.origen==='chat')return false;if(cap.men&&g.mensajero&&cap.men!==g.mensajero)return false;if(!!cap.men!==!!g.mensajero&&(cap.destino||cap.men)&&g.mensajero)return false;if(cap.destino&&g.proveedor&&g.origen==='chat'&&!g.mensajero&&compartidos(cap.destino,g.proveedor)<1)return false;
   if(g.sin_dia)return g.mes_cuenta===cap.fecha.slice(0,7);if(deFactura(g)&&cap.rut&&soloRut(cap.rut)===soloRut(g.rut_proveedor)&&cap.fecha>=g.fecha&&dias(g.fecha,cap.fecha)<=45)return true;return dias(g.fecha,cap.fecha)<=2;})||null;}
 // Gastos ya anotados a los que puede corresponder una factura
@@ -248,7 +250,7 @@ function resolver(cap,int,ctx){var it={monto:cap.monto,fecha:cap.fecha||ctx.hoy,
     if(cs.length&&!m){it.estado='factura';it.cands=cs.slice(0,4).map(function(g){return g.id;});var mismo=cs.filter(function(g){return !g.sin_dia&&g.fecha===it.fecha;});if(cs.length===1||mismo.length===1)it.igual=(mismo[0]||cs[0]).id;it.auto=!!it.igual&&cap.seguro!==false&&fc.ok&&!!fc.receptor&&!ajena;return it;}
     var ct=categoria(it.desc+' '+it.destino);if(!it.aviso&&/copec|arcoprime/i.test(it.destino))it.aviso=dias(it.fecha,ctx.hoy)<=1?'Esa carga todavía no llega desde tu correo. Puedes anotarla: no se va a duplicar.':'No calza con ninguna carga anotada. Si junta varias cargas, no la anotes: se sumarían dos veces.';else if(!it.aviso&&/arriendo/i.test(it.desc))it.aviso='El arriendo va en Gastos fijos del Cierre. Si ya está ahí, no lo anotes aquí.';
     if(!int.tipo&&!m){it.sug='empresa';it.cat=ct;return it;}}
-  var ig=buscarIgual({monto:cap.monto,fecha:it.fecha,operacion:cap.operacion,destino:cap.destino,men:m,rut:cap.rut},ctx.gastos);if(ig){it.estado='repetido';it.igual=ig.id;return it;}
+  var ig=buscarIgual({monto:cap.monto,fecha:it.fecha,operacion:cap.operacion,destino:cap.destino,men:m,dicho:int.tipo==='mensajero'||int.tipo==='adelanto'&&!!m,rut:cap.rut},ctx.gastos);if(ig){it.estado='repetido';it.igual=ig.id;return it;}
   if(m&&int.tipo!=='empresa'&&int.tipo!=='socio'){var pg=ctx.pagos.some(function(p){return p.men&&nomArch(p.men)===m&&Math.round(p.m)===cap.monto&&dias(p.f,it.fecha)<=7;});if(pg&&!int.adel){it.estado='pago';return it;}}
   var firme=cap.seguro!==false&&cap.estado!=='pendiente';
   if(int.varios){it.opciones=int.varios;return it;}
