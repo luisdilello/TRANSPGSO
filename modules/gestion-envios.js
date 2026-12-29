@@ -805,6 +805,9 @@ const mensajerosActivos=mensajeros.filter(m=>m.activo);const clientesActivos=cli
               if(/^Direcci/i.test(c))break;
             }
           }
+          // Etiqueta del sitio propio de DMT (otro formato; ver leerEtiquetasDMT en index.html)
+          let telefonoEt='';const dmt=(window.__app.leerEtiquetasDMT(tc.items)||[])[0];
+          if(dmt){codigo=dmt.codigo;destinatario=dmt.destinatario;direccion=dmt.direccion;referencia=dmt.referencia;comuna=dmt.comuna;telefonoEt=dmt.telefono;}
           if(!comuna)console.warn('PDF Flex: no se detecto comuna en pagina '+i+' (codigo '+codigo+'). Lineas extraidas:',lineas);
           if(!codigo)continue;
           // Renderizar página como imagen
@@ -823,7 +826,7 @@ const mensajerosActivos=mensajeros.filter(m=>m.activo);const clientesActivos=cli
           envios.push({
             id:Date.now()+i,
             codigo,cliente,destinatario,direccion,referencia,
-            comuna:matchComuna(comuna.toUpperCase()),zona,telefono:'',fecha,
+            comuna:matchComuna(comuna.toUpperCase()),zona,telefono:telefonoEt,fecha,
             estado:'en_bodega',mensajero:'',monto:0,
             nota:referencia?'Ref: '+referencia:'',
             fuente:'externo',foto_etiqueta,

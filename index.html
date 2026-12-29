@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261229135411;
+window.__MODULES_VERSION=20261229161457;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -6317,7 +6317,13 @@ function ImportarPDFColecta(_ref_ipdf){
         });
         if(bloqueActual.length>0){bloques.push(bloqueActual);bloquesX.push(bloqueXAct);}
         var envioObjsPagina=[];
-        bloques.forEach(function(bloqueLineas,bIdx){
+        var etiqDMT=leerEtiquetasDMT(tc.items);
+        etiqDMT.forEach(function(d){
+          if(envios.some(function(x){return x.codigo===d.codigo;}))return;
+          var o={codigo:d.codigo,cliente:clientePDF,destinatario:d.destinatario,direccion:d.direccion,referencia:d.referencia,comuna:d.comuna,fecha:fechaHoyCL(),fechaEtiqueta:d.fechaEtiqueta,estado:'en_bodega',mensajero:'',monto:0,nota:d.referencia||'',fuente:'flex',telefono:d.telefono,foto_etiqueta:null,historial:[{fecha:new Date().toISOString(),estado:'en_bodega',nota:'Importado desde PDF DMT'}]};
+          envios.push(o);envioObjsPagina.push({obj:o,x:d.x});
+        });
+        if(!etiqDMT.length)bloques.forEach(function(bloqueLineas,bIdx){
           var codigo='',destinatario='',direccion='',referencia='',comuna='',flexIdx=-1,fechaEtiqueta='';
           bloqueLineas.forEach(function(l,idx){
             var mCod=l.match(/Envio[:\s]+(\d[\d\s]{5,})/i);if(mCod&&!codigo)codigo=mCod[1].replace(/\s+/g,'');
@@ -7006,6 +7012,36 @@ function estadoPermitido(actual,nuevo,esAdmin,esSuper){
 }
 function crearEntradaHistorial(estado,nota,usuario){
   return{fecha:new Date().toISOString(),estado,nota:nota||'',usuario:usuario||'Sistema'};
+}
+// 29-12-2026: etiquetas del sitio propio de DMT (FALATALE.cl). Se parecen a las Flex pero traen "ENVÍO / TRACKING"
+// en vez de "Envio:" y los datos en la línea de abajo de cada título. Sus códigos (98 + 9 dígitos) NO existen en
+// Mercado Libre: no se cierran en la app Flex (ver es_codigo_flex_ml en la base, misma regla).
+function esCodigoFlexML(c){c=String(c||'');return/^\d{11}$/.test(c)&&!/^98/.test(c);}
+// Recibe los textos de una página del PDF (tc.items de pdf.js) y devuelve sus etiquetas DMT, o [] si no es ese formato.
+function leerEtiquetasDMT(items){
+  const its=(items||[]).filter(it=>it&&it.str&&it.str.trim()).map(it=>({t:it.str.trim(),x:it.transform[4],y:it.transform[5],h:Math.abs(it.transform[3])||it.height||8,w:it.width||0}));
+  const todo=its.map(i=>i.t).join(' ');
+  if(!/FALATALE/i.test(todo)||!/TRACKING/i.test(todo))return[];
+  // Una etiqueta por cada título "FLEX"; los trozos sin código se pegan a la etiqueta anterior.
+  let grupos=[],g=null;its.forEach(i=>{if(!g||/^FLEX\b/i.test(i.t)){g=[];grupos.push(g);}g.push(i);});
+  const tieneCod=gr=>gr.some(i=>/(^|\D)\d{11}(\D|$)/.test(i.t));
+  grupos=grupos.reduce((a,gr)=>{if(a.length&&!tieneCod(gr))a[a.length-1].push(...gr);else if(a.length&&!tieneCod(a[a.length-1]))a[a.length-1].push(...gr);else a.push(gr);return a;},[]);
+  return grupos.map(gr=>{
+    const ord=gr.slice().sort((a,b)=>b.y-a.y||a.x-b.x);const filas=[];
+    ord.forEach(i=>{const f=filas[filas.length-1];if(f&&Math.abs(f.y-i.y)<=Math.max(2,Math.min(f.h,i.h)*0.45))f.p.push(i);else filas.push({y:i.y,h:i.h,p:[i]});});
+    const L=filas.map(f=>f.p.sort((a,b)=>a.x-b.x).reduce((acc,i)=>{const sep=acc.fin==null||i.x-acc.fin>i.h*0.15?' ':'';return{s:acc.s+(acc.s?sep:'')+i.t,fin:i.x+i.w};},{s:'',fin:null}).s.replace(/\s+/g,' ').trim());
+    const busca=re=>L.findIndex(l=>re.test(l));
+    const T=/^(DESTINATARIO|CONTENIDO|INDICACI[OÓ]N|PEDIDO|ENV[IÍ]O\s*\/|REMITENTE|TEL[:.\s])/i;
+    const iT=busca(/TRACKING/i),iD=busca(/^DESTINATARIO/i),iC=busca(/^CONTENIDO/i),iI=busca(/^INDICACI/i),iTel=busca(/^TEL[:.\s]/i);
+    const cods=L.slice(Math.max(0,iT)).join(' ').match(/(?<!\d)\d{11}(?!\d)/);
+    let comuna='';for(let k=0;k<(iD<0?L.length:iD)&&!comuna;k++){const c=L[k].replace(/\s*(Regi[oó]n\s+)?Metropolitana.*$/i,'').trim();if(c&&!T.test(c)&&!/\d/.test(c)&&esComunaValida(c))comuna=matchComuna(c)||c;}
+    let destinatario='',direccion='';
+    if(iD>=0){const resto=L[iD].replace(/^DESTINATARIO[:\s]*/i,'').trim();const b=resto?[resto]:[];for(let k=iD+1;k<L.length&&!T.test(L[k]);k++)b.push(L[k]);destinatario=b.shift()||'';direccion=b.join(' ');}
+    let referencia='';if(iI>=0){const b=[L[iI].replace(/^INDICACI[OÓ]N(ES)?[:\s]*/i,'')];for(let k=iI+1;k<L.length&&!T.test(L[k])&&!/^\d{11}$/.test(L[k]);k++)b.push(L[k]);referencia=b.join(' ').trim();}
+    const bu=L.join(' ').match(/(\d+)\s*bulto/i);if(bu&&+bu[1]>1)referencia=(bu[1]+' bultos. '+referencia).trim();
+    const fe=L.slice(0,iD<0?L.length:iD).join(' ').match(/(?<!\d)(\d{2})-(\d{2})-(20\d{2})(?!\d)/);
+    return{codigo:cods?cods[0]:'',destinatario,direccion,comuna,telefono:iTel>=0?L[iTel].replace(/^TEL[:.\s]*/i,'').trim():'',referencia,fechaEtiqueta:fe?fe[3]+'-'+fe[2]+'-'+fe[1]:'',x:Math.min.apply(null,gr.map(i=>i.x))};
+  }).filter(e=>e.codigo);
 }
 // ── SCANNER DE CÓDIGOS ────────────────────────────────────────────
 function extraerCodigoQR(raw){
@@ -13904,7 +13940,7 @@ showMas&&/*#__PURE__*/React.createElement('div',{onClick:()=>setShowMas(false),s
       )
     )
   )
-),(showIniciarRuta||(envioActivo&&!inicioRuta&&['en_ruta','reprogramado'].indexOf(envioActivo.estado)>=0))&&React.createElement(IniciarRutaRider,{claro:tema==='light',usuario:usuario,flexPgso:envios.filter(function(e){return e.estado==='en_ruta'&&/^\d{11}$/.test(String(e.codigo));}).length,manuales:envios.filter(function(e){return e.estado==='en_ruta'&&!/^\d{11}$/.test(String(e.codigo));}).length,onClose:function(){setShowIniciarRuta(false);if(!inicioRuta)setEnvioActivo(null);},onListo:function(v){setInicioRuta(v);setShowIniciarRuta(false);}}),riderToast&&React.createElement('div',{style:{position:'fixed',bottom:24,left:'50%',transform:'translateX(-50%)',background:'#3A3D2E',color:'var(--gold)',padding:'12px 24px',borderRadius:10,fontWeight:700,fontSize:14,zIndex:99999,boxShadow:'0 4px 20px rgba(0,0,0,0.4)',whiteSpace:'nowrap'}},riderToast),envioActivo&&!(!inicioRuta&&['en_ruta','reprogramado'].indexOf(envioActivo.estado)>=0)&&/*#__PURE__*/React.createElement(EnvioAccion,{key:envioActivo.codigo,abrirDireccion:abrirDirAlEntrar,envio:envioActivo,usuario:usuario,toast:toast,estados:ESTADOS_RIDER,onClose:()=>{setAbrirDirAlEntrar(false);setEnvioActivo(null);setBusquedaEnvio('');setFiltro('pendientes');},onUpdate:(codigo,nuevoEstado,nota,foto,operador,offline)=>{if(estadoEsTerminal(envioActivo?.estado||'')){toast('⚠ Estado terminal. Contacta al admin.');return;}setEnvios(prev=>{const updated=prev.map(e=>e.codigo===codigo?{...e,estado:nuevoEstado,nota:nota||e.nota,_pendienteSync:!!offline,historial:[...(e.historial||[]),crearEntradaHistorial(nuevoEstado,nota,operador||usuario.nombre)]}:e).filter(e=>!(nuevoEstado==='en_bodega_fecha'&&e.codigo===codigo));const primerN=usuario.nombre.split(' ')[0].split(',')[0].trim().toLowerCase();lsSave('rider_envios_'+primerN,updated);return updated;});setEnvioActivo(prev=>({...prev,estado:nuevoEstado}));if(offline){toast('📴 Sin conexión — se guardó en el celular, se sincroniza solo cuando vuelva la señal');}else{toast(nuevoEstado==='en_bodega_fecha'?'✓ Reprogramado por fecha de entrega':'✓ Entrega registrada');}},onUpdateItem:(codigo,nuevoEstado)=>{
+),(showIniciarRuta||(envioActivo&&!inicioRuta&&['en_ruta','reprogramado'].indexOf(envioActivo.estado)>=0))&&React.createElement(IniciarRutaRider,{claro:tema==='light',usuario:usuario,flexPgso:envios.filter(function(e){return e.estado==='en_ruta'&&esCodigoFlexML(e.codigo);}).length,manuales:envios.filter(function(e){return e.estado==='en_ruta'&&!esCodigoFlexML(e.codigo);}).length,onClose:function(){setShowIniciarRuta(false);if(!inicioRuta)setEnvioActivo(null);},onListo:function(v){setInicioRuta(v);setShowIniciarRuta(false);}}),riderToast&&React.createElement('div',{style:{position:'fixed',bottom:24,left:'50%',transform:'translateX(-50%)',background:'#3A3D2E',color:'var(--gold)',padding:'12px 24px',borderRadius:10,fontWeight:700,fontSize:14,zIndex:99999,boxShadow:'0 4px 20px rgba(0,0,0,0.4)',whiteSpace:'nowrap'}},riderToast),envioActivo&&!(!inicioRuta&&['en_ruta','reprogramado'].indexOf(envioActivo.estado)>=0)&&/*#__PURE__*/React.createElement(EnvioAccion,{key:envioActivo.codigo,abrirDireccion:abrirDirAlEntrar,envio:envioActivo,usuario:usuario,toast:toast,estados:ESTADOS_RIDER,onClose:()=>{setAbrirDirAlEntrar(false);setEnvioActivo(null);setBusquedaEnvio('');setFiltro('pendientes');},onUpdate:(codigo,nuevoEstado,nota,foto,operador,offline)=>{if(estadoEsTerminal(envioActivo?.estado||'')){toast('⚠ Estado terminal. Contacta al admin.');return;}setEnvios(prev=>{const updated=prev.map(e=>e.codigo===codigo?{...e,estado:nuevoEstado,nota:nota||e.nota,_pendienteSync:!!offline,historial:[...(e.historial||[]),crearEntradaHistorial(nuevoEstado,nota,operador||usuario.nombre)]}:e).filter(e=>!(nuevoEstado==='en_bodega_fecha'&&e.codigo===codigo));const primerN=usuario.nombre.split(' ')[0].split(',')[0].trim().toLowerCase();lsSave('rider_envios_'+primerN,updated);return updated;});setEnvioActivo(prev=>({...prev,estado:nuevoEstado}));if(offline){toast('📴 Sin conexión — se guardó en el celular, se sincroniza solo cuando vuelva la señal');}else{toast(nuevoEstado==='en_bodega_fecha'?'✓ Reprogramado por fecha de entrega':'✓ Entrega registrada');}},onUpdateItem:(codigo,nuevoEstado)=>{
   // A diferencia de onUpdate (pensado para el envío que abrió el modal), esto lo usa el botón
   // rápido "Entregado" de la vista de grupo -- ahí "codigo" puede ser el de un HERMANO del
   // grupo, distinto al que abrió el modal, así que no debe tocar envioActivo (eso pisaría el
@@ -15889,7 +15925,7 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
               linea+=it.str;lastY=y;
             });
             if(linea.trim())lineas.push(linea.trim());
-            var codigo='',destinatario='',direccion='',referencia='',comuna='';
+            var codigo='',destinatario='',direccion='',referencia='',comuna='',telefonoEt='';
             var flexIdx=-1;
             lineas.forEach(function(l,idx2){
               var mCod=l.match(/Envio[:\s]+(\d[\d\s]{5,})/i);
@@ -15918,6 +15954,8 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
                 if(/^Direcci/i.test(c))break;
               }
             }
+            var etiqDMT=leerEtiquetasDMT(tc.items);
+            if(etiqDMT.length){var dm=etiqDMT[0];codigo=dm.codigo;destinatario=dm.destinatario;direccion=dm.direccion;referencia=dm.referencia;comuna=dm.comuna;telefonoEt=dm.telefono;}
             if(!codigo)continue;
             var dataUrlFotoPortal=null;
             try{
@@ -15928,9 +15966,11 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
               dataUrlFotoPortal=cv.toDataURL('image/jpeg',0.72);
               cv.width=0;cv.height=0;
             }catch(re){console.warn('Error render pág '+i,re);}
-            var envioObjPortal={codigo:codigo,destinatario:destinatario,direccion:direccion,comuna:comuna.toUpperCase(),referencia:referencia,telefono:'',monto:0,foto_etiqueta:null};
+            var envioObjPortal={codigo:codigo,destinatario:destinatario,direccion:direccion,comuna:comuna.toUpperCase(),referencia:referencia,telefono:telefonoEt,monto:0,foto_etiqueta:null};
             enviosPDF.push(envioObjPortal);
             if(dataUrlFotoPortal)pendientesFotoPortal.push({envioObj:envioObjPortal,dataUrlFoto:dataUrlFotoPortal});
+            // Página con varias etiquetas DMT: las demás se agregan con la foto de la misma página.
+            etiqDMT.slice(1).forEach(function(d2){if(enviosPDF.some(function(x){return x.codigo===d2.codigo;}))return;var o2={codigo:d2.codigo,destinatario:d2.destinatario,direccion:d2.direccion,comuna:(d2.comuna||'').toUpperCase(),referencia:d2.referencia,telefono:d2.telefono,monto:0,foto_etiqueta:null};enviosPDF.push(o2);if(dataUrlFotoPortal)pendientesFotoPortal.push({envioObj:o2,dataUrlFoto:dataUrlFotoPortal});});
           }catch(pe){console.warn('Error página '+i+':',pe.message);}
         }
         // Subir todas las fotos en paralelo (6 a la vez) en vez de una por una - mismo fix de rendimiento
@@ -16451,7 +16491,7 @@ window.__app = {
   SUPA_URL, SUPA_KEY, headersIA, intentarConColaOffline, encolarAccionOffline,
   db, lsLoad, lsSave, exportToExcel, exportarCircuit, ExportBtn, ImportarPDFColecta, fechaHoyCL,
   AdminEditarEnvio, COMUNAS_CHILE, ESTADOS_ENVIO, FotosEntregaConRecarga, Modal, matchComuna, esComunaValida,
-  crearEnvioPGSO, crearEntradaHistorial, diasDesdeFecha, esEnvioAtrasado, estadoBadge,
+  crearEnvioPGSO, leerEtiquetasDMT, esCodigoFlexML, crearEntradaHistorial, diasDesdeFecha, esEnvioAtrasado, estadoBadge,
   estadoInfo, imprimirFotoEtiqueta, abrirVentanaEtiquetas, normalizarNombre, playSound, subirFotoStorage,
   Badge, COMUNAS_RM_LIST, DocumentosMensajero, KpiBar, PestanasMensajero,
   enviarNotificacionPush, fmt, ConteoAyudas, HistorialCierres, PlanillaRetiros,
