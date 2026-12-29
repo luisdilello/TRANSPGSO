@@ -549,13 +549,17 @@ marcarMultas(ids,v);}
       h('div',{style:{padding:'6px 10px',fontSize:11.5,color:dif?'#c00000':'#375623',fontWeight:700}},'Total periferias en la base: '+c.perTotalBase+' · Diferencia: '+dif+(dif?' (hay cantidades escritas a mano o periferias sin tarifa)':' (cuadra)')));}
 
   function tablaRetiros(){var tt=c.retRows.reduce(function(a,x){return a+(+x.total||0);},0);
-    function setLista(fn){cambiar(function(n){n.retiros=n.retiros||{};if(!n.retiros.lista)n.retiros.lista=c.retRows.map(function(x){return{m:x.m,cant:x.cant,total:x.total};});fn(n.retiros.lista);});}
+    function setLista(fn){cambiar(function(n){n.retiros=n.retiros||{};if(!n.retiros.lista||!n.retiros.lista.length)n.retiros.lista=c.retRows.map(function(x){return{m:x.m,cant:x.cant,total:x.total};});fn(n.retiros.lista);});}
+    // 29-12-2026: la × de una fila que viene de Retiros los desmarca y vuelven a pendientes (antes la fila reaparecía sola)
+    function quitarFila(x,i){if(datos.retiros&&datos.retiros.lista&&datos.retiros.lista.length){setLista(function(l){l.splice(i,1);});return;}
+      var L=retSis.filter(function(r){return norm(r.mensajero)===x.m;});if(L.some(function(r){return r.pago_semana;})){toast('Esos retiros ya quedaron pagados con '+x.m+'. Desmarca Pagado primero.');return;}
+      quitarRet(L);}
     return h(Caja,null,h(Titulo,null,'Pago extra por retiros (marcados a pago en Retiros)'),
       h('label',{style:{display:'flex',gap:8,alignItems:'center',padding:'6px 10px',fontSize:12.5,fontWeight:700,cursor:'pointer'}},h('input',{type:'checkbox',checked:!!c.retIncl,onChange:function(e){var v=e.target.checked;cambiar(function(n){n.retiros=n.retiros||{};n.retiros.incluir=v;});}}),'Pagar los retiros marcados en esta semana'),
       h('table',{style:{borderCollapse:'collapse',width:'100%'}},h('thead',null,h('tr',null,['Mensajero','Total retiros','Total a pagar',''].map(function(t,i){return h('th',{key:i,style:Object.assign({},thS,{position:'static',textAlign:i===1||i===2?'right':'left'})},t);}))),
         h('tbody',null,c.retRows.map(function(x,i){return h('tr',{key:i},h(CeldaTxt,{valor:x.m,onChange:function(v){setLista(function(l){l[i].m=v.toUpperCase();});}}),
             h(Celda,{valor:+x.cant||0,money:false,w:60,onChange:function(v){setLista(function(l){l[i].cant=v||0;});}}),h(Celda,{valor:+x.total||0,onChange:function(v){setLista(function(l){l[i].total=v||0;});}}),
-            h('td',{style:tdS},h('button',{type:'button',onClick:function(){setLista(function(l){l.splice(i,1);});},style:{border:'none',background:'none',color:'#999',cursor:'pointer',fontWeight:900}},'×')));}),
+            h('td',{style:tdS},h('button',{type:'button',title:'Quitar de este pago',onClick:function(){quitarFila(x,i);},style:{border:'none',background:'none',color:'#999',cursor:'pointer',fontWeight:900}},'×')));}),
           h('tr',null,h('td',{style:Object.assign({},tdT,{textAlign:'left'})},'TOTAL'),h('td',{style:tdT}),h('td',{style:tdT},$$(tt)),h('td',{style:tdT})))),
       h('div',{style:{padding:6}},h(Btn,{onClick:function(){setLista(function(l){l.push({m:'',cant:0,total:0});});}},'Agregar fila')));}
 
