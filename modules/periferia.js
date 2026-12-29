@@ -21,7 +21,8 @@
       var g=function(k){var y=c.find(function(z){return z.types.indexOf(k)>=0;});return y?y.long_name:'';};
       var comM=g('administrative_area_level_3')||g('locality');
       var exacta=t.indexOf('street_address')>=0||t.indexOf('premise')>=0||t.indexOf('subpremise')>=0;
-      var nums=dir.match(/\d+/g)||[];var numG=String(g('street_number')).replace(/\D.*$/,'');
+      // 28-12-2026: «5879» y «05879» son la misma puerta: se comparan sin los ceros de adelante
+      var sc=function(n){return String(n).replace(/^0+(?=\d)/,'');};var nums=(dir.match(/\d+/g)||[]).map(sc);var numG=sc(String(g('street_number')).replace(/\D.*$/,''));
       if(!exacta||!numG||nums.indexOf(numG)<0){res(null);return;}
       if(comM&&norm(comM)!==norm(com)){res(null);return;}
       var l=x.geometry.location;res({lat:l.lat(),lng:l.lng()});
