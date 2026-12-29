@@ -183,6 +183,7 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   var _ac=useState({}),adelChat=_ac[0],setAdelChat=_ac[1];
   function leerAdelChat(l){return db.rpc('archivo_adelantos',{p_semana:l}).then(function(r){if(r.error)throw r.error;var o={};(r.data||[]).forEach(function(x){var k=norm(x.mensajero);o[k]=(o[k]||0)+(+x.monto||0);});return o;});}
   var _rd=useState({disp:[],carg:[]}),rend=_rd[0],setRend=_rd[1]; // 24-12-2026: dinero de Por cobrar que el mensajero no ha rendido
+  var _su=useState([]),sinUbi=_su[0],setSinUbi=_su[1]; // 28-12-2026: entregados que la sectorización no pudo ubicar
   var tGuardar=useRef(null),cargado=useRef(false);var _rc=useState(0),recarga=_rc[0],setRecarga=_rc[1];var cerrRef=useRef(false);var _cc=useState(false),confCerrar=_cc[0],setConfCerrar=_cc[1];var _pa=useState(null),pagoAsk=_pa[0],setPagoAsk=_pa[1];var pagoTras=useRef(null);
   useEffect(function(){try{localStorage.setItem('archivo_pago_semana',lunes);}catch(e){}setPagoAsk(null);pagoTras.current=null;},[lunes]);
   useEffect(function(){var vivo=true;cargado.current=false;if(pubRef)pubRef.current={};setBase(null);setGuardado('');
@@ -226,6 +227,9 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       setEquipos(((r[7].data)||[]).filter(function(u){return (u.equipo||[]).length;}));
       setTimeout(function(){cargado.current=true;},0);
     }).catch(function(e){if(vivo){toast('No se pudo cargar la semana: '+(e.message||e));setBase([]);}});
+    return function(){vivo=false;};},[lunes,recarga]);
+  useEffect(function(){var vivo=true;setSinUbi([]);if(sem.hasta<'2026-12-28')return;
+    Promise.resolve(window.__periferia||(window.loadScriptOnce&&window.loadScriptOnce('periferia','modules/periferia.js'))).then(function(){return window.__periferia.entregadosSinUbicar(sem.desde,sem.hasta);}).then(function(l){if(vivo)setSinUbi(l||[]);}).catch(function(){});
     return function(){vivo=false;};},[lunes,recarga]);
   // Si Yohana recibe el dinero mientras tanto, el paquete sale solo de la lista.
   useEffect(function(){var iv=window.__app.intervaloVisible;if(!iv)return;return iv(function(){if(!cargado.current||cerrRef.current)return;db.rpc('archivo_por_rendir',{p_semana:sem.desde}).then(function(r){if(r&&r.data&&!cerrRef.current)setRend(r.data);},function(){});leerAdelChat(sem.desde).then(function(o){if(!cerrRef.current)setAdelChat(function(a){return JSON.stringify(a)===JSON.stringify(o)?a:o;});},function(){});},120000,['rendiciones_cobro'],5000);},[lunes]);
@@ -432,6 +436,7 @@ marcarMultas(ids,v);}
   c.filas.forEach(function(f){if(f.sinTarifa)alertas.push(['err',f.m+' tiene envíos y no tiene tarifa']);if(f.total<0)alertas.push(['err',f.m+' queda con total negativo ('+$$(f.total)+')']);});
   c.filas.forEach(function(f){if(f.rendD.length&&!f.pagado&&f.n)alertas.push(['warn',f.m+' tiene '+$$(sumaR(f.rendD))+' por rendir sin descontar']);});
   var difPer=c.perRows.reduce(function(a,x){return a+x.cant;},0)-c.perTotalBase;if(difPer)alertas.push(['warn','Periferias: '+difPer+' de diferencia con la base']);
+  if(sinUbi.length){var su={};sinUbi.forEach(function(e){var k=norm(e.mensajero)||'Sin mensajero';su[k]=(su[k]||0)+1;});alertas.unshift(['warn',(sinUbi.length>1?sinUbi.length+' entregas sin ubicar: pueden ser periferia':'1 entrega sin ubicar: puede ser periferia')+' ('+Object.keys(su).map(function(k){return k+' '+su[k];}).join(', ')+'). Se marcan en Mapa de Rutas, botón Periferia']);}
   c.filas.forEach(function(f){var pn=prevN[f.m]||0;if(pn>=40&&f.n<pn*0.5)alertas.push(['info',f.m+' bajó de '+pn+' a '+f.n+' envíos']);});
   if(!c.retIncl&&c.retRows.length)alertas.push(['warn','Hay retiros marcados a pago que no se están pagando esta semana']);
   var cerrada=!!(datos&&datos.cerrada);cerrRef.current=cerrada;BLOQ=cerrada;
