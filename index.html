@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261230161601;
+window.__MODULES_VERSION=20261230163653;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -5731,13 +5731,19 @@ window.esHoraFH=esHoraFH;
 function estadoVista(e){return e&&e.estado==='reprogramado'&&(e.reprog_fh===true||e.reprogFh===true)?'reprogramado_fh':(e&&e.estado);}
 window.estadoVista=estadoVista;
 function estadoInfo(val){return val==='reprogramado_fh'?INFO_FH:(ESTADOS_ENVIO.find(e=>e.val===val)||ESTADOS_ENVIO[0]);}function estadoBadge(val){const info=estadoInfo(val);return/*#__PURE__*/React.createElement("span",{style:{padding:'3px 10px',borderRadius:20,fontSize:10,fontWeight:700,letterSpacing:0.5,background:info.bg,color:info.color,whiteSpace:'nowrap'}},info.label);}// 18-12-2026: antes de imprimir, completa el tipo de operación (retiro) desde la base para que la franja salga siempre
-function abrirVentanaEtiquetas(lista,logoSrc,__w){var w=__w||window.open('','_blank','width=500,height=700');var faltan=(lista||[]).filter(function(e){return e&&e.codigo&&!e.tipoOperacion&&!e.tipo_operacion;}).map(function(e){return e.codigo;});
+// 30-12-2026 (Fernando eligió 2 y salieron 4): la ventana imprime UNA sola vez, muestra qué etiquetas lleva y cada impresión
+// queda registrada (tabla impresiones_etiquetas). El QR se dibuja acá, sin depender de cargar la librería en la ventana.
+window.__regImpresion=function(cods,vez){try{db.rpc('registrar_impresion_etiquetas',{p_codigos:cods,p_vez:vez}).then(function(){},function(){});}catch(e){}};
+function qrDataUrl(t){try{var d=document.createElement('div');new QRCode(d,{text:unescape(encodeURIComponent(String(t||''))),width:300,height:300,colorDark:'#2b2e20',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});var c=d.querySelector('canvas');return c?c.toDataURL('image/png'):'';}catch(e){return '';}}
+var __ultImp={k:'',t:0};
+function abrirVentanaEtiquetas(lista,logoSrc,__w){var vistosE={};lista=(lista||[]).filter(function(e){if(!e||!e.codigo)return !!e;if(vistosE[e.codigo])return false;vistosE[e.codigo]=1;return true;});
+  var kI=lista.map(function(e){return e.codigo;}).join(',');if(!__w&&kI===__ultImp.k&&Date.now()-__ultImp.t<2500)return;__ultImp={k:kI,t:Date.now()};var w=__w||window.open('','_blank','width=500,height=700');var faltan=(lista||[]).filter(function(e){return e&&e.codigo&&!e.tipoOperacion&&!e.tipo_operacion;}).map(function(e){return e.codigo;});
   if(!faltan.length){return __abrirVentanaEtiquetasBase(lista,logoSrc,w);}
   try{if(w)w.document.write('<p style="font-family:sans-serif;padding:20px;color:#555">Preparando etiquetas…</p>');}catch(e){}
   var fin=false;var go=function(m){if(fin)return;fin=true;__abrirVentanaEtiquetasBase((lista||[]).map(function(e){return m&&m[e.codigo]?Object.assign({},e,{tipoOperacion:m[e.codigo]}):e;}),logoSrc,w);};
   setTimeout(function(){go(null);},4000);
   db.from('envios').select('codigo,tipo_operacion').in('codigo',faltan.slice(0,500)).then(function(r){var m={};(r.data||[]).forEach(function(x){if(x.tipo_operacion)m[x.codigo]=x.tipo_operacion;});go(m);},function(){go(null);});}
-function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.open('','_blank','width=500,height=700');try{win.document.open();}catch(e){}const etiquetasHTML=lista.map(e=>{const qrData=e.codigo;return`
+function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.open('','_blank','width=500,height=700');try{win.document.open();}catch(e){}const conQR={};lista.forEach(e=>{conQR[e.codigo]=qrDataUrl(e.codigo);});const faltaQR=lista.some(e=>!conQR[e.codigo]);const etiquetasHTML=lista.map(e=>{return`
       <div class="etiqueta${(e.enUnCambio||(+e.monto>0)||esRetiroOp(e))?' pc':''}">
         <div class="hdr">
           <div class="logo-area"><div class="logo-crop"><img class="lg-c" src="${logoSrc}" onerror="this.style.display='none'" alt="TransPgso"/><img class="lg-p" src="${String(logoSrc||'').replace(/logo\.jpg.*$/,'logo-etiqueta.jpg')}" onerror="this.style.display='none'" alt=""/></div></div>
@@ -5778,7 +5784,7 @@ function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.op
           </div>
         </div>
         <div class="section-qr">
-          <div id="qr_${e.id}" class="qr-box" style="width:170px;height:170px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8px;color:#b0a888;line-height:1.3;">${e.codigo}</div>
+          <div id="qr_${e.id}" class="qr-box" style="width:170px;height:170px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8px;color:#b0a888;line-height:1.3;">${conQR[e.codigo]?`<img src="${conQR[e.codigo]}" width="150" height="150" alt="${e.codigo}"/>`:e.codigo}</div>
           <div style="flex:1">
             <div style="font-size:7px;color:#7a7d6a;letter-spacing:1px;text-transform:uppercase;margin-bottom:5px">Escanea el QR para ver detalles</div>
             <div class="cod-g">${String(e.codigo||'').slice(-4)}</div><div class="cod-c">${e.codigo}</div>
@@ -5789,7 +5795,7 @@ function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.op
           <span>transpgso.cl · Last Mile Delivery</span>
           <span>Santiago, Chile</span>
         </div>
-      </div>`;}).join('');const qrScripts=lista.map(e=>`
+      </div>`;}).join('');const qrScripts=lista.filter(e=>!conQR[e.codigo]).map(e=>`
       try{
         document.getElementById('qr_${e.id}').innerHTML='';
         new QRCode(document.getElementById('qr_${e.id}'),{
@@ -5799,7 +5805,7 @@ function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.op
       }catch(err){document.getElementById('qr_${e.id}').innerHTML='<div style="width:150px;height:150px;background:#f0e8d0"></div>';}
     `).join('\n');win.document.write(`<!DOCTYPE html><html><head>
     <meta charset="UTF-8"/><title>Etiquetas TransPgso</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+    ${faltaQR?'<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>':''}
     <style>
       *{box-sizing:border-box;margin:0;padding:0;}
       body{background:#f0f0f0;display:flex;flex-wrap:wrap;gap:10px;padding:10px;justify-content:center;}
@@ -5836,36 +5842,33 @@ function __abrirVentanaEtiquetasBase(lista,logoSrc,__w){const win=__w||window.op
       .etiqueta.pc .section-dir{padding:6px 13px;}
       .etiqueta.pc .qr-box{width:128px!important;height:128px!important;}
       .etiqueta.pc .qr-box img,.etiqueta.pc .qr-box canvas{width:120px!important;height:120px!important;}
+      .barra{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#23271b;color:#f1ecda;border-radius:8px;padding:10px 14px;font:600 14px Arial,sans-serif;line-height:1.4;}
+      .barra button{border:0;border-radius:8px;background:#e8c766;color:#1a1d13;font:700 14px Arial,sans-serif;padding:10px 14px;cursor:pointer;white-space:nowrap;}
       @media print{
         body{background:#fff;padding:0;gap:0;display:block;}
-        .etiqueta{border:none;margin:0;width:94mm;height:144mm;min-height:0;page-break-after:always;page-break-inside:avoid;}
-        .etiqueta:last-child{page-break-after:auto;}
+        .etiqueta{border:none;margin:0;width:94mm;height:143mm;min-height:0;page-break-inside:avoid;}
+        .etiqueta+.etiqueta{page-break-before:always;}
+        .barra{display:none!important;}
         @page{size:100mm 150mm;margin:3mm;}
       }
     </style>
     </head><body>
+    <div class="barra"><span>${lista.length===1?'1 etiqueta':lista.length+' etiquetas'}: ${lista.slice(0,12).map(e=>String(e.codigo||'').slice(-4)).join(', ')}${lista.length>12?'…':''}</span><button type="button" onclick="window.print()">Imprimir de nuevo</button></div>
     ${etiquetasHTML}
     <script>
-    window.onload=function(){
-      var intentosQR=0;var scriptReinyectado=false;
-      function intentarImprimir(){
-        if(typeof QRCode!=='undefined'){
-          ${qrScripts}
-          setTimeout(function(){window.print();},400);
-        }else if(intentosQR===10&&!scriptReinyectado){
-          scriptReinyectado=true;
-          try{var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';document.head.appendChild(s);}catch(e){}
-          intentosQR++;
-          setTimeout(intentarImprimir,250);
-        }else if(intentosQR<20){
-          intentosQR++;
-          setTimeout(intentarImprimir,250);
-        }else{
-          setTimeout(function(){window.print();},200);
-        }
-      }
-      intentarImprimir();
-    };
+    (function(){
+      var hecho=false,vez=0,CODS=${JSON.stringify(lista.map(e=>String(e.codigo||''))).replace(/</g,'\\u003c')};
+      window.addEventListener('beforeprint',function(){vez++;try{window.opener.__regImpresion(CODS,vez);}catch(e){}});
+      function imprimir(){if(hecho)return;hecho=true;window.print();}
+      function dibujar(){${qrScripts}}
+      var t0=Date.now(),falta=${faltaQR?'true':'false'};
+      (function esperar(){
+        if(hecho)return;
+        if(falta&&typeof QRCode!=='undefined'){falta=false;dibujar();}
+        var listas=Array.prototype.every.call(document.images,function(i){return i.complete;});
+        if((listas&&!falta)||Date.now()-t0>6000)setTimeout(imprimir,350);else setTimeout(esperar,150);
+      })();
+    })();
     <\/script>
     </body></html>`);win.document.close();}
 function Etiquetas(_ref22){var _document$querySelect1;let clientes=_ref22.clientes;const logoSrc=((_document$querySelect1=document.querySelector('.logo-img'))==null?void 0:_document$querySelect1.src)||'';const clientesActivos=clientes.filter(c=>c.activo);const newEnvio=()=>{var _clientesActivos$;return{id:Date.now(),codigo:'',tipoCliente:'registrado',cliente:((_clientesActivos$=clientesActivos[0])==null?void 0:_clientesActivos$.nombre)||'',rutRemitente:'',fecha:fechaHoyCL(),destinatario:'',telefono:'',direccion:'',comuna:'',referencia:'',monto:0,enUnCambio:false,nota:'',tipoOperacion:'entrega'};};const _useState50=useState([newEnvio()]),envios=_useState50[0],setEnvios=_useState50[1];const _useState51=useState(0),selected=_useState51[0],setSelected=_useState51[1];const _useState52=useState('form'),vista=_useState52[0],setVista=_useState52[1];const _useState53=useState(true),showHistorial=_useState53[0],setShowHistorial=_useState53[1];const _useStateHE=useState([]),historialEtiquetas=_useStateHE[0],setHistorialEtiquetas=_useStateHE[1];const _useStateHEL=useState(true),cargandoHistorial=_useStateHEL[0],setCargandoHistorial=_useStateHEL[1];const _useStatePH=useState('hoy'),periodoHist=_useStatePH[0],setPeriodoHist=_useStatePH[1];
@@ -16266,6 +16269,7 @@ function EtiquetasCliente({nombreCliente,envios,setEnvios,idioma}){
     ${etiquetasHTML}
     <script>
     window.onload=function(){
+      if(window.__yaImp)return;window.__yaImp=true;
       var intentosQR=0;var scriptReinyectado=false;
       function intentarImprimir(){
         if(typeof QRCode!=='undefined'){
