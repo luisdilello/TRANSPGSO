@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261230115951;
+window.__MODULES_VERSION=20261230121630;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -3588,7 +3588,12 @@ function CargaPorComuna(){
 function Dashboard(_ref7){
   let kpi=_ref7.kpi,mensajerosDia=_ref7.mensajerosDia,db=_ref7.db,enviosLocales=_ref7.enviosLocales,clientes=_ref7.clientes||[];
   // ── FILTRO DE PERÍODO ─────────────────────────────────────────
-  const _uP=useState('semana'),periodo=_uP[0],setPeriodo=_uP[1];
+  // 30-12-2026: abre en 'general' = todo lo que sigue abierto, de cualquier fecha, más lo recibido y lo cerrado hoy.
+  // Con los filtros por fecha, un envío viejo sin cerrar no aparecía en ninguna vista.
+  const _uP=useState('general'),periodo=_uP[0],setPeriodo=_uP[1];
+  const _uGE=useState([]),generalEnvios=_uGE[0],setGeneralEnvios=_uGE[1];
+  const _uGL=useState(true),cargandoGeneral=_uGL[0],setCargandoGeneral=_uGL[1];
+  const _uGX=useState(''),errorGeneral=_uGX[0],setErrorGeneral=_uGX[1];
   const _uMes=useState(new Date().toISOString().slice(0,7)),mesFiltro=_uMes[0],setMesFiltro=_uMes[1];
   const _uD1=useState(''),desde=_uD1[0],setDesde=_uD1[1];
   const _uD2=useState(''),hasta=_uD2[0],setHasta=_uD2[1];
@@ -3711,6 +3716,32 @@ function Dashboard(_ref7){
     const _limpiarRango=intervaloVisible(()=>fetchRango(true),120000,['envios']);
     return()=>{cancelado=true;_limpiarRango();};
   },[periodo,desde,hasta,db]);
+  // Vista General: la lista la arma la base (dashboard_general); después solo se piden los cambios.
+  useEffect(()=>{
+    if(!db||periodo!=='general')return;
+    let cancelado=false,cursorG=null,diaG='';
+    async function fetchGeneral(esRefresco){
+      if(!esRefresco)setCargandoGeneral(true);
+      try{
+        const hoyG=fechaHoyCL();
+        if(esRefresco&&cursorG&&diaG===hoyG){
+          const res=await traerEnviosCambiados(cursorG,'id,codigo,cliente,destinatario,comuna,fecha,estado,mensajero,monto,fuente,created_at,tuvo_siniestro',null,null);
+          if(res.completo){cursorG=res.cursor;
+            // Un envío ya cerrado hace días que solo se editó no entra; los que ya estaban en la lista se actualizan.
+            if(res.rows.length&&!cancelado)setGeneralEnvios(prev=>{const ya=new Set(prev.map(e=>e.codigo));return mezclarPorCodigo(prev,res.rows.filter(e=>ya.has(e.codigo)||e.fecha===hoyG||['entregado','retorno','siniestro'].indexOf(e.estado)<0));});
+            return;}
+          cursorG=null;
+        }
+        let marcaG=null;try{marcaG=(await marcasCambiosEnvios()).env;}catch(_m){}
+        const r=await db.rpc('dashboard_general');if(r.error)throw r.error;
+        if(!cancelado){setErrorGeneral('');setGeneralEnvios((r.data&&r.data.filas)||[]);cursorG=marcaG;diaG=(r.data&&r.data.hoy)||hoyG;}
+      }catch(e){console.warn('Dashboard General error:',e.message);if(!cancelado&&!esRefresco)setErrorGeneral('No se pudo cargar la vista General. Se reintenta sola en 2 minutos, o recarga la página.');}
+      if(!cancelado)setCargandoGeneral(false);
+    }
+    fetchGeneral(false);
+    const _limpiarG=intervaloVisible(()=>fetchGeneral(true),120000,['envios']);
+    return()=>{cancelado=true;_limpiarG();};
+  },[periodo,db]);
   // Consulta completa para 'Todo': trae TODA la tabla en bloques de 1000, sin tope artificial,
   // solo se carga una vez por sesión (igual que el fetch genérico) porque es costosa a alto volumen.
   useEffect(()=>{
@@ -3757,6 +3788,7 @@ function Dashboard(_ref7){
   }
   // ── DATOS FILTRADOS ───────────────────────────────────────────
   const todos=useMemo(()=>{
+    if(periodo==='general')return generalEnvios;
     const locales=enviosLocales||[];
     // 'extraEnvios' solo es relevante (y se sigue refrescando cada 60s) mientras el período
     // activo es justo el que lo alimenta -- si el usuario ya cambió a otro período con fetch
@@ -3778,8 +3810,11 @@ function Dashboard(_ref7){
     const codigosExtra=new Set(fuenteExtra.map(e=>e.codigo));
     const soloLocales=locales.filter(e=>!codigosExtra.has(e.codigo));
     return[...soloLocales,...fuenteExtra];
-  },[enviosLocales,extraEnvios,rangoEnvios,todosHistorico,periodo]);
+  },[enviosLocales,extraEnvios,rangoEnvios,todosHistorico,generalEnvios,periodo]);
   const filtrados=todos.filter(e=>enPeriodo(e));
+  const cargandoDash=cargandoExtra||cargandoRango||cargandoTodos||(periodo==='general'&&cargandoGeneral);
+  // La colecta se cuenta por día de ingreso: en General se muestra la de hoy.
+  const filtradosColecta=periodo==='general'?filtrados.filter(e=>fechaIngreso(e)===hoy):filtrados;
   const total=filtrados.length;
   const porEstado={
     en_bodega:filtrados.filter(e=>e.estado==='en_bodega').length,
@@ -3805,7 +3840,7 @@ function Dashboard(_ref7){
   // Resumen de colecta: TODO lo ingresado por cliente en el período, sin importar la modalidad (Excel, Retiro, Colecta app, Etiqueta).
   // Turno 1/2 solo aplica a lo registrado vía la función Colecta de la app (única modalidad con hora AM/PM real); el resto solo suma al Total.
   const porColecta={};
-  filtrados.forEach(e=>{
+  filtradosColecta.forEach(e=>{
     const c=e.cliente||'Sin cliente';
     if(!porColecta[c])porColecta[c]={turno1:0,turno2:0,total:0,fecha:e.fecha};
     if((e.fuente||'').indexOf('colecta')===0){
@@ -3841,7 +3876,7 @@ function Dashboard(_ref7){
       return{label:f?f.charAt(0).toUpperCase()+f.slice(1):'Otro',bg:'#F0F0EC',fg:'#7a7d6a'};
     }
     const cliData=(clientes||[]).find(c=>c.nombre===cli)||{};
-    const enviosCli=filtrados.filter(e=>e.cliente===cli);
+    const enviosCli=filtradosColecta.filter(e=>e.cliente===cli);
     const entregados=enviosCli.filter(e=>e.estado==='entregado');
     const cancelados=enviosCli.filter(e=>e.estado==='cancelado');
     const siniestros=enviosCli.filter(e=>e.estado==='siniestro'||e.tuvo_siniestro);
@@ -3850,7 +3885,7 @@ function Dashboard(_ref7){
     const retornosEstado=enviosCli.filter(e=>e.estado==='retorno');
     const retornados=retornosEstado.length;
     const efectividad=enviosCli.length>0?((entregados.length/enviosCli.length)*100).toFixed(1)+'%':'0%';
-    const periodoLabel=periodo==='hoy'?'Hoy '+hoy:periodo==='ayer'?'Ayer '+ayerDash:periodo==='semana'?'Semana '+lunesStr+' al '+hoy:periodo==='mes'?mesFiltro:periodo==='rango'?(desde||'...')+' al '+(hasta||'...'):'Todo el período';
+    const periodoLabel=(periodo==='hoy'||periodo==='general')?'Hoy '+hoy:periodo==='ayer'?'Ayer '+ayerDash:periodo==='semana'?'Semana '+lunesStr+' al '+hoy:periodo==='mes'?mesFiltro:periodo==='rango'?(desde||'...')+' al '+(hasta||'...'):'Todo el período';
     const tipoLabel={normal:'Flex',d10kg:'Flex XL (más de 7 kg)',d18kg:'Flex XXL (más de 17 kg)',colina:'Flex Colina',ph:'Flex Padre Hurtado'};
     const logoSrc=(document.querySelector('.logo-img')?.src)||'';
     const filasDet=enviosCli.map((e,i)=>{
@@ -3920,17 +3955,17 @@ function Dashboard(_ref7){
   }
   // Por mensajero (top 5)
   const porMen={};
-  filtrados.filter(e=>e.mensajero&&e.estado!=='en_bodega'&&e.estado!=='en_bodega_fecha').forEach(e=>{const m=e.mensajero.replace(/,\s*/g,' ');if(!porMen[m])porMen[m]={nombre:m,total:0,entregado:0};porMen[m].total++;if(e.estado==='entregado')porMen[m].entregado++;});
+  filtrados.filter(e=>e.mensajero&&e.estado!=='en_bodega'&&e.estado!=='en_bodega_fecha'&&!(periodo==='general'&&e.estado==='en_bodega_cancelado')).forEach(e=>{const m=e.mensajero.replace(/,\s*/g,' ');if(!porMen[m])porMen[m]={nombre:m,total:0,entregado:0};porMen[m].total++;if(e.estado==='entregado')porMen[m].entregado++;});
   const mensajerosLista=Object.values(porMen).sort((a,b)=>b.total-a.total);
   // Frase que acompaña al título del panel de abajo, para dejar claro que la lista/las barras
   // muestran el acumulado del período elegido arriba (Hoy/Semana/Mes/Rango) y no solo lo que
   // está literalmente en estado 'en_ruta' en este momento.
-  const FRASE_PERIODO_MENSAJEROS={hoy:'de hoy',ayer:'de ayer',semana:'de esta semana',mes:'del mes',rango:'del rango elegido',todos:'de todo el historial'};
+  const FRASE_PERIODO_MENSAJEROS={general:'en total',hoy:'de hoy',ayer:'de ayer',semana:'de esta semana',mes:'del mes',rango:'del rango elegido',todos:'de todo el historial'};
   const fraseMensajerosPeriodo=FRASE_PERIODO_MENSAJEROS[periodo]||'del período';
   // ── COLORES ───────────────────────────────────────────────────
   const ESTADO_COLORS={en_bodega:'#1a6b8a',en_ruta:'#C8A84B',entregado:'#2e7d4f',reprogramado:'#9c27b0',cancelado:'#b03030',siniestro:'#e65100',retorno:'#7a5c1a',en_bodega_cancelado:'#a15c1a',en_bodega_fecha:'#2f6fbd'};
   const ESTADO_LABELS={en_bodega:'En Bodega',en_ruta:'En Ruta',entregado:'Entregado',reprogramado:'Reprogramado',cancelado:'Cancelado',siniestro:'Siniestro',retorno:'Retorno',en_bodega_cancelado:'En Bodega Cancelado',en_bodega_fecha:'En Bodega por Fecha'};
-  const periodos=[{val:'hoy',label:'Hoy'},{val:'ayer',label:'Ayer'},{val:'semana',label:'Esta semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
+  const periodos=[{val:'general',label:'General'},{val:'hoy',label:'Hoy'},{val:'ayer',label:'Ayer'},{val:'semana',label:'Esta semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
   return React.createElement('div',{className:'dashx'},
     // ── SELECTOR PERÍODO (23-12-2026: barra clara con selector segmentado) ──
     React.createElement('div',{style:{display:'flex',gap:12,alignItems:'center',marginBottom:16,flexWrap:'wrap'}},
@@ -3943,15 +3978,16 @@ function Dashboard(_ref7){
         React.createElement('span',{style:{color:'#6b6a58',fontSize:13,fontWeight:600}},'al'),
         React.createElement('input',{type:'date',className:'per-in',value:hasta,onChange:e=>setHasta(e.target.value)})),
       React.createElement('div',{className:'per-tot',style:{marginLeft:'auto',display:'flex',alignItems:'baseline',gap:9}},
-        (cargandoExtra||cargandoRango||cargandoTodos)?React.createElement('span',{style:{fontSize:13.5,fontWeight:600,color:'#6b6a58'}},'Cargando historial…'):
+        cargandoDash?React.createElement('span',{style:{fontSize:13.5,fontWeight:600,color:'#6b6a58'}},'Cargando historial…'):
         React.createElement(React.Fragment,null,
           React.createElement('span',{style:{fontFamily:'Bebas Neue',fontSize:42,lineHeight:1,color:'#23271b',fontVariantNumeric:'tabular-nums'}},total.toLocaleString('es-CL')),
           React.createElement('span',{style:{fontSize:14,fontWeight:600,color:'#6b6a58'}},'envíos '+fraseMensajerosPeriodo)))
     ),
+    periodo==='general'&&React.createElement('div',{style:{margin:'-6px 2px 14px',fontSize:13.5,fontWeight:errorGeneral?800:600,color:errorGeneral?'#b03030':'#6b6a58'}},errorGeneral||'Todo lo que sigue abierto, sin importar la fecha, más lo recibido y lo cerrado hoy.'),
     // ── KPI CARDS ESTADO ── (oculto mientras carga el historial completo del período: evita mostrar
     // un desglose parcial que luego cambia de golpe al terminar de traer todas las páginas de Supabase)
-    !(cargandoExtra||cargandoRango||cargandoTodos)&&React.createElement(CentroControl3DTab,{envios:filtrados}),
-    (cargandoExtra||cargandoRango||cargandoTodos)?React.createElement('div',{style:{textAlign:'center',padding:'20px',color:'var(--text-soft)',fontSize:13,marginBottom:20}},'Cargando historial completo del período...'):
+    !cargandoDash&&React.createElement(CentroControl3DTab,{envios:filtrados}),
+    cargandoDash?React.createElement('div',{style:{textAlign:'center',padding:'20px',color:'var(--text-soft)',fontSize:13,marginBottom:20}},'Cargando historial completo del período...'):
     React.createElement('div',{className:'dash-est',style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12,marginBottom:20}},
       Object.entries(porEstado).map(([est,cnt])=>{
         var valClass=est==='en_bodega'?'teal':est==='en_ruta'?'gold':est==='entregado'?'green':est==='reprogramado'?'purple':est==='cancelado'?'red':est==='siniestro'?'orange':est==='retorno'?'brown':est==='en_bodega_cancelado'?'rust':est==='en_bodega_fecha'?'blue':'orange';
@@ -3963,7 +3999,7 @@ function Dashboard(_ref7){
       );})
     ),
     // ── EFECTIVIDAD ──
-    (cargandoExtra||cargandoRango||cargandoTodos)?React.createElement('div',{style:{padding:'20px 0',textAlign:'center',color:'var(--text-soft)',fontSize:13,marginBottom:20}},'Cargando historial completo del período...'):React.createElement('div',{className:'dash-2col',style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:20}},
+    cargandoDash?React.createElement('div',{style:{padding:'20px 0',textAlign:'center',color:'var(--text-soft)',fontSize:13,marginBottom:20}},'Cargando historial completo del período...'):React.createElement('div',{className:'dash-2col',style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:20}},
       React.createElement(EfectividadPeriodoPanel,{porEstado:porEstado,total:total,ef:ef,efOp:efOp,prev:efectividadAnterior,filtrados:filtrados,colores:ESTADO_COLORS,labels:ESTADO_LABELS}),
       // ── MENSAJEROS EN RUTA (lista completa) ──
       React.createElement('div',{className:'panel',style:{display:'flex',flexDirection:'column'}},
@@ -4032,7 +4068,7 @@ function Dashboard(_ref7){
       // ── RESUMEN DE COLECTA (por turno) ──
     React.createElement('div',{className:'panel'},
       React.createElement('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,flexWrap:'wrap',gap:8}},
-        React.createElement('div',{className:'panel-title',style:{margin:0}},'Resumen de Colecta'),
+        React.createElement('div',{className:'panel-title',style:{margin:0}},periodo==='general'?'Resumen de Colecta de hoy':'Resumen de Colecta'),
         colectaSort.length>0&&React.createElement('button',{
           onClick:()=>{
             const n=colectaSort.length;
