@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261230163653;
+window.__MODULES_VERSION=20261230172704;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -3971,6 +3971,7 @@ function Dashboard(_ref7){
   const ESTADO_LABELS={en_bodega:'En Bodega',en_ruta:'En Ruta',entregado:'Entregado',reprogramado:'Reprogramado',cancelado:'Cancelado',siniestro:'Siniestro',retorno:'Retorno',en_bodega_cancelado:'En Bodega Cancelado',en_bodega_fecha:'En Bodega por Fecha'};
   const periodos=[{val:'general',label:'General'},{val:'hoy',label:'Hoy'},{val:'ayer',label:'Ayer'},{val:'semana',label:'Esta semana'},{val:'mes',label:'Mes'},{val:'rango',label:'Rango'}];
   return React.createElement('div',{className:'dashx'},
+    React.createElement(CartelTemporada),
     // ── SELECTOR PERÍODO (23-12-2026: barra clara con selector segmentado) ──
     React.createElement('div',{style:{display:'flex',gap:12,alignItems:'center',marginBottom:16,flexWrap:'wrap'}},
       React.createElement('style',null,'.per-seg{padding:10px 18px;border:0;border-radius:11px;background:transparent;color:#4a4d3a;font:700 14.5px DM Sans,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}.per-seg:hover{background:rgba(74,66,30,.07);color:#23271b}.per-seg.on{background:#23271b;color:#f0d27a}.per-in{padding:10px 12px;border-radius:12px;border:1px solid rgba(74,66,30,.2);background:#fffdf8;font-size:14px;color:#23271b}@media(max-width:560px){.per-tot{width:100%;margin-left:0!important;justify-content:center}.per-caja{width:100%;overflow-x:auto}.per-seg{flex:1;padding:10px 11px;font-size:13.5px}}'),
@@ -3981,7 +3982,6 @@ function Dashboard(_ref7){
         React.createElement('input',{type:'date',className:'per-in',value:desde,onChange:e=>setDesde(e.target.value)}),
         React.createElement('span',{style:{color:'#6b6a58',fontSize:13,fontWeight:600}},'al'),
         React.createElement('input',{type:'date',className:'per-in',value:hasta,onChange:e=>setHasta(e.target.value)})),
-      React.createElement(CamionetaTemporada),
       React.createElement('div',{className:'per-tot',style:{marginLeft:'auto',display:'flex',alignItems:'baseline',gap:9}},
         cargandoDash?React.createElement('span',{style:{fontSize:13.5,fontWeight:600,color:'#6b6a58'}},'Cargando historial…'):
         React.createElement(React.Fragment,null,
@@ -14056,10 +14056,12 @@ function celebrarEntrega(o){try{o=o||{};var v=document.getElementById('celebra-p
     +(o.hechas!=null?'<div style="font-size:15px;font-weight:800;margin-top:16px;color:'+(caro?'#7a5a10':'#f7dd8c')+';animation:ceTx .35s .26s both">'+(fin?'Entregaste '+o.hechas+(o.hechas===1?' paquete':' paquetes')+' hoy':'Llevas '+o.hechas+' hoy, '+(o.quedan===1?'te queda 1':'te quedan '+o.quedan))+'</div>':'')
     +(o.offline?'<div style="font-size:14px;font-weight:700;margin-top:12px;padding:9px 14px;border-radius:10px;background:'+(caro?'#23271b':'rgba(0,0,0,.45)')+';color:#fff">Sin señal: quedó guardada y se envía sola.</div>':'');
   var fuera=function(){if(!f.parentNode)return;f.style.transition='opacity .2s';f.style.opacity='0';setTimeout(function(){f.remove();},210);};f.onclick=fuera;document.body.appendChild(f);setTimeout(fuera,fin?4200:o.offline?3400:2400);}catch(e){}}
-function CamionetaTemporada(){const te=temporadaPGSO();const _e=useState(false),mal=_e[0],setMal=_e[1];if(te==='normal'||mal)return null;
-  return React.createElement('div',{className:'cam-temp'},React.createElement('style',null,'.cam-temp{display:flex;align-items:center;gap:2px;flex:0 1 auto;margin:-30px auto -34px;position:relative;z-index:2;pointer-events:none}.cam-temp img{width:176px;height:auto;filter:drop-shadow(0 12px 12px rgba(43,46,32,.28))}.cam-temp b{font:400 25px/1 "Bebas Neue",Impact,sans-serif;letter-spacing:.8px;color:#23271b;display:block}.cam-temp span{font-size:13.5px;font-weight:600;color:#6b6a58}@media(max-width:1100px){.cam-temp{margin:-6px auto 2px;order:9;width:100%;justify-content:center}.cam-temp img{width:150px}}'),
-    React.createElement('img',{src:imgTemporada(),alt:'Camioneta TransPgso',width:190,height:161,onError:()=>setMal(true)}),
-    React.createElement('div',null,React.createElement('b',null,te==='navidad'?'Felices fiestas':'Feliz año 2027'),React.createElement('span',null,'Equipo TransPgso')));}
+// Cartel 3D de temporada del Dashboard (tools/cartel-temporada.py). Se puede ocultar en este equipo; se va solo con la temporada.
+function CartelTemporada(){const te=temporadaPGSO();const _e=useState(()=>{try{return localStorage.getItem('pgso_cartel_oculto')===te;}catch(e){return false;}}),no=_e[0],setNo=_e[1];if(te==='normal'||no)return null;const nav=te==='navidad';
+  const copos=[];for(let i=0;i<44;i++){const t=nav?3+(i*7)%5:4+(i*5)%4;copos.push(React.createElement('i',{key:i,style:{left:((i*37+i%3*11)%100)+'%',width:t,height:nav?t:t*.55,borderRadius:nav?'50%':1,background:nav?'#fff':['#f7dd8c','#e8c766','#fff','#c8973a'][i%4],opacity:.45+(i%5)/10,animationDuration:(6+(i%7)*1.1)+'s',animationDelay:(-(i%11)*1.2)+'s'}}));}
+  return React.createElement('div',{className:'cartel-t'+(nav?'':' an')},React.createElement('style',null,'.cartel-t{position:relative;overflow:hidden;border-radius:22px;margin:0 0 18px;background:#11180d;aspect-ratio:6.6;border:1px solid rgba(200,168,75,.55);box-shadow:0 18px 34px -18px rgba(30,32,18,.6)}.cartel-t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.cartel-t i{position:absolute;top:-10px;pointer-events:none;animation:caT linear infinite}@keyframes caT{to{transform:translate(26px,var(--caida,320px)) rotate(200deg)}}.cartel-t button{position:absolute;right:12px;top:12px;min-height:32px;padding:6px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,8,.62);color:#fff;font:600 13px DM Sans,sans-serif;cursor:pointer;opacity:0;transition:opacity .15s}.cartel-t:hover button,.cartel-t button:focus-visible{opacity:1}@media(hover:none){.cartel-t button{opacity:.85}}@media(max-width:700px){.cartel-t{aspect-ratio:1.25;--caida:420px;border-radius:18px}}@media(prefers-reduced-motion:reduce){.cartel-t i{display:none}}'),
+    React.createElement('picture',null,React.createElement('source',{media:'(max-width:700px)',srcSet:'/vendor/cartel-'+te+'-movil.webp'}),React.createElement('img',{src:'/vendor/cartel-'+te+'.webp',alt:nav?'Felices Fiestas, equipo TransPgso':'Feliz Año 2027, equipo TransPgso',onError:()=>setNo(true)})),copos,
+    React.createElement('button',{type:'button',onClick:()=>{try{localStorage.setItem('pgso_cartel_oculto',te);}catch(e){}setNo(true);}},'Ocultar'));}
 function confirmarCobroDOM(monto){
   return new Promise(function(resolve){
     var f=document.createElement('div');
