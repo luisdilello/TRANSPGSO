@@ -595,7 +595,7 @@ const soloLocal=prev.filter(e=>!codigosSupabase.has(e.codigo)&&!eliminados.has(e
 // ese/esos codigo(s) fresco directo a Supabase -- aparte del periodo activo -- y se
 // actualiza/agrega en la lista local, asi buscar un codigo siempre muestra el dato real.
 useEffect(()=>{
-  const candidatosBus=[...new Set(search.split(/[\n,;\s]+/).map(t=>t.trim()).filter(t=>/^\d{6,}$/.test(t)))];
+  const candidatosBus=[...new Set(search.split(/[\n,;\s]+/).map(t=>t.trim()).map(t=>/^pgso\d+$/i.test(t)?t.toUpperCase():t).filter(t=>/^(\d{6,}|PGSO\d{6,})$/.test(t)))];
   if(!candidatosBus.length)return;
   const timerBus=setTimeout(async()=>{
     try{
@@ -1518,6 +1518,7 @@ function toggleSelect(id){setSelected(prev=>{const s=new Set(prev);if(s.has(id))
     if(urls.length>0&&sinFoto.length>0)toast('✓ '+urls.length+' con foto escaneada · '+sinFoto.length+' generadas por el sistema');
     else if(sinFoto.length>0)toast('✓ '+sinFoto.length+' etiqueta'+(sinFoto.length>1?'s':'')+' generada'+(sinFoto.length>1?'s':'')+' por el sistema');
     else toast('✓ '+urls.length+' etiqueta'+(urls.length>1?'s':'')+' con foto escaneada');
+    setSelected(new Set());
   }catch(e){toast('⚠ Error buscando etiquetas: '+e.message);}
 }const fmtFecha=f=>{try{return new Date(f+'T12:00:00').toLocaleDateString('es-CL');}catch(e){return f;}};const fechaEntregaDe=e=>{if(entregasReal&&entregasReal[e.codigo])return entregasReal[e.codigo];if(e.historial&&e.historial.length>0){const ent=[...e.historial].reverse().find(h=>h.estado==='entregado');if(ent&&ent.fecha)return ent.fecha;}if(e.estado==='entregado'&&e.updated_at)return e.updated_at;return'';};const fmtFechaHora=iso=>{try{return new Date(iso).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return iso||'';}};
 // NUEVO 2026-10-01: "Cuadre de Cierre" -- Luis venía exportando a Excel y pivoteando a mano para
@@ -2197,8 +2198,10 @@ sincronizando?/*#__PURE__*/React.createElement("div",{className:'ge-cards',style
       React.createElement("div",{style:{fontFamily:'Bebas Neue',fontSize:32,color:'var(--gold)',lineHeight:1,filter:'drop-shadow(0 0 8px rgba(200,168,75,0.4))'}},selected.size),
       React.createElement("span",{style:{fontSize:11,color:'var(--text-soft)',fontWeight:700,letterSpacing:2,textTransform:'uppercase'}},"envío",selected.size>1?'s':'',' seleccionado',selected.size>1?'s':'')
     ),
-    React.createElement("button",{onClick:()=>setSelected(new Set()),style:{background:'none',border:'none',color:'rgba(255,255,255,0.4)',cursor:'pointer',fontSize:18,lineHeight:1,padding:'0 4px'}},"✕")
+    React.createElement("button",{type:'button',onClick:()=>setSelected(new Set()),style:{background:'none',border:'1px solid rgba(43,46,32,.3)',borderRadius:8,color:'#3A3D2E',cursor:'pointer',fontSize:12,fontWeight:700,padding:'6px 12px'}},"Quitar selección")
   ),
+  // 30-12-2026: la selección se mantiene al cambiar la búsqueda; se avisa si hay marcados que no se ven, para no imprimir de más.
+  (function(){const vis=new Set(filtrados.map(e=>e.id));const fuera=resolverEnviosPorId(selected).filter(e=>!vis.has(e.id));return fuera.length?React.createElement("div",{style:{fontSize:13,color:'#9c2b20',fontWeight:700,marginBottom:10,lineHeight:1.5}},(fuera.length===1?'Hay 1 marcado que no se ve en esta búsqueda: ':'Hay '+fuera.length+' marcados que no se ven en esta búsqueda: ')+fuera.slice(0,6).map(e=>e.codigo).join(', ')+(fuera.length>6?' y '+(fuera.length-6)+' más':'')):null;})(),
   // Botones en dos filas
   React.createElement("div",{style:{display:'flex',gap:8,flexWrap:'wrap'}},
     React.createElement("button",{onClick:()=>setAsignarModal(true),className:'btn-futurista btn-f-gold',style:{display:'flex',alignItems:'center',gap:6}},"Asignar mensajero"),
