@@ -368,6 +368,26 @@ function DetalleNodo(p){
     return function(){vivo=false;};
   },[abierta]);
   var nm=function(s){return String(s||'').replace(/,\s*/g,' ').trim();};
+  // 30-12-2026: cancelados que siguen en mano del mensajero (estado 'cancelado', aún no devueltos a bodega) hace más de
+  // 48 horas. Se buscan de cualquier fecha: los más viejos casi siempre quedan fuera del período elegido.
+  var _mo=R.useState([]),moraT=_mo[0],setMora=_mo[1];
+  R.useEffect(function(){
+    var db=(window.__app||{}).db;if(p.k!=='cancelado'||p.cliente||!db)return;var vivo=true;
+    (async function(){
+      var q=await db.from('envios').select('codigo,comuna,mensajero,destinatario,updated_at').eq('estado','cancelado').order('updated_at',{ascending:true}).limit(1000);if(q.error)return;
+      var es=(q.data||[]).filter(function(e){return nm(e.mensajero);}),hs={};
+      for(var i=0;i<es.length;i+=50)for(var d=0;;d+=1000){var g=await db.from('historial_envios').select('id,codigo_envio,estado,created_at').in('codigo_envio',es.slice(i,i+50).map(function(e){return e.codigo;})).order('id',{ascending:true}).range(d,d+999);if(g.error)return;
+        (g.data||[]).forEach(function(x){(hs[x.codigo_envio]=hs[x.codigo_envio]||[]).push(x);});if((g.data||[]).length<1000)break;}
+      var ah=Date.now(),out=[];
+      es.forEach(function(e){var desde=null;(hs[e.codigo]||[]).sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);}).forEach(function(x){if(x.estado==='cancelado'){if(!desde)desde=x.created_at;}else desde=null;});
+        var h0=(ah-new Date(desde||e.updated_at))/36e5;if(h0>48)out.push({codigo:e.codigo,m:nm(e.mensajero),comuna:e.comuna&&String(e.comuna).trim()?titulo(norm(e.comuna)):'Sin comuna',dias:Math.floor(h0/24)});});
+      out.sort(function(a,b){return b.dias-a.dias;});if(vivo)setMora(out);
+    })().catch(function(){});
+    return function(){vivo=false;};
+  },[p.k,tot]);
+  var mora=moraT.filter(function(x){return !vv[x.codigo]||vv[x.codigo]==='cancelado';}),moraDe={},moraCod={};
+  mora.forEach(function(x){var c=porMen?x.m:x.comuna;(moraDe[c]=moraDe[c]||[]).push(x);moraCod[x.codigo]=x.dias;});
+  var ROJO='#ff5f55';
   // 24-11-2026: exportar el detalle del estado como informe (HTML descargable o PDF), con la pinta de los informes TransPgso.
   var _ex=R.useState(''),exp=_ex[0],setExp=_ex[1];
   async function exportarUrgencias(modo,w,D,db,todos){
@@ -445,6 +465,11 @@ function DetalleNodo(p){
         h('button',{type:'button',onClick:p.onClose,title:'Cerrar',style:{width:30,height:30,borderRadius:9,border:'1px solid rgba(255,255,255,.18)',background:'rgba(255,255,255,.06)',color:'#f1ecda',cursor:'pointer',fontSize:16,lineHeight:1,flexShrink:0}},'×'))),
     !p.cliente&&tot>0&&h('div',{style:{display:'flex',gap:4,padding:'8px 12px 0'}},[['comuna','Por comuna'],['mensajero','Por mensajero']].map(function(o){var on=agr===o[0];return h('button',{key:o[0],type:'button',onClick:function(){setAgr(o[0]);},style:{flex:1,padding:'6px 8px',borderRadius:8,border:'1px solid '+(on?inf[1]:'rgba(255,255,255,.15)'),background:on?inf[1]+'33':'rgba(255,255,255,.04)',color:on?'#fff':'rgba(233,228,210,.75)',fontWeight:800,fontSize:12,cursor:'pointer'}},o[1]);})),
     tot>0&&h('div',{style:{padding:'8px 12px 0'}},h('input',{value:q,onChange:function(e){setQ(e.target.value);if(e.target.value&&!abierta)setAbierta('*');},placeholder:'Buscar código, destinatario, dirección…',style:{width:'100%',boxSizing:'border-box',padding:'7px 10px',borderRadius:9,border:'1px solid rgba(255,255,255,.15)',background:'rgba(255,255,255,.06)',color:'#f1ecda',fontSize:12.5,outline:'none'}})),
+    mora.length>0&&h('div',{onClick:function(){setVer({codigos:mora.map(function(x){return x.codigo;}),i:0,titulo:'Más de 2 días en mano'});},title:'Ver estos envíos',
+      style:{margin:'8px 12px 0',padding:'8px 10px',borderRadius:10,border:'1px solid '+ROJO,background:'rgba(224,71,63,.18)',cursor:'pointer',flexShrink:0}},
+      h('div',{style:{fontSize:12.5,fontWeight:900,color:ROJO,lineHeight:1.25}},mora.length+(mora.length===1?' cancelado':' cancelados')+' con más de 2 días en mano de mensajeros'),
+      mora.slice(0,3).map(function(x){return h('div',{key:x.codigo,style:{fontSize:11.5,color:'#f1ecda',fontWeight:700,marginTop:3}},titulo(x.m)+' · '+x.dias+' días · '+x.comuna);}),
+      h('div',{style:{fontSize:11,color:'rgba(233,228,210,.65)',marginTop:3}},(mora.length>3?'y '+(mora.length-3)+' más. ':'')+'Incluye días anteriores al período. Toca para verlos.')),
     lista.length===0?h('div',{style:{padding:16,fontSize:13,color:'rgba(233,228,210,.7)'}},'No hay envíos en este estado.'):
     h('div',{style:{overflowY:'auto',padding:'8px 12px 12px',flex:'1 1 auto',minHeight:0}},lista.map(function(x){var sc=x.c==='Sin comuna'||x.c==='Sin mensajero';var ab=abierta===x.c||abierta==='*';var ps=ab?filtra(paqs[x.c]||[]):[];
       if(abierta==='*'&&q&&!ps.length)return null;
@@ -462,7 +487,8 @@ function DetalleNodo(p){
             return h('div',null,h('div',{style:{display:'flex',gap:6,flexWrap:'wrap',marginTop:4}},chip('Entregó',r.ent,'#36c47f'),chip('Le quedan',r.ruta,'#e8c766'),r.otros?chip('Reprog. u otros',r.otros,'#b48cff'):null,
                 h('span',{style:{fontSize:11,color:'rgba(233,228,210,.55)',fontWeight:700,alignSelf:'center'}},'de '+T+' del día')),
               h('div',{style:{height:6,marginTop:5,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden',display:'flex'}},h('div',{style:{width:pe+'%',background:'linear-gradient(90deg,#2e9a5e,#36c47f)'}}),h('div',{style:{width:pr+'%',background:'#e8c766'}})));})():
-          h('div',{style:{height:5,marginTop:4,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden'}},h('div',{style:{width:Math.max(3,x.n/max*100)+'%',height:'100%',borderRadius:4,background:inf[1],boxShadow:'0 0 8px '+inf[1]}}))),
+          h('div',{style:{height:5,marginTop:4,borderRadius:4,background:'rgba(255,255,255,.07)',overflow:'hidden'}},h('div',{style:{width:Math.max(3,x.n/max*100)+'%',height:'100%',borderRadius:4,background:inf[1],boxShadow:'0 0 8px '+inf[1]}})),
+          moraDe[x.c]&&h('div',{style:{marginTop:5,fontSize:11.5,fontWeight:800,color:ROJO,lineHeight:1.3}},moraDe[x.c].length+' con más de 2 días en mano'+(porMen?' · el más antiguo, '+moraDe[x.c][0].dias+' días':' · '+moraDe[x.c].slice(0,2).map(function(z){return titulo(z.m)+' ('+z.dias+' días)';}).join(', ')+(moraDe[x.c].length>2?' y '+(moraDe[x.c].length-2)+' más':'')))),
         ab&&h('div',{style:{padding:'2px 0 8px'}},ps.map(function(e,ix){
           return h('div',{key:e.codigo,onClick:p.cliente?undefined:function(){setVer({codigos:ps.map(function(z){return z.codigo;}),i:ix,titulo:inf[0]+' · '+x.c});},
             style:{margin:'4px 0',padding:'7px 9px',borderRadius:9,background:'rgba(255,255,255,.05)',borderLeft:'3px solid '+inf[1],cursor:p.cliente?'default':'pointer'}},
@@ -471,6 +497,7 @@ function DetalleNodo(p){
               !p.cliente&&h('span',{style:{fontSize:10.5,fontWeight:800,color:'#1a1d13',background:'linear-gradient(180deg,#f7dd8c,#d9b553)',padding:'1px 8px',borderRadius:6}},'Ver')),
             e.destinatario!==undefined&&h('div',{style:{fontSize:12,color:'#f1ecda',marginTop:2}},e.destinatario||'—'),
             e.direccion!==undefined&&h('div',{style:{fontSize:11.5,color:e.direccion?'rgba(233,228,210,.7)':'#ff8a3d'}},e.direccion||'Sin dirección'),
+            moraCod[e.codigo]&&h('div',{style:{marginTop:3,fontSize:11.5,fontWeight:900,color:ROJO}},'Hace '+moraCod[e.codigo]+' días en mano del mensajero'),
             notas[e.codigo]&&h('div',{style:{marginTop:5,padding:'5px 8px',borderRadius:7,background:inf[1]+'1f',border:'1px solid '+inf[1]+'55',fontSize:11.5,color:'#fff',lineHeight:1.35,whiteSpace:'pre-wrap'}},
               h('span',{style:{fontSize:9.5,fontWeight:900,letterSpacing:1,textTransform:'uppercase',color:inf[1],marginRight:6}},p.k==='entregado'?'Comentario':'Motivo'),notas[e.codigo].nota),
             notas[e.codigo]===undefined&&h('div',{style:{marginTop:4,fontSize:10.5,color:'rgba(233,228,210,.4)'}},'Buscando motivo…'),
