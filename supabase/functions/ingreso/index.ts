@@ -7,8 +7,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7'
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 const CAMPOS = {
-  comun: ['nombre', 'rut', 'nacimiento', 'estado_civil', 'nacionalidad', 'celular', 'correo', 'direccion', 'comuna', 'ciudad', 'emergencia_nombre', 'emergencia_celular', 'banco', 'tipo_cuenta', 'numero_cuenta', 'titular', 'rut_titular', 'comentario'],
-  repartidor: ['modalidad', 'razon_social', 'rut_empresa', 'vehiculo', 'patente', 'marca_modelo', 'anio', 'licencia_clase', 'licencia_vence', 'revision_vence', 'permiso_vence', 'soap_vence', 'propietario', 'android', 'flex', 'experiencia'],
+  comun: ['nombre', 'rut', 'carnet_vence', 'nacimiento', 'estado_civil', 'nacionalidad', 'celular', 'correo', 'direccion', 'comuna', 'ciudad', 'emergencia_nombre', 'emergencia_celular', 'banco', 'tipo_cuenta', 'numero_cuenta', 'titular', 'rut_titular', 'comentario'],
+  repartidor: ['modalidad', 'razon_social', 'rut_empresa', 'vehiculo', 'patente', 'marca_modelo', 'anio', 'licencia_clase', 'licencia_vence', 'revision_vence', 'permiso_vence', 'soap_vence', 'propietario', 'android', 'flex', 'experiencia', 'horario_ok', 'disponible', 'mapas', 'antecedentes_fecha'],
   administrativo: ['afp', 'salud', 'valor_isapre'],
 }
 const DOCS = {
@@ -21,14 +21,22 @@ const abiertos = ['link', 'en_proceso', 'por_corregir']
 const lleno = (v) => String(v ?? '').trim() !== ''
 function rutOk(r) { const x = String(r || '').replace(/[^0-9kK]/g, '').toUpperCase(); if (x.length < 8 || x.length > 9) return false; let s = 0, m = 2; for (const c of x.slice(0, -1).split('').reverse()) { if (!/\d/.test(c)) return false; s += +c * m; m = m === 7 ? 2 : m + 1 } const d = 11 - (s % 11); return x.slice(-1) === (d === 11 ? '0' : d === 10 ? 'K' : String(d)) }
 function requeridos(tipo, d) {
-  const c = ['nombre', 'rut', 'nacimiento', 'estado_civil', 'nacionalidad', 'celular', 'correo', 'direccion', 'comuna', 'ciudad', 'emergencia_nombre', 'emergencia_celular', 'banco', 'tipo_cuenta', 'numero_cuenta', 'titular', 'rut_titular']
+  const c = ['nombre', 'rut', 'carnet_vence', 'nacimiento', 'estado_civil', 'nacionalidad', 'celular', 'correo', 'direccion', 'comuna', 'ciudad', 'emergencia_nombre', 'emergencia_celular', 'banco', 'tipo_cuenta', 'numero_cuenta', 'titular', 'rut_titular']
   const doc = ['carnet_frente', 'carnet_reverso', 'domicilio']
   if (tipo === 'repartidor') {
-    c.push('modalidad', 'vehiculo', 'android', 'flex'); doc.push('antecedentes')
+    c.push('modalidad', 'vehiculo', 'android', 'flex', 'experiencia', 'horario_ok', 'disponible', 'mapas', 'antecedentes_fecha'); doc.push('antecedentes')
     if (d.modalidad === 'Factura') c.push('razon_social', 'rut_empresa')
     if (d.vehiculo && d.vehiculo !== 'Bicicleta') { c.push('patente', 'marca_modelo', 'anio', 'licencia_clase', 'licencia_vence', 'revision_vence', 'permiso_vence', 'soap_vence'); doc.push('licencia', 'padron', 'revision', 'permiso', 'soap') }
   } else { c.push('afp', 'salud') }
   return { c, doc }
+}
+// Todo tiene que estar vigente al enviar; antecedentes de máximo 2 meses y teléfono Android (condiciones de Luis, 30-12-2026).
+function noCumple(c, d) {
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }), m = new Date(hoy + 'T12:00:00Z'); m.setUTCMonth(m.getUTCMonth() - 2); const min = m.toISOString().slice(0, 10)
+  return c.filter((k) => { const v = String(d[k] || ''); if (!v) return false; const f = /^\d{4}-\d{2}-\d{2}$/.test(v)
+    if (k.endsWith('_vence')) return !f || v < hoy
+    if (k === 'antecedentes_fecha') return !f || v > hoy || v < min
+    return k === 'android' && v !== 'Sí' })
 }
 
 Deno.serve(async (req) => {
@@ -89,8 +97,9 @@ Deno.serve(async (req) => {
       const datos = { ...f.datos, ...limpiar(b.datos) }, ds = await listaDocs(), q = requeridos(f.tipo, datos)
       const faltan = q.c.filter((k) => !lleno(datos[k])), docs = q.doc.filter((k) => !ds.some((x) => x.tipo === k && !x.rechazado))
       for (const k of ['rut', 'rut_titular', ...(datos.modalidad === 'Factura' ? ['rut_empresa'] : [])]) if (lleno(datos[k]) && !rutOk(datos[k]) && !faltan.includes(k)) faltan.push(k)
+      for (const k of noCumple(q.c, datos)) if (!faltan.includes(k)) faltan.push(k)
       await db.from('ingresos').update({ datos }).eq('id', f.id)
-      if (faltan.length || docs.length || ds.some((x) => x.rechazado)) return json({ error: 'Falta completar información.', cod: 'faltan', faltan, docs, rechazados: ds.filter((x) => x.rechazado).map((x) => x.tipo) }, 422)
+      if (faltan.length || docs.length || ds.some((x) => x.rechazado)) return json({ error: 'Falta completar información o hay algo vencido.', cod: 'faltan', faltan, docs, rechazados: ds.filter((x) => x.rechazado).map((x) => x.tipo) }, 422)
       const ahora = new Date().toISOString()
       const r = await db.from('ingresos').update({ estado: 'recibida', nombre: datos.nombre.slice(0, 120), mensaje: null, consentimiento_at: ahora, recibida_at: ahora }).eq('id', f.id).in('estado', abiertos).select('id'); if (r.error) throw r.error
       if (r.data?.length) await db.from('avisos_admin').insert({ tipo: 'ingreso', cliente: 'NUEVO INGRESO', cantidad: 1, mensaje: datos.nombre.slice(0, 80) + ' completó su ficha de ingreso (' + f.tipo + ')' })
