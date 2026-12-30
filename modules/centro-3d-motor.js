@@ -610,6 +610,44 @@ function montarFlujo(T,cont,cnt,ui){
     var fa=haloLuz(E.sc,'#ff3b2b',3.2,30,22.6,-70,.8);animables.push(function(t){fa.material.opacity=.1+.8*Math.pow(Math.max(0,Math.sin(t*1.7)),6);});
 })();
 
+  // ── Adornos de temporada (30-12-2026): Navidad y Año Nuevo, se ponen y se sacan solos por fecha (window.temporadaPGSO) ──
+  (function(){var te=ui.temporada!==undefined?ui.temporada:(window.temporadaPGSO?window.temporadaPGSO():'');if(ui.cliente||(te!=='navidad'&&te!=='anio'))return;var nav=te==='navidad';
+    var COL=nav?['#ff3b2b','#38e07a','#ffc24a','#4f8dff']:['#ffc24a','#fff1cf'];
+    // Guirnaldas de luces que titilan
+    function luces(par,ps,r){var n=ps.length,g=new T.SphereGeometry(r||.11,10,8),a=new Float32Array(n*4);ps.forEach(function(q,i){var c=new T.Color(COL[i%COL.length]);a[i*4]=c.r;a[i*4+1]=c.g;a[i*4+2]=c.b;a[i*4+3]=i;});g.setAttribute('d',new T.InstancedBufferAttribute(a,4));
+      var m=new T.InstancedMesh(g,new T.ShaderMaterial({fog:false,uniforms:{t:uT},vertexShader:'attribute vec4 d;uniform float t;varying vec3 vC;void main(){float k=.75+.65*sin(t*2.2+d.w*1.9);vC=d.rgb*(.75+1.15*k);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}'}),n),M4=new T.Matrix4();
+      ps.forEach(function(q,i){M4.makeTranslation(q[0],q[1],q[2]);m.setMatrixAt(i,M4);});m.frustumCulled=false;par.add(m);return m;}
+    function tramo(A,B,n,cae,v){var o=[];v=v||1;for(var i=0;i<=n;i++){var f=i/n;o.push([A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f-cae*Math.abs(Math.sin(f*Math.PI*v)),A[2]+(B[2]-A[2])*f]);}return o;}
+    var bo=est.en_bodega.g.children[0],ca=est.entregado.g.children[0],cam=est.en_ruta.g.children[0].children[0];
+    luces(bo,tramo([-4.3,3.75,2.98],[4.3,3.75,2.98],chico?18:30,.42,4),.12);luces(bo,tramo([4.5,3.75,2.8],[4.5,3.75,-2.6],chico?8:16,.4,2),.12);
+    luces(ca,tramo([-3.2,3.05,2.32],[-.2,5.4,2.32],chico?7:12,.1),.12);luces(ca,tramo([-.2,5.4,2.32],[2.8,3.05,2.32],chico?7:12,.1),.12);
+    luces(cam,tramo([-4.9,5.02,1.72],[2,5.02,1.72],chico?14:24,.34,3),.1);
+    if(nav){
+      // Gorro sobre la cabina del camión
+      var go=new T.Group(),k=Pz(),R=1.12,px=0,py=0,an=0;for(var i=0;i<9;i++){var f=i/8,r1=R*(1-f*.97),h=.34;k.cil(R*(1-(f+.125)*.97)>0?R*(1-Math.min(1,f+.125)*.97):.03,r1,h+.1,'#c01822',px,py+h/2,0,0,0,an,26);px-=Math.sin(-an)*-h;px+=0;py+=Math.cos(an)*h;an+=.2;}
+      k.esf(.33,'#f7f3ea',px-.05,py+.02,0);k.geo(new T.TorusGeometry(R*1.0,.27,12,34),'#f7f3ea',0,.05,0,Math.PI/2);k.fin(go);go.position.set(3.15,4.78,0);go.rotation.z=.12;go.scale.setScalar(1.05);cam.add(go);
+      // Corona en la puerta de la casa
+      var co=Pz();co.geo(new T.TorusGeometry(.3,.1,8,22),'#1f7a3d',-1.5,1.75,1.72);for(i=0;i<6;i++)co.esf(.05,i%2?'#e0b64a':'#d5202b',-1.5+Math.cos(i*1.047)*.3,1.75+Math.sin(i*1.047)*.3,1.82);co.fin(ca);
+      // Árbol grande con luces, estrella y regalos, entre la bodega y el camión
+      var ar=new T.Group(),q=Pz();q.cil(.34,.42,1.1,'#5b3d23',0,.55,0);[[2.5,2.5,2.0],[2.1,2.3,3.4],[1.65,2.1,4.75],[1.15,1.8,6.0],[.7,1.4,7.1]].forEach(function(c,i){q.geo(new T.ConeGeometry(c[0],c[1],22),i%2?'#1d6b3a':'#1a5e33',0,c[2],0);q.geo(new T.TorusGeometry(c[0]*.93,.13,7,26),'#eef4f6',0,c[2]-c[1]/2+.08,0,Math.PI/2);});
+      [['#b51a24','#e0b64a',1.5,1.9,.9,.75],['#17190f','#e0b64a',-1.7,1.7,.8,.95],['#f1ece0','#b51a24',.2,2.6,.75,.6],['#b51a24','#f1ece0',-2.6,.6,.7,.65]].forEach(function(b,i){q.red(b[4],b[5],b[4],.05,b[0],b[2],b[5]/2,b[3],0,i*.6).caja(b[4]*1.03,b[5]*1.02,b[4]*.2,b[1],b[2],b[5]/2,b[3],0,i*.6).caja(b[4]*.2,b[5]*1.02,b[4]*1.03,b[1],b[2],b[5]/2,b[3],0,i*.6).esf(.14,b[1],b[2],b[5]+.08,b[3],1.5,.8,1);});q.fin(ar);
+      var es5=new T.Shape();for(i=0;i<10;i++){var ra=i%2?.24:.58,aa=i*Math.PI/5+Math.PI/2;es5[i?'lineTo':'moveTo'](Math.cos(aa)*ra,Math.sin(aa)*ra);}es5.closePath();var ge=new T.ExtrudeGeometry(es5,{depth:.14,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:2});ge.translate(0,0,-.07);var st=new T.Mesh(ge,L('#ffc24a',2.1));st.position.y=8.15;ar.add(st);haloLuz(ar,'#ffd27a',3,0,8.15,0,.4);
+      var pe=[];for(i=0;i<(chico?34:64);i++){var fy=i/(chico?34:64),al=i*2.4;pe.push([Math.cos(al)*(2.42-fy*2.05),1.15+fy*6.1,Math.sin(al)*(2.42-fy*2.05)]);}luces(ar,pe,.115);animables.push(function(t){st.rotation.y=t*.9;});
+      ar.position.set(-11.2,0,-19.5);ar.scale.setScalar(chico?1:1.12);E.sc.add(ar);
+      // Nieve
+      var N=chico?260:720,pN=new Float32Array(N*3),dN=new Float32Array(N*2);for(i=0;i<N;i++){pN[i*3]=(Math.random()-.5)*120;pN[i*3+1]=Math.random()*34;pN[i*3+2]=-34+Math.random()*72;dN[i*2]=.6+Math.random();dN[i*2+1]=Math.random()*6.28;}
+      var gN=new T.BufferGeometry();gN.setAttribute('position',new T.BufferAttribute(pN,3));gN.setAttribute('d',new T.BufferAttribute(dN,2));
+      var ni=new T.Points(gN,new T.ShaderMaterial({transparent:true,depthWrite:false,fog:false,uniforms:{t:uT,e:{value:E.ren.getPixelRatio()}},vertexShader:'attribute vec2 d;uniform float t,e;varying float a;void main(){vec3 p=position;p.y=mod(p.y-t*d.x*1.5,34.);p.x+=sin(t*.5*d.x+d.y)*1.4;a=smoothstep(0.,2.5,p.y)*smoothstep(34.,28.,p.y);vec4 m=modelViewMatrix*vec4(p,1.);gl_PointSize=e*d.x*210./-m.z;gl_Position=projectionMatrix*m;}',fragmentShader:'varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.93,.95,1.),a*.62*smoothstep(.5,.12,r));}'}));
+      ni.frustumCulled=false;ni.layers.set(2);E.sc.add(ni);
+    }else{
+      // Fuegos artificiales sobre la ciudad
+      var F=chico?4:7,P=chico?60:110,tot=F*P,o=new Float32Array(tot*3),dir=new Float32Array(tot*3),dd=new Float32Array(tot*2),cc=new Float32Array(tot*3),PAL=['#ffc24a','#fff1cf','#ff7a4a','#ffd98a'];
+      for(var fi=0;fi<F;fi++){var cx=-46+fi*(92/(F-1))+(Math.random()-.5)*6,cy=13+(fi%3)*4+Math.random()*4,ck=new T.Color(PAL[fi%4]);for(i=0;i<P;i++){var j=fi*P+i,u=Math.random()*2-1,w=Math.random()*6.283,sq=Math.sqrt(1-u*u),ve=5+Math.random()*2.6;o.set([cx,cy,-37],j*3);dir.set([sq*Math.cos(w)*ve,u*ve,sq*Math.sin(w)*ve*.5],j*3);dd.set([fi/F,Math.random()],j*2);cc.set([ck.r,ck.g,ck.b],j*3);}}
+      var gF=new T.BufferGeometry();gF.setAttribute('position',new T.BufferAttribute(o,3));gF.setAttribute('v',new T.BufferAttribute(dir,3));gF.setAttribute('d',new T.BufferAttribute(dd,2));gF.setAttribute('c',new T.BufferAttribute(cc,3));
+      var fu=new T.Points(gF,new T.ShaderMaterial({transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending,uniforms:{t:uT,e:{value:E.ren.getPixelRatio()}},vertexShader:'attribute vec3 v,c;attribute vec2 d;uniform float t,e;varying vec3 vC;varying float a;void main(){float f=fract(t*.16+d.x);float k=clamp(f/.45,0.,1.);float r=1.-pow(1.-k,3.);vec3 p=position+v*r;p.y-=k*k*3.2;a=step(f,.45)*pow(1.-k,1.3)*(.6+.4*sin(t*20.+d.y*40.));vC=c*4.2;vec4 m=modelViewMatrix*vec4(p,1.);gl_PointSize=e*600./-m.z;gl_Position=projectionMatrix*m;}',fragmentShader:'varying vec3 vC;varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*a*smoothstep(.5,.0,r),1.);}'}));
+      fu.frustumCulled=false;fu.layers.set(2);E.sc.add(fu);}
+  })();
+
   // ── Etiquetas ──
   ui.labels.innerHTML='';
   var labs=ORDEN.concat(['por_rendir']).map(function(k){var CLI=ui.cliente&&k==='por_rendir',el=document.createElement('button');el.type='button';el.className='cc3-lab'+(k==='por_rendir'?' cc3-din':'');el.style.setProperty('--c',k==='por_rendir'?'#ff8f6b':nodos[k].c);
