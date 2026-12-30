@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ficha de ingreso · TransPgso</title>
+<meta name="description" content="Completa tus datos y sube tus documentos para ingresar a TransPgso.">
+<meta property="og:title" content="Ficha de ingreso · TransPgso"><meta property="og:description" content="Completa tus datos y sube tus documentos."><meta property="og:image" content="https://sistema.transpgso.cl/logo.jpg">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2b2e20">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--oro:#C8A84B;--oro2:#f7dd8c;--oliva:#3A3D2E;--osc:#23261a;--marfil:#F4F0E3;--txt:#24271b;--sub:#66694f;--lin:#d9d3bd;--rojo:#b3261e;--verde:#2c7a4b}
+*{box-sizing:border-box}html,body{margin:0}body{font:400 16px/1.5 'DM Sans',system-ui,sans-serif;color:var(--txt);background:var(--marfil);min-height:100vh}
+[hidden]{display:none!important}
+.cab{background:linear-gradient(120deg,#4a4e36,#2b2e20 60%,#1c1f14);color:#f1ecda;border-bottom:3px solid var(--oro);padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+.in{max-width:640px;margin:0 auto}.cab .in{display:flex;align-items:center;gap:14px}
+.cab img{width:92px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.mar{font:400 27px/1 'Bebas Neue';letter-spacing:3px;color:var(--oro2)}.mar small{display:block;font:700 13px/1.3 'DM Sans';letter-spacing:0;color:#dcd6bf;margin-top:4px}
+.prog{position:sticky;top:0;z-index:5;background:var(--marfil);border-bottom:1px solid var(--lin);padding:12px 16px 10px}
+.prog .b{display:flex;gap:5px}.prog i{flex:1;height:6px;border-radius:4px;background:#ddd7c2}.prog i.on{background:var(--oro)}
+.prog .t{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub);font-weight:700;margin-top:7px}
+main{padding:22px 16px calc(120px + env(safe-area-inset-bottom))}
+h1{font:400 36px/1.05 'Bebas Neue';letter-spacing:1px;margin:0 0 4px}.lead{margin:0 0 20px;color:var(--sub)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}.g>.w{grid-column:1/-1}
+label{display:block;font-weight:700;font-size:14.5px;margin-bottom:6px}label em{font-style:normal;font-weight:500;color:var(--sub)}
+input,select,textarea{width:100%;min-height:50px;padding:12px 13px;border-radius:11px;border:1.5px solid #c4bd9f;background:#fff;color:var(--txt);font:500 16px 'DM Sans';outline:none;-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,#66694f 50%),linear-gradient(135deg,#66694f 50%,transparent 50%);background-position:calc(100% - 19px) 55%,calc(100% - 13px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:34px}
+textarea{min-height:92px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:#8a6d1f;box-shadow:0 0 0 3px rgba(200,168,75,.35)}
+.ay{font-size:13px;color:var(--sub);margin-top:5px}.mal input,.mal select{border-color:var(--rojo);background:#fff6f4}.er{color:var(--rojo);font-size:13.5px;font-weight:700;margin-top:5px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fffdf6;border-top:1px solid var(--lin);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:6}.nav .in{display:flex;gap:10px}
+button{font:800 16px 'DM Sans';min-height:50px;border-radius:12px;border:none;cursor:pointer;padding:0 20px}button:focus-visible{outline:3px solid #8a6d1f;outline-offset:2px}
+.p{flex:1;background:var(--osc);color:var(--oro2)}.s{background:transparent;color:var(--txt);border:1.5px solid #b9b295}button:disabled{opacity:.55;cursor:default}
+.doc{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--lin)}.doc>div{flex:1;min-width:0}.doc b{display:block;line-height:1.3}.doc span{display:block;font-size:13.5px;color:var(--sub);overflow-wrap:anywhere}
+.doc .ok{color:var(--verde);font-weight:700}.doc .no{color:var(--rojo);font-weight:700}.doc button{min-height:44px;font-size:14.5px;padding:0 15px;white-space:nowrap}.doc .sube{background:var(--osc);color:var(--oro2)}
+.doc.f b:after{content:' · falta';color:var(--rojo);font-weight:700;font-size:13.5px}
+h2{font:400 24px/1.1 'Bebas Neue';letter-spacing:.8px;margin:26px 0 4px}
+.nota{background:#fdeeea;border-left:0;border:1.5px solid #e3a79f;border-radius:12px;padding:14px;margin-bottom:20px}.nota b{display:block}
+.res{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--lin)}.res b{display:block}.res span{font-size:14px;color:var(--sub)}.res button{min-height:42px;font-size:14px}
+.ac{display:flex;gap:12px;align-items:flex-start;margin-top:22px;font-weight:500;font-size:14.5px;line-height:1.5;cursor:pointer}.ac input{appearance:auto;-webkit-appearance:auto;width:24px;min-height:24px;height:24px;flex:none;accent-color:#3A3D2E;margin:0}
+.fin{text-align:center;padding:50px 0}.fin h1{font-size:44px}.fin p{max-width:420px;margin:10px auto;color:var(--sub)}
+@media(max-width:520px){.g{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.prog i{transition:background .25s}}
+</style>
+</head>
+<body>
+<header class="cab"><div class="in"><img src="/vendor/logo-transparente.png" alt=""><div class="mar">TRANSPGSO<small id="sub">Ficha de ingreso</small></div></div></header>
+<div class="prog" id="prog" hidden><div class="in"><div class="b" id="barra"></div><div class="t"><span id="pt"></span><span id="gs" aria-live="polite"></span></div></div></div>
+<main><div class="in" id="m"><p class="lead">Abriendo tu ficha…</p></div></main>
+<div class="nav" id="nav" hidden><div class="in"><button type="button" class="s" id="atras">Atrás</button><button type="button" class="p" id="sig">Continuar</button></div></div>
+<input type="file" id="arch" accept="image/*,application/pdf" hidden>
+<script src="/modules/ingreso-campos.js?v=1"></script>
+<script>
+(function(){
+var API='https://tiambblslqdloeqdbhrs.supabase.co/functions/v1/ingreso',I=window.__INGRESO;
+var $=function(i){return document.getElementById(i);},M=$('m');
+var T=(location.hash||'').replace(/^#/,'').trim(),F=null,D={},docs=[],paso=0,marcar={},timer=null,sucio=false,inicio=0,guardando=null,subiendo={},acepta=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function api(a,x){var b=Object.assign({t:T,a:a},x||{});return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error(j.error||'No pudimos conectarnos. Inténtalo de nuevo.');e.d=j;throw e;}return j;});},function(){throw new Error('Sin conexión. Revisa tu internet e inténtalo de nuevo.');});}
+function fin(t,p){$('nav').hidden=true;$('prog').hidden=true;M.innerHTML='<div class="fin"><h1>'+esc(t)+'</h1><p>'+esc(p)+'</p></div>';scrollTo(0,0);}
+function secs(){return I.SEC[F.tipo];}
+function total(){return secs().length+2;}
+function gs(t){$('gs').textContent=t;}
+function guardar(){clearTimeout(timer);if(guardando)return guardando.then(guardar,guardar);if(!sucio)return Promise.resolve();sucio=false;gs('Guardando…');
+  guardando=api('guardar',{datos:D}).then(function(){guardando=null;gs('Guardado');},function(e){guardando=null;sucio=true;gs('Sin guardar');if(e.d&&(e.d.cod==='cerrada'||e.d.cod==='vencido'||e.d.cod==='link'))fin('Este link ya no está activo',e.message);throw e;});return guardando;}
+function cambio(){sucio=true;gs('');clearTimeout(timer);timer=setTimeout(function(){guardar().catch(function(){});},1500);}
+function malo(c){var v=String(D[c.k]||'').trim();if(!v)return c.op?'':'Falta este dato';
+  if(c.t==='rut'&&!I.rutOk(v))return 'Ese RUT no es válido. Revisa el número y el dígito final.';
+  if(c.t==='mail'&&!/^\S+@\S+\.\S{2,}$/.test(v))return 'Ese correo no parece correcto.';
+  if(c.t==='tel'&&v.replace(/\D/g,'').length<8)return 'Faltan números en el celular.';return '';}
+function campos(s){return s.c.filter(function(c){return I.visible(c,D);});}
+function campo(c){var v=D[c.k]||'',id='c_'+c.k,at=' id="'+id+'" data-k="'+c.k+'"'+(c.ph?' placeholder="'+esc(c.ph)+'"':'')+(c.ac?' autocomplete="'+c.ac+'"':' autocomplete="off"'),h;
+  if(c.t==='sel')h='<select'+at+'><option value="">Elegir</option>'+c.o.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';
+  else if(c.t==='area')h='<textarea'+at+' maxlength="600">'+esc(v)+'</textarea>';
+  else h='<input'+at+' value="'+esc(v)+'" maxlength="160" type="'+({fecha:'date',tel:'tel',mail:'email'}[c.t]||'text')+'"'+(c.t==='num'?' inputmode="numeric"':'')+(c.may?' autocapitalize="characters"':'')+(c.lista?' list="l_'+c.k+'"':'')+'>'+(c.lista?'<datalist id="l_'+c.k+'">'+c.lista.map(function(o){return '<option value="'+esc(o)+'">';}).join('')+'</datalist>':'');
+  var e=marcar[paso]?malo(c):'';
+  return '<div class="'+(c.w?'w ':'')+(e?'mal':'')+'"><label for="'+id+'">'+esc(c.l)+(c.op?' <em>(opcional)</em>':'')+'</label>'+h+(e?'<div class="er">'+esc(e)+'</div>':c.a?'<div class="ay">'+esc(c.a)+'</div>':'')+'</div>';}
+function deTipo(k){return docs.filter(function(x){return x.tipo===k;});}
+function filaDoc(o){var L=deTipo(o.k),su=subiendo[o.k],h='';
+  if(o.k==='otro'){h='<div class="doc"><div><b>Otro documento</b><span>Cualquier otro papel que te hayan pedido</span>'+(su?'<span class="'+(su.e?'no':'')+'">'+esc(su.t)+'</span>':'')+'</div><button type="button" class="s" data-sube="otro"'+(su&&!su.e?' disabled':'')+'>Agregar</button></div>';
+    return h+L.map(function(x){return '<div class="doc"><div><b>'+esc(x.nombre||'Documento')+'</b>'+(x.rechazado?'<span class="no">Quítalo y sube otro. '+esc(x.nota||'')+'</span>':'<span class="ok">Listo</span>')+'</div><button type="button" class="s" data-quita="'+esc(x.id)+'">Quitar</button></div>';}).join('');}
+  var x=L[L.length-1],falta=marcar[paso]&&o.req&&(!x||x.rechazado)&&!su;
+  return '<div class="doc'+(falta?' f':'')+'"><div><b>'+esc(o.l)+'</b>'+(su?'<span class="'+(su.e?'no':'')+'">'+esc(su.t)+'</span>':x?(x.rechazado?'<span class="no">Súbelo de nuevo. '+esc(x.nota||'')+'</span>':'<span class="ok">Listo</span>'):(o.a?'<span>'+esc(o.a)+'</span>':''))+'</div>'
+    +(x&&!o.req?'<button type="button" class="s" data-quita="'+esc(x.id)+'">Quitar</button>':'')
+    +'<button type="button" class="'+(x&&!x.rechazado?'s':'sube')+'" data-sube="'+o.k+'"'+(su&&!su.e?' disabled':'')+'>'+(x&&!x.rechazado?'Cambiar':'Subir')+'</button></div>';}
+function faltaDocs(){return I.documentos(F.tipo,D).filter(function(o){return o.req&&!deTipo(o.k).some(function(x){return !x.rechazado;});}).length+docs.filter(function(x){return x.rechazado&&!I.documentos(F.tipo,D).some(function(o){return o.req&&o.k===x.tipo;});}).length;}
+function pinta(){var S=secs(),n=S.length,h='';$('prog').hidden=false;$('nav').hidden=false;
+  $('barra').innerHTML=Array.apply(null,{length:total()}).map(function(_,i){return '<i class="'+(i<=paso?'on':'')+'"></i>';}).join('');$('pt').textContent='Paso '+(paso+1)+' de '+total();
+  $('atras').hidden=paso===0;$('sig').textContent=paso===total()-1?'Enviar mi ficha':'Continuar';$('sig').disabled=false;
+  if(F.mensaje&&paso===inicio)h+='<div class="nota"><b>TransPgso te pidió corregir algo</b>'+esc(F.mensaje)+'</div>';
+  if(paso<n){var s=S[paso];if(paso===0&&!F.mensaje)h+='<h1>Hola, '+esc(String(F.nombre||'').split(' ')[0])+'</h1><p class="lead">Completa tus datos y sube tus documentos. Se va guardando solo: puedes cerrar y seguir después con este mismo link.</p><h2 style="margin-bottom:14px">'+esc(s.t)+'</h2>';
+    else h+='<h1>'+esc(s.t)+'</h1><p class="lead">'+esc(s.d)+'</p>';
+    h+='<div class="g">'+campos(s).map(campo).join('')+'</div>';}
+  else if(paso===n){var L=I.documentos(F.tipo,D);h+='<h1>Tus documentos</h1><p class="lead">Sácales una foto con buena luz o sube el PDF. Que se lean todas las letras.</p>'+L.filter(function(o){return o.req;}).map(filaDoc).join('')+'<h2>Si los tienes</h2>'+L.filter(function(o){return !o.req;}).map(filaDoc).join('');}
+  else{h+='<h1>Revisa y envía</h1><p class="lead">Después de enviar no podrás cambiar nada, salvo que te pidamos corregir algo.</p>';
+    S.forEach(function(s,i){var f=campos(s).filter(malo).length;h+='<div class="res"><div><b>'+esc(s.t)+'</b><span>'+(f?(f===1?'Falta 1 dato':'Faltan '+f+' datos'):'Completo')+'</span></div><button type="button" class="s" data-ir="'+i+'">'+(f?'Completar':'Revisar')+'</button></div>';});
+    var fd=faltaDocs();h+='<div class="res"><div><b>Tus documentos</b><span>'+(fd?(fd===1?'Falta 1 documento':'Faltan '+fd+' documentos'):docs.length+' archivos listos')+'</span></div><button type="button" class="s" data-ir="'+n+'">'+(fd?'Completar':'Revisar')+'</button></div>';
+    h+='<div style="margin-top:20px"><label for="c_comentario">¿Quieres contarnos algo más? <em>(opcional)</em></label><textarea id="c_comentario" data-k="comentario" maxlength="600">'+esc(D.comentario||'')+'</textarea></div>';
+    h+='<label class="ac"><input type="checkbox" id="acepta"'+(acepta?' checked':'')+'><span>Autorizo a TransPgso SpA (RUT 78.143.701-8) a guardar y usar estos datos y documentos solo para evaluar mi ingreso, preparar mi contrato y hacerme los pagos. Los ve únicamente el equipo administrativo. Puedo pedir que los corrijan o eliminen escribiendo a rrhh@transpgso.cl.</span></label><div class="er" id="er" role="alert"></div>';}
+  M.innerHTML=h;}
+function ir(i){paso=Math.max(0,Math.min(total()-1,i));pinta();scrollTo(0,0);}
+M.addEventListener('input',function(e){var k=e.target.getAttribute('data-k');if(!k)return;D[k]=e.target.value;cambio();});
+M.addEventListener('change',function(e){if(e.target.id==='acepta'){acepta=e.target.checked;return;}var k=e.target.getAttribute('data-k');if(!k)return;var c=null;secs().forEach(function(s){s.c.forEach(function(x){if(x.k===k)c=x;});});
+  if(c&&c.t==='rut')e.target.value=I.rutFmt(e.target.value);if(c&&c.may)e.target.value=e.target.value.toUpperCase();D[k]=e.target.value;cambio();
+  if(k==='nombre'&&!D.titular)D.titular=D.nombre;if(k==='rut'&&!D.rut_titular)D.rut_titular=D.rut;
+  if(k==='vehiculo'||k==='modalidad'||k==='salud'){pinta();var n=$('c_'+k);if(n)n.focus({preventScroll:true});}});
+M.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var k=b.getAttribute('data-sube');
+  if(k){$('arch').value='';$('arch').setAttribute('data-k',k);$('arch').click();return;}
+  if(b.hasAttribute('data-ir')){var i=+b.getAttribute('data-ir');marcar[i]=true;ir(i);return;}
+  var q=b.getAttribute('data-quita');if(q){b.disabled=true;api('quitar',{id:q}).then(function(r){docs=r.docs;pinta();},function(x){b.disabled=false;gs(x.message);});}});
+function comprimir(f){return new Promise(function(ok,ko){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>10485760)return ko(new Error('El PDF pesa más de 10 MB. Prueba con una foto.'));return ok(new Blob([f],{type:'application/pdf'}));}
+  var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var e=Math.min(1,2200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*e);c.height=Math.round(im.naturalHeight*e);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?ok(b):ko(new Error('No pudimos leer esa foto. Prueba con otra.'));},'image/jpeg',.86);};
+  im.onerror=function(){URL.revokeObjectURL(u);ko(new Error('Ese archivo no se puede leer. Sube una foto (JPG o PNG) o un PDF.'));};im.src=u;});}
+$('arch').addEventListener('change',function(){var f=this.files&&this.files[0],k=this.getAttribute('data-k');if(!f)return;subiendo[k]={t:'Subiendo…'};pinta();
+  comprimir(f).then(function(b){return api('subir',{tipo:k,mime:b.type,bytes:b.size}).then(function(r){return fetch(r.url,{method:'PUT',headers:{'Content-Type':b.type,'x-upsert':'false'},body:b}).then(function(p){if(!p.ok)throw new Error('No se pudo subir. Inténtalo de nuevo.');return api('confirmar',{path:r.path,nombre:f.name});},function(){throw new Error('Se cortó la conexión. Inténtalo de nuevo.');});});})
+  .then(function(r){docs=r.docs;delete subiendo[k];if(paso===secs().length)pinta();}).catch(function(e){subiendo[k]={t:e.message,e:1};if(paso===secs().length)pinta();});});
+$('atras').onclick=function(){guardar().catch(function(){});ir(paso-1);};
+$('sig').onclick=function(){var S=secs(),b=this;
+  if(paso<S.length){marcar[paso]=true;var mal=campos(S[paso]).filter(malo);if(mal.length){pinta();var n=$('c_'+mal[0].k);if(n){n.scrollIntoView({block:'center'});n.focus({preventScroll:true});}return;}guardar().catch(function(){});ir(paso+1);return;}
+  if(paso===S.length){if(Object.keys(subiendo).some(function(k){return !subiendo[k].e;})){gs('Espera a que termine de subir');return;}marcar[paso]=true;if(faltaDocs()){pinta();var d=M.querySelector('.doc.f,.doc .no');if(d)d.scrollIntoView({block:'center'});return;}ir(paso+1);return;}
+  if(!acepta){$('er').textContent='Marca la autorización para poder enviar.';return;}
+  b.disabled=true;b.textContent='Enviando…';guardar().catch(function(){}).then(function(){return api('enviar',{datos:D,acepta:true});}).then(function(){fin('Listo, recibimos tu ficha','Gracias. Vamos a revisar tus datos y documentos y te escribiremos por WhatsApp. Ya puedes cerrar esta página.');},function(e){pinta();var x=e.d||{};if(x.cod==='faltan')for(var i=0;i<=S.length;i++)marcar[i]=true;$('er').textContent=e.message;$('er').scrollIntoView({block:'center'});});};
+document.addEventListener('visibilitychange',function(){if(document.hidden&&sucio&&F)guardar().catch(function(){});});
+window.addEventListener('hashchange',function(){location.reload();});
+if(!T){fin('Este link está incompleto','Ábrelo tal como te llegó por WhatsApp o pide uno nuevo a TransPgso.');return;}
+api('ver').then(function(r){F=r;$('sub').textContent='Ficha de ingreso · '+(r.tipo==='repartidor'?'Repartidor':'Administrativo');
+  if(r.cerrada){fin(r.estado==='aprobada'?'Tu ficha está aprobada':'Ya recibimos tu ficha',r.estado==='rechazada'?'Si tienes dudas, escríbele a TransPgso.':'No tienes que hacer nada más. Te escribiremos por WhatsApp.');return;}
+  D=r.datos||{};docs=r.docs||[];if(!D.nombre)D.nombre=r.nombre;if(!D.celular&&r.telefono)D.celular=r.telefono;secs().forEach(function(s){s.c.forEach(function(c){if(c.def&&!D[c.k])D[c.k]=c.def;});});
+  if(r.estado==='por_corregir'){for(var i=0;i<=secs().length;i++)marcar[i]=true;if(docs.some(function(x){return x.rechazado;}))inicio=paso=secs().length;}pinta();},function(e){fin(e.d&&e.d.cod==='vencido'?'Este link venció':e.d&&e.d.cod==='link'?'Este link no es válido':'No pudimos abrir tu ficha',e.message);});
+})();
+</script>
+</body>
+</html>
