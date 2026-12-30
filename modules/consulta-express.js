@@ -20,6 +20,9 @@ function ConsultaExpress(_ref_ce){
   const [excedente,setExcedente]=useState(false);
   const [vistaBulk,setVistaBulk]=useState('detalle'); // 'detalle' | 'tabla'
   const MAX_BULK=500;
+  const conCamara=!!(window.hayCamaraMovil&&window.hayCamaraMovil());
+  const BTN_CAM={width:'100%',maxWidth:460,minHeight:52,marginBottom:12,display:'flex',alignItems:'center',justifyContent:'center',gap:10,fontSize:15.5};
+  const icoCam=()=>React.createElement('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},React.createElement('path',{d:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10.5 9v6M13.5 9v6M17 9v6'}));
 
   const fmtFH=iso=>{if(!iso)return'—';try{return new Date(iso).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(e){return iso;}};
 
@@ -118,10 +121,13 @@ function ConsultaExpress(_ref_ce){
       ['individual','masivo'].map(function(m){return/*#__PURE__*/React.createElement('button',{key:m,onClick:()=>setModo(m),style:{padding:'8px 16px',borderRadius:8,border:'none',cursor:'pointer',fontSize:11,fontWeight:700,letterSpacing:1,textTransform:'uppercase',background:modo===m?'var(--gold)':'transparent',color:modo===m?'var(--dark-deep)':'rgba(255,255,255,0.5)'}},m==='individual'?'Un código':'Varios códigos');})
     ),
 
+    conCamara&&modo==='individual'&&React.createElement('button',{type:'button',className:'btn-primary',style:BTN_CAM,disabled:buscando,onClick:()=>window.escanearConCamara({onCodigo:c=>{setTerminoInput(c);buscar(c);}})},icoCam(),'Escanear con la cámara'),
+    conCamara&&modo==='masivo'&&React.createElement('button',{type:'button',className:'btn-primary',style:BTN_CAM,onClick:()=>window.escanearConCamara({continuo:true,onCodigo:c=>setCodigosBulkInput(t=>t.toUpperCase().split(/[\s,;]+/).indexOf(c)>=0?t:(t.trim()?t.replace(/\s+$/,'')+'\n':'')+c)})},icoCam(),'Escanear varios con la cámara'),
+
     modo==='individual'&&/*#__PURE__*/React.createElement('div',{style:{display:'flex',gap:8,marginBottom:20,maxWidth:460}},
       /*#__PURE__*/React.createElement('input',{className:'form-input',placeholder:'Código, destinatario o teléfono...',value:terminoInput,
         onChange:window.onChangeEscaneo?window.onChangeEscaneo(setTerminoInput):e=>setTerminoInput(e.target.value),
-        onKeyDown:e=>{if(e.key==='Enter'){const t=window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(e.target.value):terminoInput;setTerminoInput(t);buscar(t);}},autoFocus:true}),
+        onKeyDown:e=>{if(e.key==='Enter'){const t=window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(e.target.value):terminoInput;setTerminoInput(t);buscar(t);}},autoFocus:!conCamara}),
       /*#__PURE__*/React.createElement('button',{className:'btn-primary',onClick:()=>{const t=window.limpiarEscaneoTexto?window.limpiarEscaneoTexto(terminoInput):terminoInput;setTerminoInput(t);buscar(t);},disabled:buscando},buscando?'Buscando...':'Buscar')
     ),
 

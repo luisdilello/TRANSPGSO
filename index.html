@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261230172704;
+window.__MODULES_VERSION=20261230173818;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -11812,6 +11812,39 @@ async function alternarLinterna(track,encender){
   if(quedo()!==false)return{ok:true};
   return{ok:false,motivo:'El celular no respondió al pedido de linterna. Cierra y vuelve a abrir el escáner e inténtalo de nuevo.'};
 }
+// Escáner de cámara para cualquier pantalla (30-12-2026, Consulta express en el teléfono). continuo: sigue leyendo hasta tocar Listo.
+function escanearConCamara(o){o=o||{};if(document.getElementById('esc-cam'))return;
+  var f=document.createElement('div'),stream=null,timer=null,zx=null,fin=false,luz=false,ult='',ultT=0,leidos=[];f.id='esc-cam';f.setAttribute('role','dialog');f.setAttribute('aria-label','Escanear con la cámara');
+  f.style.cssText='position:fixed;inset:0;z-index:100000;background:#000;color:#fff;font-family:DM Sans,Arial,sans-serif;display:flex;flex-direction:column';
+  var bt='min-height:50px;padding:0 18px;border-radius:12px;font:800 15px DM Sans,Arial,sans-serif;cursor:pointer;';
+  f.innerHTML='<div style="position:relative;flex:1;min-height:0;overflow:hidden"><video playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>'
+    +'<div style="position:absolute;left:50%;top:50%;width:min(76vw,320px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #f0d27a;border-radius:22px;box-shadow:0 0 0 200vmax rgba(0,0,0,.45)" data-m></div>'
+    +'<div data-t aria-live="polite" style="position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));text-align:center;font-size:16px;font-weight:700;line-height:1.4;text-shadow:0 1px 6px #000">Abriendo la cámara…</div></div>'
+    +'<div style="display:flex;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#15180f"><button type="button" data-c style="'+bt+'border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff">Cerrar</button><button type="button" data-l style="'+bt+'border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff">Linterna</button>'
+    +(o.continuo?'<button type="button" data-ok style="'+bt+'flex:1;border:0;background:#e8c766;color:#1a1d13">Listo</button>':'')+'</div>';
+  var q=function(s){return f.querySelector(s);},v=q('video'),txt=q('[data-t]'),marco=q('[data-m]');document.body.appendChild(f);
+  function cerrar(){if(fin)return;fin=true;clearInterval(timer);try{zx&&zx.reset();}catch(e){}try{var s=v.srcObject||stream;s&&s.getTracks().forEach(function(t){t.stop();});}catch(e){}v.srcObject=null;try{__camActiva=null;}catch(e){}document.removeEventListener('keydown',tecla);f.remove();}
+  function tecla(e){if(e.key==='Escape')cerrar();}document.addEventListener('keydown',tecla);
+  function leer(raw){if(fin)return;raw=String(raw||'').trim();if(!raw||(raw===ult&&Date.now()-ultT<2500))return;ult=raw;ultT=Date.now();var c=extraerCodigoQR(raw);
+    if(!c){playSound('error');txt.textContent='No se pudo leer. Acerca la etiqueta.';return;}
+    if(o.continuo){if(leidos.indexOf(c)>=0){playSound('scan_dup');txt.textContent=c+' ya está en la lista';return;}leidos.push(c);playSound('scan_ok');txt.textContent=c+' agregado';q('[data-ok]').textContent='Listo ('+leidos.length+')';marco.style.borderColor='#36c47f';setTimeout(function(){marco.style.borderColor='#f0d27a';},500);o.onCodigo&&o.onCodigo(c);return;}
+    playSound('scan_ok');cerrar();o.onCodigo&&o.onCodigo(c);}
+  q('[data-c]').onclick=cerrar;if(o.continuo)q('[data-ok]').onclick=function(){cerrar();o.onListo&&o.onListo(leidos);};
+  q('[data-l]').onclick=async function(){var s=v.srcObject,t=s&&s.getVideoTracks()[0];var r=await alternarLinterna(t,!luz);if(r.ok){luz=!luz;q('[data-l]').textContent=luz?'Apagar luz':'Linterna';}else txt.textContent=r.motivo;};
+  (async function(){try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('sin_camara');
+    if('BarcodeDetector' in window){stream=await obtenerStreamCamara(1920,1080);if(fin){stream.getTracks().forEach(function(t){t.stop();});return;}stream=await adjuntarCamara(v,stream,1920,1080);if(fin){stream.getTracks().forEach(function(t){t.stop();});return;}
+      var det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13','itf','data_matrix','pdf417']}),oc=false;
+      timer=setInterval(async function(){if(oc||fin||v.readyState<2)return;oc=true;try{var c=await det.detect(v);if(c.length)leer(c[0].rawValue);}catch(e){}oc=false;},150);
+    }else if(window.ZXing&&window.ZXing.BrowserMultiFormatReader){zx=new window.ZXing.BrowserMultiFormatReader(new Map(),{delayBetweenScanAttempts:200});
+      await zx.decodeFromConstraints({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}},v,function(r){if(r)leer(r.getText());});if(fin){try{zx.reset();}catch(e){}return;}
+    }else throw new Error('sin_lector');
+    txt.textContent=o.continuo?'Apunta a cada etiqueta, una por una':'Apunta al código de la etiqueta';
+  }catch(e){if(fin)return;marco.style.display='none';txt.textContent=/NotAllowed|Permission/i.test((e&&e.name)+' '+(e&&e.message))?'La cámara está bloqueada. Dale permiso a sistema.transpgso.cl en los ajustes del navegador y vuelve a abrir.':'No se pudo abrir la cámara. Escribe el código a mano.';}})();
+}
+window.escanearConCamara=escanearConCamara;
+// Solo se ofrece en teléfonos y tablets con cámara.
+window.hayCamaraMovil=function(){try{return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&window.matchMedia('(pointer:coarse)').matches));}catch(e){return false;}};
 function aiGeocode(geocoder,direccion,comuna){
   return new Promise(resolve=>{
     geocoder.geocode({address:direccion+', '+comuna+', Chile'},(results,status)=>{
