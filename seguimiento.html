@@ -118,7 +118,7 @@ function pintar(d){
   var e=EST[d.estado]||{t:d.estado,c:'#f1ecda',d:'',paso:1};
   var ev=(d.eventos||[]).slice().reverse();
   var ent=(d.eventos||[]).filter(function(x){return x.estado==='entregado';}).pop();
-  var det=e.d;if(d.estado==='entregado'&&ent)det='Entregado el '+fh(ent.at)+'.';
+  var det=d.estado==='reprogramado'&&d.fh?'Hoy no alcanzamos a llegar con tu paquete. Sale de nuevo en la próxima ruta de reparto.':e.d;if(d.estado==='entregado'&&ent)det='Entregado el '+fh(ent.at)+'.';
   if(d.estado==='en_ruta'&&d.mensajero)det+=' Te lo lleva '+esc(tit(d.mensajero))+'.';
   var pasos=[['1','Recibido'],['2','En camino'],['3','Entregado']].map(function(p,i){var n=i+1;var cls=(n<e.paso||(n===e.paso))?'ok':'';if(n===e.paso&&d.estado!=='entregado')cls+=' act';return '<div class="paso '+cls+'"><div class="pt">'+(n<e.paso||d.estado==='entregado'?'✓':p[0])+'</div><div class="lb">'+p[1]+'</div></div>';}).join('');
   var aviso='';

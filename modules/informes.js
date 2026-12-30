@@ -181,7 +181,7 @@ function agregarDias(dias){
   return t;
 }
 function oper(ent,rep,can){return pct(ent,ent+rep+can);}
-var NOMBRES_ESTADO={en_bodega:'En bodega',en_ruta:'En ruta',entregado:'Entregado',reprogramado:'Reprogramado',cancelado:'Cancelado',siniestro:'Siniestro',retorno:'Retorno',en_bodega_cancelado:'En bodega cancelado',en_bodega_fecha:'En bodega por fecha',sin_asignar:'Sin asignar'};
+var NOMBRES_ESTADO={en_bodega:'En bodega',en_ruta:'En ruta',entregado:'Entregado',reprogramado:'Reprogramado',reprogramado_fh:'Reprogramado F/H (pasó solo a las 23:58)',cancelado:'Cancelado',siniestro:'Siniestro',retorno:'Retorno',en_bodega_cancelado:'En bodega cancelado',en_bodega_fecha:'En bodega por fecha',sin_asignar:'Sin asignar'};
 function nombreEstado(e){return NOMBRES_ESTADO[e]||e||'—';}
 function pctNum(a,b){return b>0?a/b*100:null;}
 function celdaCorte(n,base){return fmtN(n)+'<div style="font-size:9px;color:#A0842A;font-weight:700">'+pct(n,base)+'</div>';}
@@ -250,7 +250,7 @@ function calcularAlertas(dias,t,prevT,cfg){
     var cBajo=t.clientes.filter(function(x){return x.salida>=c.minPiezas&&pctNum(x.ent,x.salida)<c.entregaMinCliente;});
     if(cBajo.length)A.push({nivel:'media',texto:cBajo.length+' cliente'+(cBajo.length>1?'s':'')+' bajo '+c.entregaMinCliente+'% de entrega: '+cBajo.map(function(x){return x.cliente+' ('+pct(x.ent,x.salida)+')';}).join(', ')+'.',
       detalle:{columnas:[{key:'cliente',label:'Cliente'},{key:'salida',label:'Salió a ruta',num:true},{key:'ent',label:'Entregados',num:true},{key:'rep',label:'Reprog.',num:true},{key:'can',label:'Cancel.',num:true},{key:'pen',label:'Pend.',num:true},{key:'pct',label:'% entrega',num:true}],filas:cBajo.map(function(x){return{cliente:x.cliente,salida:fmtN(x.salida),ent:fmtN(x.ent),rep:fmtN(x.rep),can:fmtN(x.can),pen:fmtN(x.pen),pct:pct(x.ent,x.salida)};})}});
-    if(t.pen+t.otr>0)A.push({nivel:'media',texto:fmtN(t.pen+t.otr)+' pieza'+(t.pen+t.otr>1?'s':'')+' que salieron a ruta quedaron sin cierre (sin entrega, reagenda ni cancelación).',
+    var nSC=Math.max(t.pen+t.otr,t.sinCierreCodigos.length);if(nSC>0)A.push({nivel:'media',texto:fmtN(nSC)+' pieza'+(nSC>1?'s':'')+' que salieron a ruta quedaron sin cierre del mensajero (sin entrega, reagenda ni cancelación).',
       detalle:{columnas:colDia.concat([{key:'codigo',label:'Código'},{key:'mensajero',label:'Mensajero'},{key:'cliente',label:'Cliente'},{key:'estadoTxt',label:'Estado registrado'}]),filas:conDia(t.sinCierreCodigos).map(function(x){return Object.assign(x,{estadoTxt:x.estado==='en_ruta'?'Sigue en ruta (sin gestión)':nombreEstado(x.estado)});})}});
   }
   if(!multi){

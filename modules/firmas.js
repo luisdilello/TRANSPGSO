@@ -231,7 +231,7 @@ function GestionEntregaModal(props){
             cursor:terminal?'not-allowed':'pointer',fontSize:12,fontWeight:700,textAlign:'center',
             opacity:terminal?0.4:esActual?0.6:1}},
           React.createElement('div',{style:{fontSize:18,marginBottom:2}},s.icon),
-          s.label,
+          s.val==='reprogramado'&&window.esHoraFH&&window.esHoraFH()?'Reprogramado F/H':s.label,
           esActual&&React.createElement('div',{style:{fontSize:9,opacity:0.7,marginTop:2}},'ACTUAL'));
       })),
 
