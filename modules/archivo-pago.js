@@ -81,6 +81,13 @@ function Barra(p){var w=p.max?Math.max(0,Math.min(1,p.valor/p.max)):0;return h('
 
 // 18-12-2026: consumo de la semana: lo consumido (fecha en la semana), lo descontado en esta nómina (desc_semana),
 // por día / bloque / mensajero / producto, y aparte el personal (Luis, Fernando) que paga por su cuenta.
+// Igualdad por contenido (la base devuelve las claves en otro orden) y mezcla de tres vías: b = última versión común, m = mía, t = la de la base.
+function igual(a,b){if(a===b)return true;if(a==null||b==null)return a==null&&b==null;if(typeof a!=='object'||typeof b!=='object')return false;if(Array.isArray(a)!==Array.isArray(b))return false;
+  if(Array.isArray(a))return a.length===b.length&&a.every(function(x,i){return igual(x,b[i]);});var K={};Object.keys(a).concat(Object.keys(b)).forEach(function(k){K[k]=1;});return Object.keys(K).every(function(k){return igual(a[k],b[k]);});}
+function fusion(b,m,t){if(igual(m,b))return t;if(igual(t,b)||igual(m,t))return m;var ob=function(x){return x&&typeof x==='object'&&!Array.isArray(x);};
+  if(ob(m)&&ob(t)){var B=ob(b)?b:{},o={};Object.keys(t).concat(Object.keys(m)).forEach(function(k){if(k in o)return;var v=fusion(B[k],m[k],t[k]);if(v!==undefined)o[k]=v;});return o;}
+  if(Array.isArray(m)&&Array.isArray(t)){var A=Array.isArray(b)?b:[],en=function(L,x){return L.some(function(y){return igual(x,y);});};return t.filter(function(x){return !(en(A,x)&&!en(m,x));}).concat(m.filter(function(x){return !en(A,x)&&!en(t,x);}));}
+  return m;}
 function ConsumoSemana(p){var sem=p.sem;var _d=useState(null),L=_d[0],setL=_d[1];var _s=useState(null),S=_s[0],setS=_s[1];var _v=useState('dia'),vista=_v[0],setVista=_v[1];var _q=useState(''),q=_q[0],setQ=_q[1];var _x=useState(''),dSel=_x[0],setDSel=_x[1];var _b=useState(false),busy=_b[0],setBusy=_b[1];var _ab=useState(''),abSt=_ab[0],setAbSt=_ab[1];
   var COLS='id,mensajero_nombre,monto,fecha,producto,cantidad,precio_unitario,estado,desc_semana,a_descuento,bloque,cobrado_fecha';
   function cargar(){var out=[];function pag(desde){return db.from('consumos_mensajeros').select(COLS).or('and(fecha.gte.'+sem.desde+',fecha.lte.'+sem.hasta+'),desc_semana.eq.'+sem.desde).order('fecha').range(desde,desde+999).then(function(r){if(r.error)throw r.error;out=out.concat(r.data||[]);return (r.data||[]).length===1000?pag(desde+1000):out;});}
@@ -215,7 +222,10 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   function leerAdelChat(l){return db.rpc('archivo_adelantos',{p_semana:l}).then(function(r){if(r.error)throw r.error;var o={};(r.data||[]).forEach(function(x){var k=norm(x.mensajero);o[k]=(o[k]||0)+(+x.monto||0);});return o;});}
   var _rd=useState({disp:[],carg:[]}),rend=_rd[0],setRend=_rd[1]; // 24-12-2026: dinero de Por cobrar que el mensajero no ha rendido
   var _su=useState([]),sinUbi=_su[0],setSinUbi=_su[1]; // 28-12-2026: entregados que la sectorización no pudo ubicar
-  var tGuardar=useRef(null),cargado=useRef(false);var _rc=useState(0),recarga=_rc[0],setRecarga=_rc[1];var cerrRef=useRef(false);var _cc=useState(false),confCerrar=_cc[0],setConfCerrar=_cc[1];var _pa=useState(null),pagoAsk=_pa[0],setPagoAsk=_pa[1];var pagoTras=useRef(null);
+  // 31-12-2026: la semana puede estar abierta en varias pestañas o equipos. Antes de guardar se lee lo que hay en la base y se
+  // mezcla solo lo que cambió aquí (fusion): una pestaña abierta de antes ya no borra lo que se guardó desde otra.
+  var est=useRef({}),semAct=useRef(null),cola=useRef(Promise.resolve());semAct.current=sem.desde;
+  var cargado=useRef(false);var _rc=useState(0),recarga=_rc[0],setRecarga=_rc[1];var cerrRef=useRef(false);var _cc=useState(false),confCerrar=_cc[0],setConfCerrar=_cc[1];var _pa=useState(null),pagoAsk=_pa[0],setPagoAsk=_pa[1];var pagoTras=useRef(null);
   useEffect(function(){try{localStorage.setItem('archivo_pago_semana',lunes);}catch(e){}setPagoAsk(null);pagoTras.current=null;},[lunes]);
   useEffect(function(){var vivo=true;cargado.current=false;if(pubRef)pubRef.current={};setBase(null);setGuardado('');
     Promise.all([
@@ -256,7 +266,8 @@ function ArchivoPago(props){var toast=props.toast||function(){};
       var pn={};(r[8]||[]).forEach(function(x){pn[x.mensajero]=(pn[x.mensajero]||0)+(+x.n||0);});setPrevN(pn);
       setBase(r[0]||[]);setMens((r[1].data)||[]);setClis((r[2].data)||[]);
       var c={};((r[3].data)||[]).filter(function(x){return !esStaffCons(x.mensajero_nombre);}).forEach(function(x){var k=norm(x.mensajero_nombre);c[k]=(c[k]||0)+(+x.monto||0);});setConsSis(c);
-      setRetSis((r[4].data)||[]);setDatos((r[5].data&&r[5].data.datos)||{});setPrev((r[6].data&&r[6].data.datos)||null);
+      setRetSis((r[4].data)||[]);var D0=(r[5].data&&r[5].data.datos)||{},e0=est.current[sem.desde];if(r[5].error)throw r[5].error;
+      var D1=e0&&e0.pend?fusion(e0.base,e0.dat,D0):D0;e0=e0||(est.current[sem.desde]={});e0.pend=!igual(D1,D0);e0.base=D0;e0.dat=D1;setDatos(D1);setPrev((r[6].data&&r[6].data.datos)||null);
       setEquipos(((r[7].data)||[]).filter(function(u){return (u.equipo||[]).length;}));
       setTimeout(function(){cargado.current=true;},0);
     }).catch(function(e){if(vivo){toast('No se pudo cargar la semana: '+(e.message||e));setBase([]);}});
@@ -268,18 +279,26 @@ function ArchivoPago(props){var toast=props.toast||function(){};
   useEffect(function(){var iv=window.__app.intervaloVisible;if(!iv)return;return iv(function(){if(!cargado.current||cerrRef.current)return;db.rpc('archivo_por_rendir',{p_semana:sem.desde}).then(function(r){if(r&&r.data&&!cerrRef.current)setRend(r.data);},function(){});leerAdelChat(sem.desde).then(function(o){if(!cerrRef.current)setAdelChat(function(a){return JSON.stringify(a)===JSON.stringify(o)?a:o;});},function(){});},120000,['rendiciones_cobro'],5000);},[lunes]);
   function bloq(){if(cerrRef.current){if(!bloq.t||Date.now()-bloq.t>1500){bloq.t=Date.now();toast('La semana está cerrada. Quita el check "Semana cerrada" para modificarla.');}return true;}return false;}
   function cerrarSemana(v){var quien=((window.__app||{}).perfil||{}).nombre||'Administración';
-    var n=JSON.parse(JSON.stringify(datos||{}));if(v)n.cerrada={at:new Date().toISOString(),por:quien};else delete n.cerrada;
-    clearTimeout(tGuardar.current);setGuardado('Guardando…');setConfCerrar(false);
-    db.from('archivo_pago_semana').upsert({semana:sem.desde,datos:n,updated_at:new Date().toISOString()},{onConflict:'semana'}).then(function(r){
-      if(r.error){setGuardado('No se guardó: '+r.error.message);return;}setGuardado(v?'Semana cerrada':'Semana abierta');setDatos(n);setRecarga(function(x){return x+1;});
+    var e=est.current[sem.desde];if(!e)return;var n=JSON.parse(JSON.stringify(e.dat||{}));if(v)n.cerrada={at:new Date().toISOString(),por:quien};else delete n.cerrada;
+    clearTimeout(e.t);setGuardado('Guardando…');setConfCerrar(false);e.dat=n;e.pend=true;
+    guardarSem(sem.desde).then(function(r){
+      if(r.error){setGuardado('No se guardó: '+r.error.message);return;}setGuardado(v?'Semana cerrada':'Semana abierta');setRecarga(function(x){return x+1;});
       toast(v?'Semana cerrada: lo nuevo (consumo, extras, premios) pasa a la semana abierta':'Semana abierta para modificaciones');});}
+  function guardarSem(s){var t=cola.current.then(function(){var e=est.current[s];if(!e)return {};
+      return db.from('archivo_pago_semana').select('datos').eq('semana',s).maybeSingle().then(function(q){if(q.error)return q;var env=e.dat,m=fusion(e.base,env,(q.data&&q.data.datos)||{});
+        return db.from('archivo_pago_semana').upsert({semana:s,datos:m,updated_at:new Date().toISOString()},{onConflict:'semana'}).then(function(r){if(r.error)return r;
+          var sigue=e.dat!==env;e.dat=sigue?fusion(env,e.dat,m):m;e.base=m;e.pend=!igual(e.dat,m);if(semAct.current===s&&!igual(m,env))setDatos(e.dat);return r;});});}).catch(function(x){return {error:x};});
+    cola.current=t;return t;}
+  // Trae lo que se haya guardado desde otra pestaña o equipo mientras esta estaba abierta.
+  function traerCambios(){var s=sem.desde,e=est.current[s];if(!e||!cargado.current||e.pend)return;
+    db.from('archivo_pago_semana').select('datos').eq('semana',s).maybeSingle().then(function(q){if(q.error||!q.data||e.pend||est.current[s]!==e)return;var srv=q.data.datos||{};if(igual(srv,e.base))return;
+      e.dat=fusion(e.base,e.dat,srv);e.base=srv;if(semAct.current===s)setDatos(e.dat);},function(){});}
+  useEffect(function(){var iv=window.__app.intervaloVisible;if(!iv)return;return iv(traerCambios,20000);},[lunes]);
   // Fijos de retiros por cargar: el del mes que cierra esta semana y el del mes anterior si quedó sin cargar (desde diciembre 2026).
   function fijosPend(){if(!retFijo||(datos&&datos.cerrada))return [];var ms=[],m1=sem.hasta.slice(0,7);if(sumar(sem.hasta,7).slice(0,7)!==m1)ms.push(m1);ms.push(sumar(m1+'-01',-1).slice(0,7));var ya={};((datos||{}).acordados||[]).forEach(function(x){if(x.fijoRet)ya[norm(x.m)+'|'+x.fijoRet]=1;});var L=[];
     ms.filter(function(x){return x>='2026-12';}).forEach(function(mm){retFijo.t.forEach(function(t){var a=(t.acuerdos||{})[mm]||{};var v=+a.fijo>0?+a.fijo:(a.tarifa!=null?0:+t.fijo_mensual||0);var k=norm(t.mensajero);if(!(v>0)||a.pagado||ya[k+'|'+mm]||retFijo.u[k+'|'+mm])return;L.push({m:k,monto:v,mes:mm});});});return L;}
-  function cambiar(fn){if(bloq())return;setDatos(function(d){var n=JSON.parse(JSON.stringify(d||{}));fn(n);
-    if(cargado.current){clearTimeout(tGuardar.current);setGuardado('Guardando…');tGuardar.current=setTimeout(function(){
-      db.from('archivo_pago_semana').upsert({semana:sem.desde,datos:n,updated_at:new Date().toISOString()},{onConflict:'semana'}).then(function(r){setGuardado(r.error?'No se guardó: '+r.error.message:'Guardado');});},700);}
-    return n;});}
+  function cambiar(fn){if(bloq())return;var s=sem.desde,e=est.current[s];if(!e||!cargado.current)return;var n=JSON.parse(JSON.stringify(e.dat||{}));fn(n);e.dat=n;e.pend=true;setDatos(n);
+    clearTimeout(e.t);setGuardado('Guardando…');e.t=setTimeout(function(){guardarSem(s).then(function(r){if(semAct.current===s&&!est.current[s].pend||r.error)setGuardado(r.error?'No se guardó: '+r.error.message:'Guardado');});},700);}
   // Consumos (módulo Consumos): al marcar Pagado, lo pendiente de ese mensajero pasa a PAGADO con DESC. SEMANA = esta semana; al desmarcar, vuelve a PENDIENTE.
   function syncMultas(f,v){if(bloq())return;var ids=v?f.mulL.map(function(x){return x.id;}):multSis.filter(function(x){return norm(x.mensajero)===f.m&&x.descontado_semana===sem.desde;}).map(function(x){return x.id;});if(!ids.length)return;
 marcarMultas(ids,v);}
