@@ -65,14 +65,18 @@ function ControlRetiros(props){var toast=props.toast||function(){};
       var v=r[5]&&r[5].data&&r[5].data.valor;if(v){try{setCfg(typeof v==='string'?JSON.parse(v):v);}catch(e){}}});});
     return function(){vivo=false;};},[mes,gen]);
   var D={};dir.forEach(function(x){D[norm(x.cliente)]=x;});var T={};tars.forEach(function(x){T[norm(x.mensajero)]=x;});
-  function pagoDe(m){var t=T[norm(m)];if(!norm(m))return 0;if(t&&+t.fijo_mensual>0)return 0;return t?(+t.tarifa||0):1000;}
+  // 31-12-2026: acuerdo de un solo mes (retiros_tarifas.acuerdos = {"2026-12":{tarifa, fijo, pagado}}). Manda sobre la tarifa y el fijo normales de ese mes.
+  function acDe(t,ms){return (t&&t.acuerdos&&t.acuerdos[ms])||null;}
+  function fijoDe(t,ms){var a=acDe(t,ms);if(a&&+a.fijo>0)return +a.fijo;if(a&&a.tarifa!=null)return 0;return t&&+t.fijo_mensual>0?+t.fijo_mensual:0;}
+  function tarifaDe(t,ms){var a=acDe(t,ms);if(a&&a.tarifa!=null)return +a.tarifa||0;return t?(+t.tarifa||0):1000;}
+  function pagoDe(m,f){var t=T[norm(m)],ms=String(f||'').slice(0,7);if(!norm(m))return 0;return fijoDe(t,ms)>0?0:tarifaDe(t,ms);}
   function cobroDe(cli,t1,t2){var esCli=clis.some(function(c){return norm(c)===norm(cli);});return esCli&&((+t1||0)+(+t2||0))<(+cfg.min_piezas||5)?(+cfg.tarifa_minima||1190):0;}
-  function guardar(x,c){if('piezas' in c&&!('piezas_auto' in c))c.piezas_auto=false;var n=Object.assign({},x,c);if('cliente' in c||'piezas' in c||'piezas_t2' in c){c.cobro=cobroDe(n.cliente,n.piezas,n.piezas_t2);n.cobro=c.cobro;}if('mensajero' in c){c.pago_mensajero=pagoDe(n.mensajero);n.pago_mensajero=c.pago_mensajero;}
+  function guardar(x,c){if('piezas' in c&&!('piezas_auto' in c))c.piezas_auto=false;var n=Object.assign({},x,c);if('cliente' in c||'piezas' in c||'piezas_t2' in c){c.cobro=cobroDe(n.cliente,n.piezas,n.piezas_t2);n.cobro=c.cobro;}if('mensajero' in c){c.pago_mensajero=pagoDe(n.mensajero,n.fecha);n.pago_mensajero=c.pago_mensajero;}
     setRows(function(l){return l.map(function(r){return r.id===x.id?n:r;});});
     db.from('retiros').update(c).eq('id',x.id).then(function(r){if(r.error){toast('No se guardó: '+r.error.message);setGen(gen+1);}});}
   function agregar(fecha,f){var cli=String(f.cliente).trim();var cliN=(clis.find(function(c){return norm(c)===norm(cli);}))||cli.toUpperCase();var m=norm(f.mensajero);var t1=f.t1===''?null:(+f.t1||0);
     var orden=(rows||[]).filter(function(r){return r.fecha===fecha;}).reduce(function(a,r){return Math.max(a,+r.orden||0);},0)+1;
-    var reg={fecha:fecha,cliente:cliN,direccion:f.direccion||null,mensajero:m,confirmado:true,piezas:t1,retirado:false,en_bodega:false,respaldos:false,pago_mensajero:pagoDe(m),cobro:cobroDe(cliN,t1,0),orden:orden,origen:'sistema',creado_por:quien};
+    var reg={fecha:fecha,cliente:cliN,direccion:f.direccion||null,mensajero:m,confirmado:true,piezas:t1,retirado:false,en_bodega:false,respaldos:false,pago_mensajero:pagoDe(m,fecha),cobro:cobroDe(cliN,t1,0),orden:orden,origen:'sistema',creado_por:quien};
     return db.from('retiros').insert(reg).select().single().then(function(r){if(r.error){toast('No se agregó: '+r.error.message);return false;}setRows(function(l){return l.concat([r.data]);});return true;});}
   function borrar(x){setRows(function(l){return l.filter(function(r){return r.id!==x.id;});});db.from('retiros').delete().eq('id',x.id).then(function(r){if(r.error){toast('No se eliminó: '+r.error.message);setGen(gen+1);}});}
   function marcarPago(L,v){L=L.filter(function(r){return !r.pago_semana&&!!r.a_pago!==v;});if(!L.length)return;var ids=L.map(function(x){return x.id;});
@@ -89,8 +93,8 @@ function ControlRetiros(props){var toast=props.toast||function(){};
   var y=+mes.slice(0,4),mm=+mes.slice(5,7);function cambiarMes(n){var d=new Date(y,mm-1+n,1);setMes(iso(d).slice(0,7));}
   // resumen del mes (igual a PLANILLA RETIROS)
   var porM={};rows.forEach(function(r){var k=norm(r.mensajero)||'(SIN MENSAJERO)';var o=porM[k]=porM[k]||{m:k,n:0,pago:0};o.n++;o.pago+=(+r.pago_mensajero||0);});
-  Object.keys(porM).forEach(function(k){var t=T[k];porM[k].tarifa=t?(+t.fijo_mensual>0?null:+t.tarifa):1000;porM[k].fijo=t&&+t.fijo_mensual>0?+t.fijo_mensual:0;porM[k].total=porM[k].fijo||porM[k].pago;});
-  tars.forEach(function(t){var k=norm(t.mensajero);if(!porM[k]&&+t.fijo_mensual>0)porM[k]={m:k,n:0,pago:0,tarifa:null,fijo:+t.fijo_mensual,total:+t.fijo_mensual};});
+  Object.keys(porM).forEach(function(k){var t=T[k];porM[k].fijo=fijoDe(t,mes);porM[k].tarifa=porM[k].fijo?null:tarifaDe(t,mes);porM[k].fijoPag=!!(porM[k].fijo&&(acDe(t,mes)||{}).pagado);porM[k].total=porM[k].fijo||porM[k].pago;});
+  tars.forEach(function(t){var k=norm(t.mensajero);var fj=fijoDe(t,mes);if(!porM[k]&&fj>0)porM[k]={m:k,n:0,pago:0,tarifa:null,fijo:fj,fijoPag:!!(acDe(t,mes)||{}).pagado,total:fj};});
   var porC={};rows.forEach(function(r){if(!(+r.cobro>0))return;var k=r.cliente;var o=porC[k]=porC[k]||{c:k,n:0,total:0};o.n++;o.total+=(+r.cobro||0);});
   var totPago=Object.keys(porM).reduce(function(a,k){return a+porM[k].total;},0),totCobro=Object.keys(porC).reduce(function(a,k){return a+porC[k].total;},0);
   var totPiezas=rows.reduce(function(a,r){return a+(+r.piezas||0)+(+r.piezas_t2||0);},0);
@@ -163,12 +167,12 @@ function ControlRetiros(props){var toast=props.toast||function(){};
     var tf=function(cells){return h('tr',null,cells.map(function(c,i){return h('td',{key:i,style:Object.assign({},td,{fontWeight:900,background:CREMA,borderTop:'2px solid '+ORO,textAlign:i?'right':'left',fontFamily:i?MONO:'inherit'})},c);}));};
     return h('div',{style:{display:'flex',gap:14,flexWrap:'wrap',alignItems:'flex-start'}},
       caja('CONTROL PAGOS DE RETIRO A MENSAJEROS · '+MESES[mm-1].toUpperCase(),['Mensajero','Total retiros','Tarifa','Total a pagar'],ks.map(function(k){var o=porM[k];return h('tr',{key:k},h('td',{style:Object.assign({},td,{fontWeight:800})},k),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO})},nf(o.n)),
-          h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#7a7d6a'})},o.fijo?'Fijo mensual':$$(o.tarifa)),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:800})},$$(o.total)));}),
+          h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#7a7d6a'})},o.fijo?(o.fijoPag?'Fijo · ya pagado':'Fijo mensual'):$$(o.tarifa)),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:800})},$$(o.total)));}),
         tf(['TOTAL',nf(ks.reduce(function(a,k){return a+porM[k].n;},0)),'',$$(totPago)])),
       caja('COBRO DE RETIROS A CLIENTES (MENOS DE '+cfg.min_piezas+' PIEZAS) · '+MESES[mm-1].toUpperCase(),['Cliente','Total retiros','Valor','Total a cobrar'],kc.map(function(k){var o=porC[k];return h('tr',{key:k},h('td',{style:Object.assign({},td,{fontWeight:800})},k),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO})},nf(o.n)),
           h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,color:'#7a7d6a'})},$$(cfg.tarifa_minima)),h('td',{style:Object.assign({},td,{textAlign:'right',fontFamily:MONO,fontWeight:800})},$$(o.total)));}),
         tf(['TOTAL',nf(kc.reduce(function(a,k){return a+porC[k].n;},0)),'',$$(totCobro)])),
-      h('div',{style:{flexBasis:'100%',fontSize:11.5,color:'#7a7d6a'}},'El pago de los retiros marcados "A pago" se suma en el Archivo de Pago de la semana que estés pagando. Los montos fijos mensuales (ej. Guillermo) se muestran aquí pero no entran solos al Archivo de Pago. El cobro sale en el recibo de cobro de cada cliente.'));}
+      h('div',{style:{flexBasis:'100%',fontSize:11.5,color:'#7a7d6a'}},'El pago de los retiros marcados "A pago" se suma en el Archivo de Pago de la semana que estés pagando. Los montos fijos (ej. Guillermo) se cargan desde el aviso "Retiros sin pagar" del Archivo de Pago en la última semana del mes; si dicen "ya pagado" no aparecen ahí. El cobro sale en el recibo de cobro de cada cliente.'));}
 
   function vistaClientes(){function upd(x,c){setDir(dir.map(function(d){return d.cliente===x.cliente?Object.assign({},d,c):d;}));db.from('retiros_clientes').update(c).eq('cliente',x.cliente).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
     var _n='';function add(){var n=window.__retNuevoCli;n=norm(n);if(!n){toast('Escribe el nombre del cliente');return;}db.from('retiros_clientes').insert({cliente:(clis.find(function(c){return norm(c)===n;}))||n,orden:dir.length+1,tipo:'Se confirma'}).select().single().then(function(r){if(r.error)toast('No se agregó: '+r.error.message);else setDir(dir.concat([r.data]));});}
@@ -186,17 +190,21 @@ function ControlRetiros(props){var toast=props.toast||function(){};
 
   function vistaTarifas(){function upd(x,c){setTars(tars.map(function(t){return t.mensajero===x.mensajero?Object.assign({},t,c):t;}));db.from('retiros_tarifas').update(c).eq('mensajero',x.mensajero).then(function(r){if(r.error)toast('No se guardó: '+r.error.message);});}
     function add(){var n=norm(window.__retNuevoMen);if(!n){toast('Escribe el mensajero');return;}db.from('retiros_tarifas').insert({mensajero:n,tarifa:1000,fijo_mensual:0}).select().single().then(function(r){if(r.error)toast('No se agregó: '+r.error.message);else setTars(tars.concat([r.data]));});}
-    function aplicarMes(){var cambios=rows.filter(function(r){return (+r.pago_mensajero||0)!==pagoDe(r.mensajero);});if(!cambios.length){toast('El mes ya está con las tarifas actuales');return;}
-      Promise.all(cambios.map(function(r){return db.from('retiros').update({pago_mensajero:pagoDe(r.mensajero)}).eq('id',r.id);})).then(function(){toast(cambios.length+' retiros actualizados');setGen(gen+1);});}
-    return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,overflow:'hidden',maxWidth:820}},
-      h('table',{style:{borderCollapse:'collapse',width:'100%'}},h('thead',null,h('tr',null,['Mensajero','Valor por retiro','Monto fijo mensual','Nota'].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:i===1||i===2?'right':'left'})},x);}))),
+    function updAc(x,c){var A=Object.assign({},x.acuerdos||{}),a=Object.assign({},A[mes]||{},c);Object.keys(a).forEach(function(k){if(a[k]===null||a[k]===false)delete a[k];});if(!(+a.fijo>0))delete a.pagado;if(Object.keys(a).length)A[mes]=a;else delete A[mes];upd(x,{acuerdos:A});}
+    var numMes=function(x,k,w){var a=acDe(x,mes)||{};return h('td',{style:Object.assign({},td,{width:w,background:'#fffaf0'})},h('input',{type:'number',min:0,key:x.mensajero+k+mes,placeholder:'—',defaultValue:a[k]==null?'':a[k],onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);var b=(acDe(x,mes)||{})[k];if(v!==(b==null?null:+b)){var o={};o[k]=v;updAc(x,o);}},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})}));};
+    function aplicarMes(){var cambios=rows.filter(function(r){return !r.pago_semana&&(+r.pago_mensajero||0)!==pagoDe(r.mensajero,r.fecha);});if(!cambios.length){toast('El mes ya está con las tarifas actuales');return;}
+      Promise.all(cambios.map(function(r){return db.from('retiros').update({pago_mensajero:pagoDe(r.mensajero,r.fecha)}).eq('id',r.id);})).then(function(){toast(cambios.length+' retiros actualizados');setGen(gen+1);});}
+    return h('div',{style:{background:'#fff',border:'1px solid '+BD,borderRadius:14,overflow:'hidden',maxWidth:1120}},
+      h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse',width:'100%',minWidth:900}},h('thead',null,h('tr',null,['Mensajero','Valor por retiro','Monto fijo mensual','Solo '+MESES[mm-1]+': por retiro','Solo '+MESES[mm-1]+': monto fijo','Fijo ya pagado','Nota'].map(function(x,i){return h('th',{key:i,style:Object.assign({},th,{textAlign:i>=1&&i<=4?'right':i===5?'center':'left'})},x);}))),
         h('tbody',null,tars.map(function(x){return h('tr',{key:x.mensajero},h('td',{style:Object.assign({},td,{fontWeight:800})},x.mensajero),
           h('td',{style:Object.assign({},td,{width:140})},h('input',{type:'number',defaultValue:x.tarifa,onBlur:function(e){var v=Math.max(0,+e.target.value||0);if(v!==+x.tarifa)upd(x,{tarifa:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
           h('td',{style:Object.assign({},td,{width:160})},h('input',{type:'number',defaultValue:x.fijo_mensual,onBlur:function(e){var v=Math.max(0,+e.target.value||0);if(v!==+x.fijo_mensual)upd(x,{fijo_mensual:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
-          h('td',{style:td},h('input',{defaultValue:x.nota||'',onBlur:function(e){if(e.target.value!==(x.nota||''))upd(x,{nota:e.target.value});},style:inp})));}))),
+          numMes(x,'tarifa',130),numMes(x,'fijo',140),
+          h('td',{style:Object.assign({},td,{textAlign:'center',width:90,background:'#fffaf0'})},h('input',{type:'checkbox',disabled:!fijoDe(x,mes),checked:!!(fijoDe(x,mes)&&(acDe(x,mes)||{}).pagado),title:'Ya se le pagó el fijo de '+MESES[mm-1]+': no aparece por pagar en el Archivo de Pago',onChange:function(e){updAc(x,e.target.checked?{fijo:fijoDe(x,mes),pagado:true}:{pagado:null});}})),
+          h('td',{style:td},h('input',{defaultValue:x.nota||'',onBlur:function(e){if(e.target.value!==(x.nota||''))upd(x,{nota:e.target.value});},style:inp})));})))),
       h('div',{style:{padding:10,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('input',{list:'ret-mensajeros',placeholder:'Mensajero',onChange:function(e){window.__retNuevoMen=e.target.value;},style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:220,fontFamily:'inherit'}}),h(Btn,{prim:true,onClick:add},'Agregar mensajero'),
         h(Btn,{onClick:aplicarMes},'Aplicar tarifas a '+MESES[mm-1]),
-        h('span',{style:{fontSize:11.5,color:'#7a7d6a',flexBasis:'100%'}},'Mensajero sin fila = $1.000 por retiro. Valor 0 = no se le paga por retiro (ej. Ely). Monto fijo mensual = se le paga ese monto en el mes y no por retiro (ej. Guillermo). Un cambio de tarifa se aplica a los retiros nuevos; para recalcular el mes usa "Aplicar tarifas".')));}
+        h('span',{style:{fontSize:11.5,color:'#7a7d6a',flexBasis:'100%'}},'Mensajero sin fila = $1.000 por retiro. Valor 0 = no se le paga por retiro (ej. Ely). Monto fijo mensual = se le paga ese monto en el mes y no por retiro (ej. Guillermo). Las columnas "Solo" valen únicamente para ese mes; al mes siguiente vuelve lo normal. Un cambio de tarifa se aplica a los retiros nuevos; para recalcular el mes usa "Aplicar tarifas".')));}
 
   function exportar(){if(!window.XLSX){toast('El lector de Excel aún no carga');return;}var X=window.XLSX,wb=X.utils.book_new();
     var a=[['Fecha','Cliente','Retiros confirmados','Mensajero','Confirmado','Piezas TURNO 1','Piezas TURNO 2','Cobro a Cliente','Pago Mensajero','A pago']];
