@@ -11,7 +11,7 @@ var A=window.__app||{};var db=A.db;
 var CAT_ADEL_LUIS='Retiro del socio';
 var COBROS=['Sueldo Luis','Ganancia Luis','Retiro de IVA','Otro cobro Luis'];
 var CAT_RET='Pago con retorno';// vuelve a la empresa al mes siguiente: no es gasto
-var CATS=['Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Arreglos y seguridad','Muebles y equipos','Aseo','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Honorarios y asesorías','Comisiones bancarias','Multas','Pago con retorno','Otro'];
+var CATS=['Combustible','Peajes y TAG','Mantención de vehículos','Arriendo','Servicios básicos','Internet y telefonía','Insumos y materiales','Arreglos y seguridad','Muebles y equipos','Aseo','Alimentación','Software y suscripciones','Publicidad','Impuestos y SII','Remuneraciones y previsión','Pago de retiros','Honorarios y asesorías','Comisiones bancarias','Multas','Pago con retorno','Otro'];
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function sinT(s){return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
 function nrm(s){return sinT(s).toLowerCase().replace(/\s+/g,' ').trim();}
