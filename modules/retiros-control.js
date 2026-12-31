@@ -31,8 +31,8 @@ function fotosDe(r){try{var a=JSON.parse(r.fotos_respaldo||'[]');return Array.is
 
 // Fila nueva al pie de cada día (componente estable para no perder lo que se escribe)
 function NuevaFila(p){var _f=useState({cliente:'',direccion:'',mensajero:'',t1:''}),f=_f[0],setF=_f[1];
-  function elegir(c){var d=p.dir[norm(c)]||{};setF(Object.assign({},f,{cliente:c,direccion:d.direccion||f.direccion,mensajero:d.mensajero||f.mensajero}));}
-  function add(){if(!f.cliente.trim()){p.toast('Falta el cliente');return;}p.agregar(p.fecha,f).then(function(ok){if(ok)setF({cliente:'',direccion:'',mensajero:'',t1:''});});}
+  function elegir(c){var d=p.dir[norm(c)]||{};setF(Object.assign({},f,{cliente:c,direccion:d.direccion||f.direccion}));/* 31-12-2026 (pedido de Yohana): el mensajero no se pone solo, siempre se elige */}
+  function add(){if(!f.cliente.trim()){p.toast('Falta el cliente');return;}if(!f.mensajero.trim())p.toast('Agregado sin mensajero: complétalo para que se le pague a quien corresponde');p.agregar(p.fecha,f).then(function(ok){if(ok)setF({cliente:'',direccion:'',mensajero:'',t1:''});});}
   var dash={border:'1px dashed #e4d494'};
   return h('tr',null,h('td',{style:Object.assign({},td,{color:'#c4c7b4'})},p.n),
     h('td',{style:td},h('input',{list:'ret-clientes',value:f.cliente,placeholder:'Cliente',onChange:function(e){elegir(e.target.value);},style:Object.assign({},inp,dash,{fontWeight:700})})),
@@ -146,7 +146,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
           return h('tr',{key:r.id,style:{background:'#fff'}},h('td',{style:Object.assign({},td,{color:'#9a9d8a',width:24})},i+1),
             h('td',{style:Object.assign({},td,{minWidth:170})},h('input',{list:'ret-clientes',defaultValue:r.cliente,title:sinCli?'No coincide con un cliente del sistema: no se cobra':'',onBlur:function(e){var v=e.target.value.trim();if(v&&v!==r.cliente)guardar(r,{cliente:(clis.find(function(c){return norm(c)===norm(v);}))||v.toUpperCase()});},style:Object.assign({},inp,{fontWeight:800,color:sinCli?'#9a6a00':OSC})})),
             h('td',{style:Object.assign({},td,{minWidth:180})},h('input',{defaultValue:r.direccion||'',onBlur:function(e){if(e.target.value!==(r.direccion||''))guardar(r,{direccion:e.target.value});},style:inp})),
-            h('td',{style:Object.assign({},td,{minWidth:160})},h('input',{list:'ret-mensajeros',defaultValue:r.mensajero||'',onBlur:function(e){var v=norm(e.target.value);if(v!==norm(r.mensajero))guardar(r,{mensajero:v});},style:Object.assign({},inp,{fontWeight:700})})),
+            h('td',{style:Object.assign({},td,{minWidth:160})},h('input',{list:'ret-mensajeros',defaultValue:r.mensajero||'',placeholder:'Falta mensajero',onBlur:function(e){var v=norm(e.target.value);if(v!==norm(r.mensajero))guardar(r,{mensajero:v});},style:Object.assign({},inp,{fontWeight:700},norm(r.mensajero)?null:{border:'1px solid #d9a441',background:'#fff6e0'})})),
             h(Chk,{v:r.confirmado,on:function(v){guardar(r,{confirmado:v});}}),
             h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,key:'p'+r.id+'-'+r.piezas,defaultValue:r.piezas==null?'':r.piezas,title:r.piezas_auto?'Llenado solo con los paquetes ingresados de este cliente ese día. Si lo cambias a mano queda fijo.':'',onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas)guardar(r,{piezas:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO,color:r.piezas_auto?'#1f6fa8':undefined})})),
             h('td',{style:Object.assign({},td,{width:80})},h('input',{type:'number',min:0,defaultValue:r.piezas_t2==null?'':r.piezas_t2,onBlur:function(e){var v=e.target.value===''?null:Math.max(0,+e.target.value||0);if(v!==r.piezas_t2)guardar(r,{piezas_t2:v});},style:Object.assign({},inp,{textAlign:'right',fontFamily:MONO})})),
@@ -186,7 +186,7 @@ function ControlRetiros(props){var toast=props.toast||function(){};
           h('td',{style:Object.assign({},td,{minWidth:130})},h('select',{value:x.tipo||'',onChange:function(e){upd(x,{tipo:e.target.value||null});},style:inp},h('option',{value:''},'—'),TIPOS.map(function(t){return h('option',{key:t,value:t},t);}))),
           h('td',{style:Object.assign({},td,{width:70})},h('input',{type:'number',defaultValue:x.orden,onBlur:function(e){var v=+e.target.value||0;if(v!==+x.orden)upd(x,{orden:v});},style:Object.assign({},inp,{textAlign:'right'})})));})))),
       h('div',{style:{padding:10,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},h('input',{list:'ret-clientes',placeholder:'Nuevo cliente de retiro',onChange:function(e){window.__retNuevoCli=e.target.value;},style:{padding:'7px 10px',borderRadius:9,border:'1px solid '+BD,minWidth:240,fontFamily:'inherit'}}),h(Btn,{prim:true,onClick:add},'Agregar cliente'),
-        h('span',{style:{fontSize:11.5,color:'#7a7d6a'}},'Al escribir un cliente en un día, se completan solos su dirección y mensajero a cargo. Nombre en ámbar = no coincide con un cliente del sistema (no se cobra).')));}
+        h('span',{style:{fontSize:11.5,color:'#7a7d6a'}},'Al escribir un cliente en un día, se completa sola su dirección; el mensajero lo elige quien lo anota. Nombre en ámbar = no coincide con un cliente del sistema (no se cobra).')));}
 
   // 31-12-2026: una sola tabla por mes: valor por retiro, retiros fijos y total. "Solo este mes" = lo escrito vale para el mes en pantalla y después vuelve lo normal.
   function vistaTarifas(){
