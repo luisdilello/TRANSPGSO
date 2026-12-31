@@ -289,7 +289,7 @@ marcarMultas(ids,v);}
   function verApp(m){var mm=fichaDe(m);return !!(mm&&mm.ver_detalle_pago)&&!enEquipo(m);}
   function publicar(f,v){if(bloq())return;if(!v){db.from('pagos_publicados').delete().eq('semana',sem.desde).eq('mensajero',f.m).then(function(){});return;}
     var o=reciboOpts(f.m);if(!o)return;var doc=Object.assign({},o);delete doc._lin;
-    db.from('pagos_publicados').upsert({semana:sem.desde,mensajero:f.m,visible:verApp(f.m),total:f.total,doc:doc,pagado:hoyCL(),updated_at:new Date().toISOString()},{onConflict:'semana,mensajero'}).then(function(r){if(r.error)toast('No se publicó el detalle en la app: '+r.error.message);});}
+    db.from('pagos_publicados').upsert({semana:sem.desde,mensajero:f.m,visible:verApp(f.m),total:f.total,doc:doc,pagado:f.pagado||hoyCL(),updated_at:new Date().toISOString()},{onConflict:'semana,mensajero'}).then(function(r){if(r.error)toast('No se publicó el detalle en la app: '+r.error.message);});}
   // 24-12-2026: la tarifa escrita en la tabla vale solo para esa semana; la que se repite es la de la ficha del mensajero.
   // Un mensajero nuevo parte en 0: la primera tarifa que se escribe aquí queda también en su ficha.
   function fichaDe(m){var l=mens.filter(function(x){return norm(x.nombre)===m;});return l.find(function(x){return x.activo!==false;})||l[0]||null;}
@@ -407,7 +407,10 @@ marcarMultas(ids,v);}
   // Al elegir «Descontar y pagar», se marca Pagado recién cuando el descuento ya está en el cálculo (así el recibo sale con él).
   useEffect(function(){var t=pagoTras.current;if(!t||!calc)return;var f=calc.filas.find(function(x){return x.m===t.m;});if(!f||f.descuento!==t.d)return;pagoTras.current=null;if(!f.pagado)marcarPago(f,true);},[calc]);
   // Si cambia algo de un mensajero ya pagado, su detalle publicado en la app se actualiza solo.
-  var pubRef=useRef({});
+  var pubRef=useRef({}),pubChk=useRef('');
+  // 31-12-2026: si una fila Pagada no tiene su detalle publicado (se desmarcó y volvió a marcar por fuera), se publica al abrir la semana.
+  useEffect(function(){if(!calc||!cargado.current||cerrRef.current||pubChk.current===sem.desde)return;var s=sem.desde;var t=setTimeout(function(){if(pubChk.current===s)return;pubChk.current=s;
+    db.from('pagos_publicados').select('mensajero').eq('semana',s).then(function(q){if(q.error)return;var ya={};(q.data||[]).forEach(function(x){ya[norm(x.mensajero)]=1;});calc.filas.forEach(function(f){if(f.pagado&&!ya[f.m])publicar(f,true);});});},3000);return function(){clearTimeout(t);};},[calc]);
   useEffect(function(){if(!calc||!cargado.current)return;var t=setTimeout(function(){calc.filas.forEach(function(f){if(!f.pagado)return;var k=f.m,sig=f.total+'|'+f.extra+'|'+f.consumo+'|'+f.siniestros+'|'+f.multas+'|'+f.descuento+'|'+f.adelanto+'|'+f.rendir;if(pubRef.current[k]===undefined){pubRef.current[k]=sig;return;}if(pubRef.current[k]!==sig){pubRef.current[k]=sig;publicar(f,true);}});},2500);return function(){clearTimeout(t);};},[calc]);
   // Guarda lo pendiente de cada mensajero para que la semana siguiente lo traiga como "Total adelanto".
   useEffect(function(){if(!calc||!cargado.current)return;var pend={};calc.filas.forEach(function(f){if(f.pendiente)pend[f.m]=f.pendiente;});
