@@ -838,7 +838,7 @@ animation:slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);}
 <script>
 // Helper de carga diferida de módulos JS (para componentes pesados que no son necesarios en el primer render)
 window.__moduleLoaders = window.__moduleLoaders || {};
-window.__MODULES_VERSION=20261230183550;
+window.__MODULES_VERSION=20261230213020;
 // 20-12-2026: encabezado de marca único para TODOS los documentos automáticos (informes, actas, recibos,
 // manifiestos, PDF). Devuelve <style> + bloque HTML autocontenido. Uso: cabeceraPGSO({tipo:'Acta de<br>siniestro',
 // numero:'N° SIN-0001', fecha:'Santiago, 20 de diciembre de 2026', logo:dataURI opcional}).
@@ -7242,6 +7242,31 @@ async function medirNitidez(base64img){
     }catch(e){resolve(999);}
   });
 }
+// 30-12-2026: el código de una foto de etiqueta se toma del QR impreso, no de los números chicos.
+// Caso real: la foto de 48969219637 se leyó como 4895921963 y la pieza quedó registrada con un
+// código que no existe. Se prueba la foto a varios tamaños y por recortes; si no hay QR legible, null.
+async function leerCodigoDeFoto(archivo){
+  const sirve=raw=>{const c=extraerCodigoQR(String(raw||'').trim());return c&&(/^\d{11}$/.test(c)||/^PGSO\d{9}$/i.test(c))?c.toUpperCase():null;};
+  const url=typeof archivo==='string'?archivo:URL.createObjectURL(archivo);
+  try{
+    const img=await new Promise((ok,mal)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=mal;i.src=url;});
+    const W=img.naturalWidth,H=img.naturalHeight;
+    const lienzo=(x,y,w,h,lado)=>{const s=Math.min(3,lado/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,x,y,w,h,0,0,c.width,c.height);return c;};
+    const zonas=[[0,0,W,H],[W*.15,H*.2,W*.7,H*.6],[0,0,W,H*.6],[0,H*.4,W,H*.6],[0,H*.2,W*.65,H*.6],[W*.35,H*.2,W*.65,H*.6]];
+    let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['qr_code']});}catch(e){}
+    const Z=window.ZXing;let zx=null;
+    if(Z&&Z.QRCodeReader)zx=c=>{const l=new Z.HTMLCanvasElementLuminanceSource(c);for(const B of [Z.HybridBinarizer,Z.GlobalHistogramBinarizer]){try{const r=new Z.QRCodeReader().decode(new Z.BinaryBitmap(new B(l)),new Map([[Z.DecodeHintType.TRY_HARDER,true]]));const v=sirve(r.getText());if(v)return v;}catch(e){}}return null;};
+    for(const lado of [1600,1000,2400])for(const z of zonas){
+      const c=lienzo(z[0],z[1],z[2],z[3],lado);
+      if(det){try{for(const r of await det.detect(c)){const v=sirve(r.rawValue);if(v)return v;}}catch(e){}}
+      if(zx){const v=zx(c);if(v)return v;}
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }catch(e){}finally{if(typeof archivo!=='string')URL.revokeObjectURL(url);}
+  return null;
+}
+// Un código de Mercado Libre Flex tiene siempre 11 números; las etiquetas propias son PGSO + 9.
+function codigoFotoMalo(datos){if(!datos)return false;const c=String(datos.codigo||'').trim();if(datos.tipo==='manual')return !!c&&c.length<5;return !(/^\d{11}$/.test(c)||/^PGSO\d{9}$/.test(c));}
 // Lectura de etiquetas con IA: va por la función 'analizar-etiqueta' de Supabase, que exige sesión
 // activa y fija el modelo/límites en el servidor (28-10-2026). Antes iba por un proxy de Cloudflare
 // abierto a cualquiera, que permitía usar la clave de IA para cualquier cosa.
@@ -7296,7 +7321,7 @@ async function analizarEtiqueta(base64img,mediaType,_retry=0){
             },
             {
               type:'text',
-              text:`Eres un OCR especializado en etiquetas de paquetes de Chile. La etiqueta puede estar en cualquier orientación (normal, girada 90°, 180°, espejo).\n\nTIPO A — MercadoLibre Flex (tiene logo ML con manos, dice "FLEX", tiene QR grande):\n\nCÓDIGO DE ENVÍO — sigue estos pasos en orden:\n1. Busca la línea que empieza con "Envio:" (puede estar en cualquier orientación)\n2. Esa línea tiene DOS números separados por espacio: "Envio: XXXXXXX YYYY"\n3. Únelos SIN espacio: "Envio: 4723568 8653" → codigo = "47235688653"\n4. El código SIEMPRE tiene 10 o más dígitos — si obtienes menos de 8 dígitos, estás leyendo mal\n5. NUNCA uses el número de Pack ID (línea "Pack ID: 20000...") ni Venta\n6. Si la etiqueta está girada, lee igualmente buscando la línea "Envio:"\n\nCOMUNA:\n- Debajo del QR hay DOS líneas en MAYÚSCULAS\n- PRIMERA línea = zona logística (ANILLO OESTE, ANILLO ESTE, etc.) → IGNORAR\n- SEGUNDA línea = comuna real → USAR (ej: CERRO NAVIA, MAIPU, SANTIAGO, QUILICURA, ÑUÑOA)\n- Si solo hay UNA línea mayúscula bajo el QR y se repite (ej: LA FLORIDA / LA FLORIDA) → esa es la comuna\n- NUNCA uses RESIDENCIAL, COMERCIAL como comuna — son tipos de entrega\n\nDIRECCIÓN: texto después de "Direccion:" — solo calle y número, sin repetir la comuna\nREFERENCIA: texto útil después de "Referencia:" (omite si repite la palabra "Referencia:")\nDESTINATARIO: nombre antes del paréntesis en "Destinatario:"\n\nTIPO B — Manual/Otro (campos "Nomber:", "RUT:", "Ciudad:"):\n- codigo: código alfanumérico visible (ej: "RG-CL-00768*1")\n- comuna: campo "Ciudad:" o "Comuna:"\n- direccion: campo "Dirección:"\n- destinatario: campo "Nomber:" o "Nombre:"\n\nCOBRAR: si la etiqueta dice claramente "POR COBRAR" o "COBRAR $" con un monto, pon ese monto como número entero en "cobrar"; si no lo dice, pon 0. No inventes montos.\n\nResponde SOLO con JSON válido:\n{"codigo":"47235688653","comuna":"QUILICURA","direccion":"Piedra Roja 65","referencia":"Referencia: 19","destinatario":"Jeannette Ortega","tipo":"flex","cobrar":0}`
+              text:`Eres un OCR especializado en etiquetas de paquetes de Chile. La etiqueta puede estar en cualquier orientación (normal, girada 90°, 180°, espejo).\n\nTIPO A — MercadoLibre Flex (tiene logo ML con manos, dice "FLEX", tiene QR grande):\n\nCÓDIGO DE ENVÍO — sigue estos pasos en orden:\n1. Busca la línea que empieza con "Envio:" (puede estar en cualquier orientación)\n2. Esa línea tiene DOS números separados por espacio: "Envio: XXXXXXX YYYY"\n3. Únelos SIN espacio: "Envio: 4723568 8653" → codigo = "47235688653"\n4. El código tiene EXACTAMENTE 11 dígitos (7 + 4) — si te salen 10 o 12, vuelve a leer dígito por dígito: te saltaste o repetiste uno\n5. NUNCA uses el número de Pack ID (línea "Pack ID: 20000...") ni Venta\n6. Si la etiqueta está girada, lee igualmente buscando la línea "Envio:"\n\nCOMUNA:\n- Debajo del QR hay DOS líneas en MAYÚSCULAS\n- PRIMERA línea = zona logística (ANILLO OESTE, ANILLO ESTE, etc.) → IGNORAR\n- SEGUNDA línea = comuna real → USAR (ej: CERRO NAVIA, MAIPU, SANTIAGO, QUILICURA, ÑUÑOA)\n- Si solo hay UNA línea mayúscula bajo el QR y se repite (ej: LA FLORIDA / LA FLORIDA) → esa es la comuna\n- NUNCA uses RESIDENCIAL, COMERCIAL como comuna — son tipos de entrega\n- Arriba, junto al logo, aparecen el nombre, la dirección y la comuna del VENDEDOR: NUNCA los uses como comuna ni dirección del envío\n\nDIRECCIÓN: texto después de "Direccion:" — solo calle y número, sin repetir la comuna\nREFERENCIA: texto útil después de "Referencia:" (omite si repite la palabra "Referencia:")\nDESTINATARIO: nombre antes del paréntesis en "Destinatario:"\n\nTIPO B — Manual/Otro (campos "Nomber:", "RUT:", "Ciudad:"):\n- codigo: código alfanumérico visible (ej: "RG-CL-00768*1")\n- comuna: campo "Ciudad:" o "Comuna:"\n- direccion: campo "Dirección:"\n- destinatario: campo "Nomber:" o "Nombre:"\n\nCOBRAR: si la etiqueta dice claramente "POR COBRAR" o "COBRAR $" con un monto, pon ese monto como número entero en "cobrar"; si no lo dice, pon 0. No inventes montos.\n\nResponde SOLO con JSON válido:\n{"codigo":"47235688653","comuna":"QUILICURA","direccion":"Piedra Roja 65","referencia":"Referencia: 19","destinatario":"Jeannette Ortega","tipo":"flex","cobrar":0}`
 
             }
           ]
@@ -8944,7 +8969,7 @@ function ColectaRider(_ref_cr){
         reader.readAsArrayBuffer(file.slice(0,65536));
       });
     }
-    async function comprimirImagen(file,maxW=1200){
+    async function comprimirImagen(file,maxW=1568){
       return new Promise(async res=>{
         const orientacion=await leerOrientacionEXIF(file);
         const img=new Image();
@@ -8978,7 +9003,7 @@ function ColectaRider(_ref_cr){
       });
     }
     // Crear previews inmediatos sin comprimir (para mostrar rápido)
-    const items=arr.map(f=>({file:f,preview:URL.createObjectURL(f),analizando:false,datos:null,error:null}));
+    const items=arr.map(f=>({file:f,original:f,preview:URL.createObjectURL(f),analizando:false,datos:null,error:null}));
     const offset=agregar?fotosGaleria.length:0;
     if(agregar)setFotosGaleria(prev=>prev.concat(items));else setFotosGaleria(items);
     setFase('galeria');
@@ -9010,194 +9035,120 @@ function ColectaRider(_ref_cr){
             r.readAsDataURL(item.file);
           });
           const mediaType=item.file.type||'image/jpeg';
-          const b64r=await rotarImagenSiVertical(b64);const datos=await analizarConFallback180(b64r,mediaType);
+          const [codigoQR,leidos]=await Promise.all([leerCodigoDeFoto(item.original||item.file),rotarImagenSiVertical(b64).then(b64r=>analizarConFallback180(b64r,mediaType))]);let datos=leidos;
           // Limpiar código de espacios
-          if(datos?.codigo) datos.codigo=datos.codigo.toString().replace(/[^0-9]/g,'');
+          if(datos?.codigo) datos.codigo=datos.tipo==='manual'||/^PGSO/i.test(datos.codigo)?datos.codigo.toString().toUpperCase().replace(/\s+/g,''):datos.codigo.toString().replace(/[^0-9]/g,'');
+          // El QR manda sobre los números leídos. Sin QR, el código queda para que lo revise la persona.
+          if(codigoQR)datos=Object.assign({},datos&&!datos._error?datos:{},{codigo:codigoQR,qr:true,tipo:'flex'});
           // Si hay _error pero también datos parciales, no bloquear como error
+          if(datos&&datos._red&&!codigoQR){ // sin señal: la foto vuelve a quedar pendiente para reintentar
+            setFotosGaleria(prev=>prev.map((f,j)=>j===item.idx?{...f,analizando:false}:f));
+            toast('Sin señal: la foto no se pudo leer. Toca ANALIZAR otra vez.');return;
+          }
           var esErrorTotal=datos?._error&&!datos?.codigo&&!datos?.destinatario&&!datos?.direccion;
-          setFotosGaleria(prev=>prev.map((f,j)=>j===item.idx?{...f,analizando:false,datos,error:esErrorTotal?(datos?._error||null):null,syncEstado:(!esErrorTotal&&datos?.codigo)?'guardando':f.syncEstado}:f));
-          // Guardar en la base apenas se termina de leer la etiqueta — no esperar a que
-          // se analicen todas las fotos ni al botón "cargar en sistema" del final.
-          if(!esErrorTotal&&datos?.codigo) sincronizarFotoGaleria(datos);
+          setFotosGaleria(prev=>prev.map((f,j)=>j===item.idx?{...f,analizando:false,datos,error:esErrorTotal?(datos?._error||null):null,syncEstado:codigoQR?'guardando':f.syncEstado}:f));
+          // Con el código tomado del QR se guarda altiro. Sin QR se guarda recién con el botón
+          // CARGAR, después de revisar el código (antes se guardaba solo, aunque estuviera mal leído).
+          if(codigoQR) sincronizarFotoGaleria(datos,item.preview);
         }catch(e){
           setFotosGaleria(prev=>prev.map((f,j)=>j===item.idx?{...f,analizando:false,error:e.message}:f));
         }
       }));
     }
     setProcesandoGaleria(false);
-    toast('✓ Análisis completo — revisa y confirma');
+    toast('Fotos leídas. Revisa cada código antes de cargar.');
   }
 
-  async function sincronizarFotoGaleria(datos){
-    if(!datos||!datos.codigo) return;
+  function marcarFotoGal(codigo,cambio){setFotosGaleria(prev=>prev.map(f=>f.datos&&f.datos.codigo===codigo?Object.assign({},f,cambio):f));}
+  // Devuelve 'nuevo' | 'pdf' | 'ya' | 'error'.
+  async function sincronizarFotoGaleria(datos,preview){
+    if(!datos||!datos.codigo||codigoFotoMalo(datos)) return 'error';
     var codigo=datos.codigo;
     try{
-      var fuentesG=await obtenerFuentesExistentes([codigo]);
-      var esPDF=fuentesG.get(codigo)==='flex';
-      var clienteNombre=clienteSel?.nombre||clienteSel||'Sin cliente';
-      // El primer registro se respeta (2026-10-22): si el código ya tenía otro registro (no PDF),
-      // no se pisa con la foto de galería. Cambios solo desde el panel administrativo.
-      if(fuentesG.has(codigo)&&!esPDF){
-        setFotosGaleria(prev=>prev.map(f=>f.datos&&f.datos.codigo===codigo?{...f,syncEstado:'guardado'}:f));
-        if(!creadosSesionColRef.current.has(codigo)){playSound('error');toast('Ya estaba registrado: '+codigo+'. No se modificó.');}
-        return;
+      var q=await db.from('envios').select('codigo,estado,mensajero,fuente,cliente').eq('codigo',codigo).limit(1);
+      if(q.error)throw q.error; // sin saber si ya existe no se escribe: se podría pisar otro registro
+      var ex=(q.data||[])[0]||null,yo=normNombre(usuario.nombre);
+      var esPDF=!!ex&&ex.fuente==='flex',clienteNombre=clienteSel?.nombre||clienteSel||'Sin cliente';
+      if(ex&&creadosSesionColRef.current.has(codigo)){marcarFotoGal(codigo,{syncEstado:'guardado'});return 'nuevo';}
+      // El primer registro se respeta (2026-10-22), y del PDF solo se toma si está en un estado que se pueda tomar.
+      if(ex&&(!esPDF||!ESTADOS_ADQUIRIBLES_ESCANEO.includes(ex.estado))){
+        var de=[ex.cliente,ex.mensajero?String(ex.mensajero).replace(/,\s*/g,' '):'sin mensajero',estadoInfo(ex.estado).label||ex.estado].filter(Boolean).join(' · ');
+        marcarFotoGal(codigo,{syncEstado:'guardado',yaEstaba:de});
+        playSound('error');toast('Ya estaba registrado: '+codigo);
+        return 'ya';
       }
       var r;
       if(esPDF){
-        r=await db.from('envios').update({estado:'en_ruta',mensajero:normNombre(usuario.nombre)}).eq('codigo',codigo);
+        r=await db.from('envios').update({estado:'en_ruta',mensajero:yo}).eq('codigo',codigo).in('estado',ESTADOS_ADQUIRIBLES_ESCANEO);
       }else{
-        r=await db.from('envios').upsert({codigo:codigo,cliente:clienteNombre,estado:'en_ruta',fuente:'colecta_galeria_'+turno,mensajero:normNombre(usuario.nombre),destinatario:datos.destinatario||'',direccion:datos.direccion||'',telefono:datos.telefono||'',comuna:datos.comuna?(matchComuna(datos.comuna)||String(datos.comuna).trim().toUpperCase()):'',referencia:datos.referencia||'',fecha:fechaHoyCL(),monto:0,en_un_cambio:false,nota:'Colecta Galería '+turno+' - '+usuario.nombre},{onConflict:'codigo',ignoreDuplicates:false});
+        r=await db.from('envios').insert({codigo:codigo,cliente:clienteNombre,estado:'en_ruta',fuente:'colecta_galeria_'+turno,mensajero:yo,destinatario:datos.destinatario||'',direccion:datos.direccion||'',telefono:datos.telefono||'',comuna:datos.comuna?(matchComuna(datos.comuna)||String(datos.comuna).trim().toUpperCase()):'',referencia:datos.referencia||'',fecha:fechaHoyCL(),monto:0,en_un_cambio:false,nota:'Colecta Galería '+turno+' - '+usuario.nombre});
       }
-      var ok=!(r&&r.error);
-      if(ok&&!esPDF)creadosSesionColRef.current.add(codigo);
-      setFotosGaleria(prev=>prev.map(f=>f.datos&&f.datos.codigo===codigo?{...f,syncEstado:ok?'guardado':'error',esPDF:esPDF}:f));
-      if(ok){
-        sbRegistrarHistorial(codigo,'en_bodega',esPDF?'Colecta Galería '+turno+' (dato PDF preservado)':'Colecta Galería '+turno,usuario.nombre,'app_mensajero');
-      }else{
-        playSound('error');
-      }
+      if(r&&r.error)throw r.error;
+      if(!esPDF)creadosSesionColRef.current.add(codigo);
+      marcarFotoGal(codigo,{syncEstado:'guardado',esPDF:esPDF});
+      sbRegistrarHistorial(codigo,'en_bodega',esPDF?'Colecta Galería '+turno+' (dato PDF preservado)':'Colecta Galería '+turno,usuario.nombre,'app_mensajero');
+      if(!esPDF&&preview)fotoReducida(preview).then(function(b){return b?fotoAUrl(b,codigo):null;}).then(function(u){if(u)return intentarConColaOffline('actualizar_envio',{codigo:codigo,campos:{foto_etiqueta:u}},usuario&&usuario.nombre);}).catch(function(e){console.warn('Foto de colecta:',e&&e.message);});
+      return esPDF?'pdf':'nuevo';
     }catch(e){
-      setFotosGaleria(prev=>prev.map(f=>f.datos&&f.datos.codigo===codigo?{...f,syncEstado:'error'}:f));
+      console.warn('Colecta por fotos:',e&&e.message);
+      marcarFotoGal(codigo,{syncEstado:'error'});
       playSound('error');
+      return 'error';
+    }
+  }
+  function fotoReducida(src){return new Promise(function(res){var img=new Image();img.onload=function(){var s=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7));};img.onerror=function(){res(null);};img.src=src;});}
+  // Corregir un dato de la foto. Si la pieza ya se guardó en esta colecta, la corrección también va a la base.
+  function corregirDatoGal(i,campo,valor){
+    var f=fotosGaleria[i];if(!f)return;var v=String(valor||'').trim();
+    if(campo==='codigo'){v=v.toUpperCase().replace(/[^A-Z0-9]/g,'');if(f.syncEstado==='guardado'||f.syncEstado==='guardando')return;}
+    if(campo==='comuna'&&v)v=matchComuna(v)||v.toUpperCase();
+    setFotosGaleria(prev=>prev.map((x,j)=>j===i?Object.assign({},x,{error:null,datos:Object.assign({},x.datos||{},{[campo]:v,_error:undefined})}):x));
+    var cod=f.datos&&f.datos.codigo;
+    if(campo!=='codigo'&&f.syncEstado==='guardado'&&!f.esPDF&&!f.yaEstaba&&cod&&creadosSesionColRef.current.has(cod)){
+      var campos={[campo]:v};if(campo!=='destinatario'){campos.lat=null;campos.lng=null;}
+      intentarConColaOffline('actualizar_envio',{codigo:cod,campos:campos},usuario&&usuario.nombre).catch(function(){toast('No se guardó la corrección de '+cod+'. Intenta de nuevo.');});
     }
   }
 
   function reintentarPendientesGaleria(){
-    fotosGaleria.filter(f=>f.syncEstado==='error'&&f.datos&&f.datos.codigo).forEach(function(f){ sincronizarFotoGaleria(f.datos); });
+    fotosGaleria.filter(f=>f.syncEstado==='error'&&f.datos&&f.datos.codigo).forEach(function(f){ sincronizarFotoGaleria(f.datos,f.preview); });
   }
 
+  // 30-12-2026: cada foto se guarda por el mismo camino y se cuenta lo que de verdad pasó con ella.
+  // Lo que no se pudo guardar o tiene el código incompleto se queda en pantalla: no se cierra solo.
   async function cargarGaleriaEnSistema(){
-    const clienteNombre=clienteSel?.nombre||clienteSel||'Sin cliente';
-    // Incluir paquetes aunque tengan error parcial, si tienen al menos código o datos básicos.
-    // Los que YA se guardaron con éxito al analizar la foto (sincronizarFotoGaleria) quedan
-    // afuera de este reprocesamiento -- antes "cargar galería" volvía a insertar/actualizar Y a
-    // loguear en el historial TODOS los códigos otra vez, duplicando el evento "Colecta
-    // Galería" de cada paquete que ya se había registrado solo (una vez al analizar la foto,
-    // otra acá).
-    const conCodigoTodos=fotosGaleria.filter(f=>f.datos?.codigo&&f.datos?.tipo!=='manual');
-    const conCodigo=conCodigoTodos.filter(f=>f.syncEstado!=='guardado');
-    const yaSincronizadosGal=conCodigoTodos.length-conCodigo.length;
-    const manuales=fotosGaleria.filter(f=>f.datos&&(f.datos?.tipo==='manual'||(!f.datos?.codigo&&(f.datos?.destinatario||f.datos?.direccion))));
-    if(conCodigo.length===0&&manuales.length===0){
-      if(yaSincronizadosGal>0){
-        toast('✓ '+yaSincronizadosGal+' paquete'+(yaSincronizadosGal!==1?'s':'')+' ya estaban guardados');
-        volverInicioColecta();
-      }else{
-        toast('⚠ No hay paquetes para cargar');
-      }
-      return;
-    }
+    if(procesandoGaleria)return;
     setProcesandoGaleria(true);
-    // El PDF siempre manda: si el código ya fue cargado por PDF (fuente:'flex'), no pisar
-    // destinatario/dirección/comuna/teléfono/referencia con lo leído de la foto de galería.
-    const fuentesExistentesGal=await obtenerFuentesExistentes(conCodigo.map(f=>f.datos.codigo));
-    const conCodigoProtegidos=conCodigo.filter(f=>fuentesExistentesGal.get(f.datos.codigo)==='flex');
-    // Existentes con otro registro (no PDF) no se pisan: se respeta el primer registro.
-    const conCodigoNormales=conCodigo.filter(f=>!fuentesExistentesGal.has(f.datos.codigo)||(fuentesExistentesGal.get(f.datos.codigo)!=='flex'&&creadosSesionColRef.current.has(f.datos.codigo)));
-    const inserts=conCodigoNormales.map(f=>{
-      const d=f.datos||{};
-      return{
-        codigo:d.codigo,
-        cliente:clienteNombre,
-        estado:'en_ruta',
-        fuente:'colecta_galeria_'+turno,
-        mensajero:normNombre(usuario.nombre),
-        destinatario:d.destinatario||'',
-        direccion:d.direccion||'',
-        telefono:d.telefono||'',
-        comuna:d.comuna||'',
-        referencia:d.referencia||'',
-        fecha:fechaHoyCL(),
-        monto:0,
-        en_un_cambio:false,
-        nota:'Colecta Galería '+turno+' - '+usuario.nombre
-      };
-    });
     try{
-      // Nunca fingir éxito: si el guardado principal falla, no borrar la galería ni avanzar
-      // de fase — así el mensajero puede reintentar sin perder las fotos ya analizadas
-      // (esto es justo lo que le pasó al retiro de 166 paquetes de DMT en Retiro Masivo).
-      let insertsFallaron=false;
-      if(inserts.length>0){
-        await fotosInsertsAUrl(inserts);
-        const {error}=await db.from('envios').upsert(inserts,{onConflict:'codigo',ignoreDuplicates:false});
-        if(error){ console.warn('Upsert warning:',error.message); insertsFallaron=true; }
-        else sbRegistrarHistorialLote(inserts.map(function(e){return e.codigo;}),'en_bodega','Colecta Galería '+turno,usuario.nombre,'app_mensajero');
+      const listas=fotosGaleria.filter(f=>f.datos&&!codigoFotoMalo(f.datos)&&f.datos.codigo);
+      const porCargar=listas.filter(f=>f.syncEstado!=='guardado');
+      const sinCodigo=fotosGaleria.filter(f=>f.datos&&f.datos.tipo==='manual'&&!f.datos.codigo&&(f.datos.destinatario||f.datos.direccion));
+      const res={};listas.filter(f=>f.syncEstado==='guardado').forEach(f=>{res[f.datos.codigo]=f.yaEstaba?'ya':'nuevo';});
+      const vistos=new Set();
+      await procesarConcurrencia(porCargar,async function(f){const c=f.datos.codigo;if(vistos.has(c))return;vistos.add(c);res[c]=await sincronizarFotoGaleria(f.datos,f.preview);},4);
+      const manualesOk=new Set();
+      for(const f of sinCodigo){
+        const cod='MAN-'+Date.now()+'-'+Math.floor(Math.random()*1000);
+        const {error}=await db.from('envios').insert({codigo:cod,cliente:usuario.cliente||'MANUAL',destinatario:f.datos.destinatario||'',telefono:'',direccion:f.datos.direccion||'',comuna:f.datos.comuna||'',referencia:f.datos.referencia||'',fecha:fechaHoyCL(),estado:'en_bodega',mensajero:'',monto:0,en_un_cambio:false,nota:'Colecta Galería '+turno+' - '+usuario.nombre+' [MANUAL - completar datos]',fuente:'manual'});
+        if(error)continue;
+        manualesOk.add(f.preview);
+        sbRegistrarHistorial(cod,'en_bodega','Colecta Galería '+turno+' - manual',usuario.nombre,'app_mensajero');
+        fotoReducida(f.preview).then(b=>b?fotoAUrl(b,cod):null).then(u=>{if(u)return intentarConColaOffline('actualizar_envio',{codigo:cod,campos:{foto_etiqueta:u}},usuario&&usuario.nombre);}).catch(()=>{});
       }
-      if(insertsFallaron){
-        toast('⚠ No se pudo guardar '+inserts.length+' paquete'+(inserts.length!==1?'s':'')+' — reintenta ahora, no se borró la galería');
-        setProcesandoGaleria(false);
-        return;
-      }
-      // Ya cargados por PDF: solo confirmar el retiro físico, sin pisar los datos del PDF
-      if(conCodigoProtegidos.length>0){
-        await procesarConcurrencia(conCodigoProtegidos,async function(f){
-          try{ await db.from('envios').update({estado:'en_ruta',mensajero:normNombre(usuario.nombre)}).eq('codigo',f.datos.codigo); }catch(e){}
-        },8);
-        sbRegistrarHistorialLote(conCodigoProtegidos.map(function(f){return f.datos.codigo;}),'en_ruta','Colecta Galería '+turno+' (dato PDF preservado)',usuario.nombre,'app_mensajero');
-      }
-      // Guardar foto como base64 directamente en la tabla envios (sin Storage) — solo para
-      // los que NO están protegidos por PDF, esos no necesitan foto del mensajero.
-      let fotasSubidas=0;
-      let errFotos=[];
-      await Promise.all(conCodigoNormales.map(async f=>{
-        try{
-          // Comprimir a tamaño pequeño para guardar en DB
-          const fotoBase64=await new Promise(res=>{
-            const img=new Image();
-            img.onload=()=>{
-              const MAX=600;
-              const scale=Math.min(1,MAX/Math.max(img.width,img.height));
-              const canvas=document.createElement('canvas');
-              canvas.width=Math.round(img.width*scale);
-              canvas.height=Math.round(img.height*scale);
-              canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-              res(canvas.toDataURL('image/jpeg',0.65));
-            };
-            img.onerror=()=>res(null);
-            img.src=f.preview;
-          });
-          if(!fotoBase64){errFotos.push('Error comprimiendo imagen');return;}
-          const {error:updErr}=await db.from('envios').update({foto_etiqueta:await fotoAUrl(fotoBase64,f.datos.codigo)}).eq('codigo',f.datos.codigo);
-          if(updErr){errFotos.push('DB: '+updErr.message);return;}
-          fotasSubidas++;
-        }catch(e){errFotos.push(e.message);}
-      }));
-      if(errFotos.length>0) console.warn('Errores foto colecta:',errFotos);
-      // Insertar envíos manuales con estado en_bodega (quedan marcados para completar datos en la nota)
-      if(manuales.length>0){
-        const insertsManuales=manuales.map(f=>({
-          codigo:f.datos.codigo||('MAN-'+Date.now()+'-'+Math.floor(Math.random()*1000)),
-          cliente:usuario.cliente||'MANUAL',
-          destinatario:f.datos.destinatario||'',
-          telefono:'',
-          direccion:f.datos.direccion||'',
-          comuna:f.datos.comuna||'',
-          referencia:f.datos.referencia||'',
-          fecha:fechaHoyCL(),
-          estado:'en_bodega',
-          mensajero:'',
-          monto:0,
-          en_un_cambio:false,
-          nota:'Colecta Galería '+turno+' - '+usuario.nombre+' [MANUAL - completar datos]',
-          fuente:'manual'
-        }));
-        try{
-          await db.from('envios').insert(insertsManuales);
-          sbRegistrarHistorialLote(insertsManuales.map(function(e){return e.codigo;}),'en_bodega','Colecta Galería '+turno+' - manual',usuario.nombre,'app_mensajero');
-          // Subir foto de manuales también
-          await Promise.all(manuales.map(async(f,idx)=>{
-            try{
-              const fotoBase64=await new Promise(res=>{const img=new Image();img.onload=()=>{const MAX=600;const scale=Math.min(1,MAX/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);res(canvas.toDataURL('image/jpeg',0.65));};img.onerror=()=>res(null);img.src=f.preview;});
-              if(fotoBase64) await db.from('envios').update({foto_etiqueta:await fotoAUrl(fotoBase64,insertsManuales[idx].codigo)}).eq('codigo',insertsManuales[idx].codigo);
-            }catch(e){}
-          }));
-        }catch(e){console.warn('Error insertando manuales:',e.message);}
-      }
-      const total=conCodigoTodos.length+manuales.length;
-      toast('✓ '+total+' paquetes cargados'+(manuales.length>0?' · '+manuales.length+' manuales pendientes':'')+(fotasSubidas>0?' · '+fotasSubidas+' fotos':''));
-      volverInicioColecta();
-    }catch(e){ toast('⚠ Error al guardar: '+e.message); }
+      const cods=Object.keys(res),ok=cods.filter(c=>res[c]==='nuevo'||res[c]==='pdf'),ya=cods.filter(c=>res[c]==='ya');
+      const quedan=fotosGaleria.filter(f=>!(f.datos&&f.datos.codigo&&res[f.datos.codigo]&&res[f.datos.codigo]!=='error')&&!manualesOk.has(f.preview));
+      const n=ok.length+manualesOk.size,partes=[];
+      if(n)partes.push(n===1&&ok.length?ok[0]+' guardado a tu nombre':n+' guardados');
+      if(ya.length)partes.push(ya.length===1?ya[0]+' ya estaba en el sistema y no se modificó':ya.length+' ya estaban en el sistema y no se modificaron');
+      if(quedan.length){
+        const borrar=new Set(quedan.map(f=>f.preview));
+        setFotosGaleria(prev=>prev.filter(f=>borrar.has(f.preview)));
+        partes.push(quedan.length+(quedan.length===1?' foto NO se guardó':' fotos NO se guardaron')+': revisa el código y vuelve a cargar');
+        playSound('error');
+      }else playSound('success');
+      toast(partes.join(' · ')||'No hay paquetes para cargar');
+      if(!quedan.length)volverInicioColecta();
+    }catch(e){ toast('No se pudo guardar: '+e.message); }
     setProcesandoGaleria(false);
   }
 
@@ -9374,7 +9325,7 @@ function ColectaRider(_ref_cr){
   if(fase==='galeria') return React.createElement('div',{style:{position:'fixed',inset:0,background:'#0a0c07',zIndex:9999,display:'flex',flexDirection:'column',color:'#fff',fontFamily:'DM Sans,sans-serif',overflowY:'auto'}},
     React.createElement('div',{style:{background:'var(--dark)',padding:'12px 16px',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:'2px solid var(--gold)',flexShrink:0}},
       React.createElement('div',null,
-        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:16,color:'var(--gold)',letterSpacing:2}},'COLECTA POR FOTOS · '+(clienteSel?.nombre||'')),React.createElement('div',{style:{fontSize:10,color:'#e88',letterSpacing:1,marginTop:2,fontWeight:700}},'⚠ REVISA Y CORRIGE LOS CÓDIGOS ANTES DE CARGAR'),
+        React.createElement('div',{style:{fontFamily:'Bebas Neue',fontSize:16,color:'var(--gold)',letterSpacing:2}},'COLECTA POR FOTOS · '+(clienteSel?.nombre||'')),React.createElement('div',{style:{fontSize:10,color:'#e88',letterSpacing:1,marginTop:2,fontWeight:700}},'Revisa los códigos antes de cargar'),
         React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.4)',marginTop:2}},fotosGaleria.length+' fotos cargadas'),
         fotosGaleria.filter(f=>f.syncEstado==='error').length>0&&React.createElement('div',{onClick:reintentarPendientesGaleria,style:{fontSize:11,color:'#ff6b6b',marginTop:2,cursor:'pointer',fontWeight:700}},'⚠ '+fotosGaleria.filter(f=>f.syncEstado==='error').length+' sin guardar — toca para reintentar')
       ),
@@ -9386,29 +9337,25 @@ function ColectaRider(_ref_cr){
         React.createElement('div',{style:{fontSize:40,marginBottom:8}},'🖼'),
         React.createElement('div',{style:{fontSize:13}},'Cargando fotos...')
       ),
-      fotosGaleria.map((f,i)=>React.createElement('div',{key:i,style:{display:'flex',flexDirection:'column',gap:0,borderRadius:10,background:'rgba(255,255,255,0.04)',border:'1px solid '+(f.datos?.codigo?'rgba(200,168,75,0.25)':f.error?'rgba(176,48,48,0.3)':'rgba(255,255,255,0.08)'),marginBottom:8,overflow:'hidden'}},
+      fotosGaleria.map((f,i)=>React.createElement('div',{key:i,style:{display:'flex',flexDirection:'column',gap:0,borderRadius:10,background:'rgba(255,255,255,0.04)',border:'1px solid '+(f.datos?.codigo&&!codigoFotoMalo(f.datos)?'rgba(200,168,75,0.25)':f.error?'rgba(176,48,48,0.3)':'rgba(255,255,255,0.08)'),marginBottom:8,overflow:'hidden'}},
         // Fila principal
         React.createElement('div',{style:{display:'flex',gap:12,padding:'10px',alignItems:'flex-start'}},
           // Miniatura — toca para ampliar
           React.createElement('img',{src:f.preview,onClick:()=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,expanded:!x.expanded}:x)),style:{width:72,height:72,objectFit:'cover',borderRadius:8,flexShrink:0,border:'2px solid '+(f.datos?.codigo?'var(--gold)':f.error?'rgba(176,48,48,0.6)':'rgba(255,255,255,0.1)'),cursor:'zoom-in'}}),
           React.createElement('div',{style:{flex:1,minWidth:0}},
-            f.analizando&&React.createElement('div',{style:{fontSize:12,color:'var(--gold)',marginBottom:4}},'⏳ Analizando...'),
-            // Código editable
-            f.datos?.codigo&&React.createElement('div',{style:{display:'flex',alignItems:'center',gap:6,marginBottom:4}},
-              f.editandoCodigo
-                ?React.createElement('input',{autoFocus:true,value:f.codigoEdit||f.datos.codigo,onChange:e=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,codigoEdit:e.target.value.replace(/[^0-9]/g,'')}:x)),onBlur:()=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoCodigo:false,datos:{...x.datos,codigo:x.codigoEdit||x.datos.codigo},codigoEdit:undefined}:x)),onKeyDown:e=>{if(e.key==='Enter')setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoCodigo:false,datos:{...x.datos,codigo:x.codigoEdit||x.datos.codigo},codigoEdit:undefined}:x));},style:{fontFamily:'JetBrains Mono',fontSize:13,color:'var(--gold)',fontWeight:700,background:'rgba(200,168,75,0.1)',border:'1px solid var(--gold)',borderRadius:6,padding:'3px 8px',width:'100%',outline:'none'}})
-                :React.createElement('div',{style:{fontFamily:'JetBrains Mono',fontSize:16,color:'var(--gold)',fontWeight:700,flex:1,letterSpacing:1}},f.datos.codigo),
-              !f.editandoCodigo&&React.createElement('button',{onClick:()=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoCodigo:true,codigoEdit:x.datos.codigo}:x)),style:{fontSize:11,padding:'2px 7px',borderRadius:6,border:'1px solid rgba(200,168,75,0.4)',background:'rgba(200,168,75,0.08)',color:'rgba(200,168,75,0.7)',cursor:'pointer',flexShrink:0}},'✎'),
-            // Editar dirección
-            f.datos?.direccion&&React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.5)',marginTop:3,display:'flex',alignItems:'center',gap:4}},
-              f.editandoDireccion
-                ?React.createElement('input',{autoFocus:true,value:f.dirEdit??f.datos.direccion,onChange:e=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,dirEdit:e.target.value}:x)),onBlur:()=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoDireccion:false,datos:{...x.datos,direccion:x.dirEdit??x.datos.direccion},dirEdit:undefined}:x)),onKeyDown:e=>{if(e.key==='Enter')setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoDireccion:false,datos:{...x.datos,direccion:x.dirEdit??x.datos.direccion},dirEdit:undefined}:x));},style:{flex:1,fontSize:11,background:'rgba(255,255,255,0.08)',border:'1px solid rgba(255,255,255,0.3)',borderRadius:5,padding:'2px 6px',color:'#fff',outline:'none'}})
-                :React.createElement('span',{style:{flex:1}},f.datos.direccion+(f.datos.comuna?' · '+f.datos.comuna:'')),
-              React.createElement('button',{onClick:()=>setFotosGaleria(prev=>prev.map((x,j)=>j===i?{...x,editandoDireccion:!x.editandoDireccion,dirEdit:x.datos.direccion}:x)),style:{fontSize:9,padding:'1px 5px',borderRadius:4,border:'1px solid rgba(255,255,255,0.2)',background:'transparent',color:'rgba(255,255,255,0.4)',cursor:'pointer',flexShrink:0}},'✎')
-            )
-            ),
-            f.datos?.destinatario&&React.createElement('div',{style:{fontSize:12,color:'rgba(255,255,255,0.8)',marginBottom:2}},f.datos.destinatario),
-            f.datos?.direccion&&React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.4)',marginBottom:2}},f.datos.direccion+(f.datos.comuna?' · '+f.datos.comuna:'')),
+            f.analizando&&React.createElement('div',{style:{fontSize:12,color:'var(--gold)',marginBottom:4}},'Leyendo la foto…'),
+            f.datos&&(function(){
+              var malo=codigoFotoMalo(f.datos),fijo=f.syncEstado==='guardado'||f.syncEstado==='guardando',bloq=fijo&&(f.esPDF||f.yaEstaba);
+              var campo=function(k,ph,extra){return React.createElement('input',Object.assign({key:k+(f.datos[k]||''),defaultValue:f.datos[k]||'','aria-label':ph,placeholder:ph,disabled:bloq||(k==='codigo'&&fijo),onBlur:function(e){if(e.target.value.trim()!==String(f.datos[k]||''))corregirDatoGal(i,k,e.target.value);},onKeyDown:function(e){if(e.key==='Enter')e.target.blur();}},extra||{},{style:Object.assign({width:'100%',boxSizing:'border-box',minHeight:36,padding:'5px 9px',borderRadius:7,fontSize:16,color:'#fff',background:'rgba(255,255,255,0.07)',border:'1px solid '+(!f.datos[k]&&!bloq&&k!=='destinatario'?'rgba(232,136,136,0.6)':'rgba(255,255,255,0.18)'),outline:'none',marginBottom:5,opacity:bloq?0.65:1},(extra||{}).style)}));};
+              return React.createElement(React.Fragment,null,
+                campo('codigo','Código (11 números)',{inputMode:f.datos.tipo==='manual'?'text':'numeric',style:{fontFamily:'JetBrains Mono',fontSize:16,fontWeight:700,color:malo?'#ff8a8a':'var(--gold)',border:'1px solid '+(malo?'#ff6b6b':'rgba(200,168,75,0.4)'),opacity:1}}),
+                React.createElement('div',{style:{fontSize:12,lineHeight:1.35,fontWeight:600,marginBottom:6,color:malo?'#ff8a8a':f.syncEstado==='guardado'&&!f.yaEstaba?'#7fd8a4':'#f0d27a'}},
+                  malo?'Código incompleto: '+(String(f.datos.codigo||'').length)+' de 11 números. Escríbelo tal como sale en Envío.':
+                  f.yaEstaba?'Ya estaba en el sistema: '+f.yaEstaba+'. No se modificó.':
+                  f.syncEstado==='guardado'?'Guardado a tu nombre'+(!f.esPDF&&(!f.datos.direccion||!f.datos.comuna)?'. Falta '+(!f.datos.direccion?'la dirección':'la comuna')+': escríbela abajo.':''):f.syncEstado==='guardando'?'Guardando…':f.syncEstado==='error'?'No se guardó. Vuelve a cargar.':
+                  'No se leyó el QR. Compara el código con la etiqueta antes de cargar.'),
+                campo('destinatario','Destinatario'),campo('direccion','Dirección y número'),campo('comuna','Comuna'));
+            })(),
             f.error&&React.createElement('div',{style:{fontSize:11,color:'#e88',marginBottom:2}},'⚠ '+f.error),
             !f.analizando&&!f.datos&&!f.error&&React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.3)'}},'Pendiente de análisis')
           ),
@@ -9421,10 +9368,10 @@ function ColectaRider(_ref_cr){
       ))
     ),
     React.createElement('div',{style:{padding:'16px',background:'rgba(0,0,0,0.5)',borderTop:'1px solid rgba(255,255,255,0.08)',flexShrink:0,display:'flex',gap:10}},
-      React.createElement('button',{onClick:()=>{galeriaInputRef.current?.click();},style:{flex:1,padding:'12px',borderRadius:10,border:'1px solid rgba(200,168,75,0.4)',background:'rgba(200,168,75,0.08)',color:'var(--gold)',fontFamily:'Bebas Neue',fontSize:14,letterSpacing:1,cursor:'pointer'}},'🖼 Agregar más'),
+      React.createElement('button',{onClick:()=>{galeriaInputRef.current?.click();},style:{flex:1,padding:'12px',borderRadius:10,border:'1px solid rgba(200,168,75,0.4)',background:'rgba(200,168,75,0.08)',color:'var(--gold)',fontFamily:'Bebas Neue',fontSize:14,letterSpacing:1,cursor:'pointer'}},'Agregar más'),
       fotosGaleria.some(f=>!f.datos&&!f.error&&!f.analizando)
-        ?React.createElement('button',{onClick:analizarFotosGaleria,disabled:procesandoGaleria,style:{flex:2,padding:'12px',borderRadius:10,border:'none',background:procesandoGaleria?'rgba(255,255,255,0.1)':'linear-gradient(135deg,var(--gold),#a87d2a)',color:procesandoGaleria?'rgba(255,255,255,0.3)':'var(--dark-deep)',fontFamily:'Bebas Neue',fontSize:16,letterSpacing:2,cursor:procesandoGaleria?'default':'pointer'}},procesandoGaleria?'⏳ ANALIZANDO...':'🤖 ANALIZAR')
-        :React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.5)',textAlign:'center',marginBottom:8,padding:'8px',background:'rgba(200,168,75,0.06)',borderRadius:8,border:'1px solid rgba(200,168,75,0.15)'}},'✎ Toca el código de cada paquete para verificarlo o corregirlo'),React.createElement('button',{onClick:cargarGaleriaEnSistema,disabled:procesandoGaleria||fotosGaleria.filter(f=>f.datos?.codigo&&!f.error).length===0,style:{flex:2,padding:'12px',borderRadius:10,border:'none',background:fotosGaleria.filter(f=>f.datos?.codigo&&!f.error).length>0?'linear-gradient(135deg,#2e7d4f,#1a5c34)':'rgba(255,255,255,0.1)',color:fotosGaleria.filter(f=>f.datos?.codigo&&!f.error).length>0?'#fff':'rgba(255,255,255,0.3)',fontFamily:'Bebas Neue',fontSize:16,letterSpacing:2,cursor:'pointer'}},procesandoGaleria?'⏳ CARGANDO...':'✅ CARGAR '+fotosGaleria.filter(f=>f.datos?.codigo&&!f.error).length+' EN SISTEMA')
+        ?React.createElement('button',{onClick:analizarFotosGaleria,disabled:procesandoGaleria,style:{flex:2,padding:'12px',borderRadius:10,border:'none',background:procesandoGaleria?'rgba(255,255,255,0.1)':'linear-gradient(135deg,var(--gold),#a87d2a)',color:procesandoGaleria?'rgba(255,255,255,0.3)':'var(--dark-deep)',fontFamily:'Bebas Neue',fontSize:16,letterSpacing:2,cursor:procesandoGaleria?'default':'pointer'}},procesandoGaleria?'ANALIZANDO…':'ANALIZAR')
+        :React.createElement('div',{style:{fontSize:11,color:'rgba(255,255,255,0.5)',textAlign:'center',marginBottom:8,padding:'8px',background:'rgba(200,168,75,0.06)',borderRadius:8,border:'1px solid rgba(200,168,75,0.15)'}},'Toca cualquier dato para corregirlo'),React.createElement('button',{onClick:cargarGaleriaEnSistema,disabled:procesandoGaleria||fotosGaleria.filter(f=>f.datos&&!codigoFotoMalo(f.datos)).length===0,style:{flex:2,padding:'12px',borderRadius:10,border:'none',background:fotosGaleria.filter(f=>f.datos&&!codigoFotoMalo(f.datos)).length>0?'linear-gradient(135deg,#2e7d4f,#1a5c34)':'rgba(255,255,255,0.1)',color:fotosGaleria.filter(f=>f.datos&&!codigoFotoMalo(f.datos)).length>0?'#fff':'rgba(255,255,255,0.3)',fontFamily:'Bebas Neue',fontSize:16,letterSpacing:2,cursor:'pointer'}},procesandoGaleria?'CARGANDO…':'CARGAR '+fotosGaleria.filter(f=>f.datos&&!codigoFotoMalo(f.datos)).length+' EN SISTEMA')
     )
   );
 
