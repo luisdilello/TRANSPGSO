@@ -619,6 +619,7 @@ marcarMultas(ids,v);}
     c.comRows.filter(function(x){return x.m===m&&x.total;}).forEach(function(x){ex.push([x.comuna+': '+x.n1+' x '+$$(x.t1)+(x.n2?' + periferia '+x.n2+' x '+$$(x.t2):''),x.total]);});
     if(f.exRet)ex.push(['Retiros del mes',f.exRet]);
     c.acord.filter(function(x){return norm(x.m)===m&&+x.monto;}).forEach(function(x){ex.push(['Acordado'+(x.nota?': '+x.nota:''),+x.monto]);});
+    f.rulL.forEach(function(g){ex.push(['Premio ruleta: '+(g.premio_detalle||g.premio_nombre||'dinero'),+g.monto||0]);});
     if(f.extraManual)ex.push(['Extra',f.extraManual]);
     var de=[];if(f.descuento)de.push(['Descuento de adelanto / préstamo',f.descuento]);if(f.consumo)de.push(['Consumo',f.consumo]);
     if(f.siniestros)de.push(['Siniestros',f.siniestros]);if(f.multas)de.push(['Multas',f.multas]);f.rendL.forEach(function(x){de.push(['Dinero por rendir '+(x.codigos||[]).join(', '),+x.monto||0]);});
@@ -640,6 +641,10 @@ marcarMultas(ids,v);}
     c.acord.filter(function(x){return norm(x.m)===m&&+x.monto;}).forEach(function(x){lin+=fila('Extra acordado'+(x.nota?' <span style="color:#888">('+esc(x.nota)+')</span>':''),'',+x.monto);});
     f.rulL.forEach(function(g){lin+=fila('Premio ruleta · '+esc(g.premio_detalle||g.premio_nombre||'dinero')+' <span style="color:#888">(semana '+dm(g.semana)+' al '+dm(sumar(g.semana,6))+')</span>','',+g.monto||0);});
     if(f.extraManual)lin+=fila('Extra','',Math.abs(f.extraManual),f.extraManual<0);
+    // 31-12-2026: subtotales antes del Total a pagar: lo ganado en la semana y la suma de lo descontado.
+    var gano=f.semana+f.extra,descT=gano-f.total;
+    function subt(t,v,neg){items.push({c:t,d:'',m:neg?-v:v});var b='background:#FAF7EC;border-top:1px solid #C8A84B;border-bottom:1px solid #C8A84B;font-weight:800';return '<tr><td style="'+b+'">'+t+'</td><td style="'+b+'"></td><td style="text-align:right;'+b+';font-family:JetBrains Mono,monospace'+(neg?';color:#b03030':'')+'">'+(neg||v<0?'-':'')+fmt(Math.abs(v))+'</td></tr>';}
+    if(descT)lin+=subt('Total ganado en la semana',gano);
     var cl=consList.filter(function(x){return norm(x.mensajero_nombre)===m;});
     if(f.consumo){if(!f.consManual&&cl.length)cl.forEach(function(x){lin+=fila('Consumo · '+esc(x.producto||'producto')+((+x.cantidad||1)>1?' <span style="color:#888">('+x.cantidad+' × '+fmt(x.precio_unitario)+')</span>':''),dmy(x.fecha),+x.monto||0,true);});
       else lin+=fila('Consumo','',f.consumo,true);}
@@ -648,6 +653,7 @@ marcarMultas(ids,v);}
     f.sinCod.forEach(function(x){lin+=fila('Siniestro · '+esc(x.codigo)+'<div style="color:#888;font-size:11px;margin-top:2px">'+esc([x.cliente,x.destinatario].filter(Boolean).join(' · '))+(x.valor?' · valor '+fmt(x.valor):'')+(x.otras?' · descontado antes '+fmt(x.otras):'')+(x.esta<x.saldoAntes?' · queda pendiente '+fmt(x.saldo):'')+'</div>',dmy(x.fecha),x.esta,true);});
     f.rendL.forEach(function(x){lin+=fila('Dinero por rendir · '+esc((x.codigos||[]).join(', '))+'<div style="color:#888;font-size:11px;margin-top:2px">Cobrado al destinatario el '+dmy(x.desde||x.fecha)+' y no entregado'+(x.cliente?' · '+esc(x.cliente):'')+'</div>',dmy(x.desde||x.fecha),+x.monto||0,true);});
     if(f.descuento)lin+=fila('Descuento de adelanto / préstamo','saldo '+fmt(f.adelanto),f.descuento,true);
+    if(descT)lin+=subt('Total descuentos',descT,true);
     var tc='background:#F5F0E0;border-top:2px solid #C8A84B';
     var cuerpo='<div class="sec"><h2>1. Detalle del pago</h2><table class="tabla"><thead><tr><th>Concepto</th><th style="text-align:right">Detalle</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+lin
       +'<tr><td style="font-weight:800;'+tc+'">Total a pagar</td><td style="'+tc+'"></td><td style="text-align:right;font-weight:800;'+tc+';font-family:JetBrains Mono,monospace">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</td></tr></tbody></table></div>';
@@ -682,6 +688,7 @@ marcarMultas(ids,v);}
       ['ENVÍOS POR COMUNA'],['Comuna','Envíos','Tarifa','Subtotal']];L.com.forEach(function(x){a.push([x.comuna,x.n,x.tarifa,x.sub]);});a.push(['Total semana',f.n,'',f.semana]);
     a.push([]);a.push(['ENVÍOS POR DÍA']);a.push(L.dias.map(function(d){return d.et;}));a.push(L.dias.map(function(d){return d.n;}));
     a.push([]);a.push(['EXTRAS']);L.ex.forEach(function(x){a.push([x[0],'','',x[1]]);});a.push(['Total extras','','',L.tEx]);
+    a.push([]);a.push(['TOTAL GANADO EN LA SEMANA','','',f.semana+f.extra]);
     a.push([]);a.push(['DESCUENTOS']);L.de.forEach(function(x){a.push([x[0],'','',x[1]]);});a.push(['Total descuentos','','',L.tDe]);
     a.push([]);a.push(['TOTAL A PAGAR','','',f.total]);if(f.adelanto||f.pendiente)a.push(['Adelanto / préstamo',f.adelanto,'Queda pendiente',f.pendiente]);if(f.nota)a.push(['Observación',f.nota]);
     var wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet(a);ws['!cols']=[{wch:46},{wch:12},{wch:14},{wch:14},{wch:10},{wch:10},{wch:10}];X.utils.book_append_sheet(wb,ws,'LIQUIDACION');X.writeFile(wb,nomArchivo(m,'xlsx'));}
