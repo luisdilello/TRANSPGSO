@@ -643,7 +643,7 @@ marcarMultas(ids,v);}
     if(f.extraManual)lin+=fila('Extra','',Math.abs(f.extraManual),f.extraManual<0);
     // 31-12-2026: subtotales antes del Total a pagar: lo ganado en la semana y la suma de lo descontado.
     var gano=f.semana+f.extra,descT=gano-f.total;
-    function subt(t,v,neg){items.push({c:t,d:'',m:neg?-v:v});var b='background:#FAF7EC;border-top:1px solid #C8A84B;border-bottom:1px solid #C8A84B;font-weight:800';return '<tr><td style="'+b+'">'+t+'</td><td style="'+b+'"></td><td style="text-align:right;'+b+';font-family:JetBrains Mono,monospace'+(neg?';color:#b03030':'')+'">'+(neg||v<0?'-':'')+fmt(Math.abs(v))+'</td></tr>';}
+    function subt(t,v,neg){items.push({c:t,d:'',m:neg?-v:v});var b='background:#F5F0E0;border-top:2px solid #C8A84B;border-bottom:1px solid #C8A84B;font-weight:800;font-size:13px';return '<tr><td style="'+b+'">'+t+'</td><td style="'+b+'"></td><td style="text-align:right;'+b+';font-family:JetBrains Mono,monospace'+(neg?';color:#b03030':'')+'">'+(neg||v<0?'-':'')+fmt(Math.abs(v))+'</td></tr>';}
     if(descT)lin+=subt('Total ganado en la semana',gano);
     var cl=consList.filter(function(x){return norm(x.mensajero_nombre)===m;});
     if(f.consumo){if(!f.consManual&&cl.length)cl.forEach(function(x){lin+=fila('Consumo · '+esc(x.producto||'producto')+((+x.cantidad||1)>1?' <span style="color:#888">('+x.cantidad+' × '+fmt(x.precio_unitario)+')</span>':''),dmy(x.fecha),+x.monto||0,true);});
@@ -654,7 +654,7 @@ marcarMultas(ids,v);}
     f.rendL.forEach(function(x){lin+=fila('Dinero por rendir · '+esc((x.codigos||[]).join(', '))+'<div style="color:#888;font-size:11px;margin-top:2px">Cobrado al destinatario el '+dmy(x.desde||x.fecha)+' y no entregado'+(x.cliente?' · '+esc(x.cliente):'')+'</div>',dmy(x.desde||x.fecha),+x.monto||0,true);});
     if(f.descuento)lin+=fila('Descuento de adelanto / préstamo','saldo '+fmt(f.adelanto),f.descuento,true);
     if(descT)lin+=subt('Total descuentos',descT,true);
-    var tc='background:#F5F0E0;border-top:2px solid #C8A84B';
+    var tc='background:#F5F0E0;border-top:2px solid #C8A84B;font-size:13px';
     var cuerpo='<div class="sec"><h2>1. Detalle del pago</h2><table class="tabla"><thead><tr><th>Concepto</th><th style="text-align:right">Detalle</th><th style="text-align:right">Monto</th></tr></thead><tbody>'+lin
       +'<tr><td style="font-weight:800;'+tc+'">Total a pagar</td><td style="'+tc+'"></td><td style="text-align:right;font-weight:800;'+tc+';font-family:JetBrains Mono,monospace">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</td></tr></tbody></table></div>';
     var itemsPago=items.slice();
@@ -664,7 +664,10 @@ marcarMultas(ids,v);}
       +Object.keys(o3.com).sort().map(function(k){var cc=o3.com[k];return '<tr><td>'+esc(tit(k||'(sin comuna)'))+'</td>'+dl.map(function(d){return '<td style="text-align:center">'+(cc.dias[d]||'')+'</td>';}).join('')+'<td style="text-align:right;font-weight:700">'+cc.n+'</td></tr>';}).join('')
       +'<tr><td style="font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B">Total</td>'+dl.map(function(d){return '<td style="text-align:center;font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B">'+((o3.dias||{})[d]||0)+'</td>';}).join('')+'<td style="text-align:right;font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B">'+f.n+'</td></tr></tbody></table></div>';}
     if(f.nota)cuerpo+='<div class="sec"><h2>Observación</h2><div style="font-size:12.5px">'+esc(f.nota)+'</div></div>';
-    cuerpo+='<div class="resultado" style="border-color:#2E7D32;background:#F1F8F2"><div class="gr" style="color:#2E7D32">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</div><div class="dt"><b>Total a pagar a '+esc(tit(m))+'</b><br>Semana '+String(sem.num).padStart(2,'0')+' de '+sem.mes+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta)+'</div></div>';
+    // Cuadro final: lo que ganó, lo que se le descuenta y lo que cobra, uno al lado del otro.
+    if(descT){var cj=function(t,v,col,fon,bor){return '<td style="width:33.3%;padding:12px 14px;border:1px solid '+bor+';background:'+fon+';text-align:center"><div style="font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#5b5f4a">'+t+'</div><div style="font-size:21px;font-weight:900;margin-top:4px;color:'+col+'">'+v+'</div></td>';};
+      cuerpo+='<div class="fila" style="margin:16px 0 18px;break-inside:avoid"><table style="width:100%;border-collapse:collapse"><tbody><tr>'+cj('Ganado en la semana',fmt(gano),'#2b2e20','#F5F0E0','#C8A84B')+cj('Descuentos',(descT>0?'-':'+')+fmt(Math.abs(descT)),'#b03030','#fcf3f3','#e3b9b9')+cj('Total a pagar',(f.total<0?'-':'')+fmt(Math.abs(f.total)),'#2E7D32','#F1F8F2','#2E7D32')+'</tr></tbody></table></div>';}
+    else cuerpo+='<div class="resultado" style="border-color:#2E7D32;background:#F1F8F2"><div class="gr" style="color:#2E7D32">'+(f.total<0?'-':'')+fmt(Math.abs(f.total))+'</div><div class="dt"><b>Total a pagar a '+esc(tit(m))+'</b><br>Semana '+String(sem.num).padStart(2,'0')+' de '+sem.mes+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta)+'</div></div>';
     return{_lin:lin,_items:itemsPago,tipo:'RECIBO DE PAGO',folio:'PS-'+sem.desde.replace(/-/g,'').slice(2)+'-'+m.replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:dmy(hoyCL()),
       titulo:'Recibo de pago semanal',subtitulo:'Semana '+String(sem.num).padStart(2,'0')+' · del '+dmy(sem.desde)+' al '+dmy(sem.hasta),
       metaPares:[['Mensajero',tit(m)],['Entregas',String(f.n)],['Tarifa por entrega',fmt(f.tarifa)],['Período','Lunes '+dmy(sem.desde)+' a domingo '+dmy(sem.hasta),2]],
