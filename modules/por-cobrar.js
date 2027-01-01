@@ -232,10 +232,12 @@ function ModalComprobantes(p){var m=p.m,a=m.a,liq=m.tipo==='liq';var toast=p.toa
   async function quitar(c){if(!window.confirm('Quitar el comprobante "'+(c.nombre||'')+'" del acta?'))return;setBusy(true);
     var r=await db.rpc('comprobante_cobro',{p_tipo:TIPO_DB[m.tipo],p_id:a.id,p_accion:'quitar',p_item:{path:c.path}});
     if(r.error){setBusy(false);toast(r.error.message);return;}if(m.tipo==='ren'){try{await db.from('evidencias_cobro').delete().eq('tipo','rendicion').eq('path',c.path);}catch(_){}}await db.storage.from(BUCKET).remove([c.path]);a.comprobantes=r.data;recargar(r.data);setBusy(false);p.onCambio();}
-  async function marcarPagada(){if(!conf){toast('Marca la casilla de confirmación');return;}if(!arch.length&&!(a.comprobantes||[]).length&&!refe.trim()){toast('Adjunta el comprobante o escribe el N° de operación');return;}
+  async function marcarPagada(){if(!conf){toast('Marca la casilla de confirmación');return;}if(faltaCap){toast('Falta el comprobante de la transferencia: adjúntalo para registrar el pago');return;}
     if(!(await subir()))return;setBusy(true);var r=await db.rpc('pagar_liquidacion_cobro',{p_id:a.id,p_fecha:fecha,p_ref:refe});setBusy(false);
     if(r.error){toast('No se pudo marcar: '+r.error.message);return;}toast(a.numero+' marcada como pagada');p.onCambio();p.onClose();}
   var pagando=liq&&m.pagar&&a.estado!=='pagada';
+  // 01-01-2027: sin el comprobante de la transferencia no se registra el pago (también lo exige la base).
+  var faltaCap=pagando&&+a.a_transferir>0&&!arch.length&&!(a.comprobantes||[]).length;
   return h('div',{onClick:function(e){if(e.target===e.currentTarget&&!busy)p.onClose();},style:{position:'fixed',inset:0,zIndex:9999,background:'rgba(10,11,7,.6)',display:'grid',placeItems:'center',padding:16}},
     h('div',{style:Object.assign({},K.caja,{width:'min(640px,100%)',maxHeight:'90vh',overflowY:'auto',padding:'20px 22px',boxSizing:'border-box'})},
       h('div',{style:{display:'flex',alignItems:'flex-start',gap:12,marginBottom:14}},
@@ -250,7 +252,7 @@ function ModalComprobantes(p){var m=p.m,a=m.a,liq=m.tipo==='liq';var toast=p.toa
       pagando&&h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12,marginBottom:14}},
         h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Fecha de la transferencia'),h('input',{type:'date',value:fecha,onChange:function(e){setFecha(e.target.value);},style:Object.assign({},inp,{colorScheme:'dark'})})),
         h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('N° de operación'),h('input',{value:refe,onChange:function(e){setRefe(e.target.value);},placeholder:'Ej: 004512339',style:inp}))),
-      eti(pagando?'Comprobante de la transferencia (o el N° de operación)':'Adjuntar nuevos'),
+      eti(pagando?'Comprobante de la transferencia (obligatorio)':'Adjuntar nuevos'),
       h(SelectorArchivos,{archivos:arch,setArchivos:setArch,paquetes:m.tipo==='ren'?(a.detalle||[]).map(function(x){return {codigo:x.codigo,monto:x.monto!=null?x.monto:x.cobro_monto};}):null,texto:'Foto o PDF del comprobante'}),
       h('div',{style:{marginTop:16}},eti('En el acta'+(comp&&comp.length?' ('+comp.length+')':'')),
         comp==null?h('div',{style:{color:K.sub,fontWeight:700,marginTop:8}},'Cargando…'):comp.length===0?h('div',{style:{color:K.dim,fontWeight:700,marginTop:8,fontSize:13}},'Aún no hay comprobantes en esta acta.'):
@@ -263,7 +265,7 @@ function ModalComprobantes(p){var m=p.m,a=m.a,liq=m.tipo==='liq';var toast=p.toa
       h('div',{style:{display:'flex',justifyContent:'flex-end',gap:8,marginTop:18,flexWrap:'wrap'}},
         boton('Ver acta',function(){verActa(m.tipo,a);}),
         pagando?h('label',{style:{flex:'1 1 100%',display:'flex',gap:10,alignItems:'flex-start',padding:'10px 12px',borderRadius:12,background:K.fila,cursor:'pointer',fontSize:12.5,fontWeight:700,lineHeight:1.45}},h('input',{type:'checkbox',checked:conf,onChange:function(e){setConf(e.target.checked);},style:{marginTop:2,width:16,height:16}}),h('span',null,'Confirmo que la transferencia de '+money(a.a_transferir)+' a '+a.cliente+' ya se hizo el '+dmy(fecha)+'. ',h('span',{style:{color:K.sub}},esLuis()?'Podrás corregirlo después si hace falta.':'Después solo Luis podrá modificarlo.'))):null,
-        pagando?boton(busy?'Guardando…':'Registrar pago de '+money(a.a_transferir),marcarPagada,'prim',busy||!conf):boton(busy?'Subiendo…':'Subir al acta',subir,'prim',busy||!arch.length))));}
+        pagando?boton(busy?'Guardando…':faltaCap?'Falta el comprobante':'Registrar pago de '+money(a.a_transferir),marcarPagada,'prim',busy||!conf||faltaCap):boton(busy?'Subiendo…':'Subir al acta',subir,'prim',busy||!arch.length))));}
 
 // 23-11-2026: evidencia por paquete (cobro al destinatario o pago al cliente). Tabla evidencias_cobro + bucket comprobantes-cobro.
 var TIPO_EV={cobro:['Evidencia de cobro','Lo que pagó el destinatario (transferencia, foto del efectivo)'],pago:['Evidencia de pago','Pago de TransPgso o del mensajero al cliente']};
@@ -692,7 +694,7 @@ function PorCobrar(props){
   function marcarPeriodo(cli,p){var hoy=hoyCL(),rg;var pp=p||per;
     if(pp==='semana_ant'){var l=addD(lunes(hoy),-7);rg=[l,addD(l,6)];}else if(pp==='semana'){var l2=lunes(hoy);rg=[l2,addD(l2,6)];}else if(pp==='mes_ant'){var d=new Date(hoy.slice(0,4),+hoy.slice(5,7)-2,1);rg=[ymd(d),ymd(new Date(d.getFullYear(),d.getMonth()+1,0))];}else{rg=[ymd(new Date(hoy.slice(0,4),+hoy.slice(5,7)-1,1)),hoy];}
     var o={};porLiquidar.forEach(function(x){if(x.cliente===cli&&x.fecha>=rg[0]&&x.fecha<=rg[1]&&!bloq(x))o[x.codigo]=true;});setSel(o);}
-  function elegirCli(k){setSelCli(k);setNota('');marcarPeriodo(k);}
+  function elegirCli(k){if(k!==selCli)setArchL([]);setSelCli(k);setNota('');marcarPeriodo(k);}
   function irTab(k){setTab(k);setSel({});
     if(k==='rendir'&&!selMen&&porMen[0])elegirMen(porMen[0].men);else if(k==='rendir'&&selMen)elegirMen(selMen);
     if(k==='liquidar'&&!selCli&&porCli[0])elegirCli(porCli[0].cli);else if(k==='liquidar'&&selCli)elegirCli(selCli);}
@@ -711,13 +713,14 @@ function PorCobrar(props){
     toast('Rendición '+(g.data&&g.data.numero)+' registrada'+dn);setSel({});setRecibido('');setNota('');setArchivos([]);setFormaRec('');setSelMen('');cargar();}
   async function liquidar(){var rg=rangoPer();var items=porLiquidar.filter(function(x){return x.cliente===selCli&&sel[x.codigo]&&!bloq(x);});if(!items.length){toast('Marca los paquetes a liquidar');return;}
     var total=tot(items),directo=tot(items.filter(function(x){return destinoDe(x)==='cliente';}));var dsc=+String(descM||'').replace(/\D/g,'')||0;
-    if(dsc>total-directo){toast('El descuento no puede ser mayor a lo que se le transfiere ('+money(total-directo)+')');return;}if(dsc&&!descC.trim()){toast('Escribe el concepto de la deuda que descuentas');return;}setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
+    if(dsc>total-directo){toast('El descuento no puede ser mayor a lo que se le transfiere ('+money(total-directo)+')');return;}if(dsc&&!descC.trim()){toast('Escribe el concepto de la deuda que descuentas');return;}
+    if(total-directo-dsc>0&&!archL.length){toast('Falta el comprobante de la transferencia a '+selCli+'. Adjúntalo para poder liquidar');return;}setBusy(true);var cf=await carpetaParaEmitir(toast);var w=cf.pidio?null:window.open('','_blank');
     var r=await db.rpc('crear_liquidacion_cobro',{p:{cliente:selCli,desde:rg[0],hasta:rg[1],codigos:items.map(function(x){return x.codigo;}),total_cobrado:total,directo_cliente:directo,a_transferir:total-directo-dsc,nota:nota,detalle:items,descuento:dsc,descuento_concepto:descC.trim(),descuento_desde:dsc?descMes+'-01':'',descuento_hasta:dsc?finMes(descMes):''}});
     setBusy(false);if(r.error){if(w)w.close();toast('No se pudo emitir: '+r.error.message);return;}
     var g=await db.from('liquidaciones_cobro').select('*').eq('id',r.data).single();
-    if(g.data&&archL.length){try{var cpl=await subirComprobantes('liq',g.data,archL);if(cpl)g.data.comprobantes=cpl;}catch(e){toast(e.message);}}setArchL([]);
+    var sinCap='';if(g.data&&archL.length){try{var cpl=await subirComprobantes('liq',g.data,archL);if(cpl)g.data.comprobantes=cpl;}catch(e){sinCap=e.message||'error de conexión';}}setArchL([]);
     var dn='';if(g.data){if(w)await verActa('liq',g.data,w);dn=cf.raiz?await guardarSeguro(cf.raiz,'liq',g.data):' · no se guardó en la carpeta (puedes usar Descargar)';}
-    toast('Liquidación '+(g.data&&g.data.numero)+' emitida'+dn);setSel({});setNota('');setDescM('');setDescC('');cargar();}
+    toast(sinCap?'Liquidación '+g.data.numero+' emitida, pero el comprobante no se pudo subir ('+sinCap+'). Súbelo ahora':'Liquidación '+(g.data&&g.data.numero)+' emitida'+dn);if(sinCap)setModal({tipo:'liq',a:g.data,pagar:true});setSel({});setNota('');setDescM('');setDescC('');cargar();}
   function pagar(l){setModal({tipo:'liq',a:l,pagar:true});}
   function eliminar(tipo,a){if(!window.confirm('Eliminar '+a.numero+'? Los paquetes vuelven a quedar pendientes.'))return;db.rpc('eliminar_acta_cobro',{p_tipo:tipo,p_id:a.id}).then(function(r){if(r.error){toast(r.error.message);return;}toast(a.numero+' eliminada');cargar();});}
   function toggle(c){var o=Object.assign({},sel);o[c]=!sel[c];setSel(o);}
@@ -823,6 +826,8 @@ function PorCobrar(props){
     if(!c)detalleC=caja({padding:'40px 20px',textAlign:'center'},h('div',{style:{color:K.sub,fontWeight:700}},porCli.length?'Elige un cliente de la lista.':'Cuando haya cobros entregados aparecerán aquí.'));
     else{var itemsC=porLiquidar.filter(function(x){return x.cliente===selCli;}).sort(function(a,b){return a.fecha<b.fecha?-1:1;});var selL=itemsC.filter(function(x){return sel[x.codigo]&&!bloq(x);});
       var dscL=+String(descM||'').replace(/\D/g,'')||0;var totL=tot(selL),dirL=tot(selL.filter(function(x){return destinoDe(x)==='cliente';}));var sinRen=selL.filter(function(x){return !x.rendicion_id&&destinoDe(x)==='mensajero';}).length;var todosC=itemsC.length&&selL.length===itemsC.length;
+      // 01-01-2027: no se liquida sin el comprobante (salvo que no haya nada que transferir).
+      var faltaCapL=selL.length>0&&totL-dirL-dscL>0&&!archL.length;
       detalleC=caja({padding:'16px 18px'},
         h('div',{style:{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBottom:12,borderBottom:'1px solid '+K.bd}},avatar(c.cli,'#e8c766'),
           h('div',{style:{flex:1,minWidth:180}},h('div',{style:{fontFamily:'Bebas Neue',fontSize:26,letterSpacing:1.2,lineHeight:1}},c.cli),h('div',{style:{fontSize:12.5,fontWeight:700,color:K.sub,marginTop:3}},plural(c.n,'cobro')+' pendiente'+(c.n>1?'s':'')+' de liquidar')),
@@ -879,7 +884,7 @@ function PorCobrar(props){
             h('label',{style:{display:'flex',flexDirection:'column',gap:6}},eti('Cobro del mes'),h('input',{type:'month',value:descMes,onChange:function(e){setDescMes(e.target.value);},style:Object.assign({},inp,{colorScheme:'dark'})})),
             h('label',{style:{display:'flex',flexDirection:'column',gap:6,gridColumn:'span 2'}},eti('Concepto'),h('input',{value:descC,maxLength:160,onChange:function(e){setDescC(e.target.value);},placeholder:'Ej: Servicio de envíos noviembre',style:inp}))),
           dscL>totL-dirL&&h('div',{style:{marginTop:8,fontSize:12,fontWeight:800,color:K.rojo}},'El descuento es mayor a lo que se le transfiere ('+money(totL-dirL)+').')),
-        h('div',{style:{marginTop:12}},eti('Comprobante del pago al cliente (opcional)'),h(SelectorArchivos,{archivos:archL,setArchivos:setArchL,texto:'Si ya le transferiste, adjunta el comprobante; queda en el anexo del acta'})),
+        h('div',{style:{marginTop:12}},eti(faltaCapL?'Comprobante de la transferencia al cliente (obligatorio)':'Comprobante de la transferencia al cliente'),h(SelectorArchivos,{archivos:archL,setArchivos:setArchL,texto:'Foto o PDF de la transferencia; queda en la liquidación'}),faltaCapL&&h('div',{style:{marginTop:8,fontSize:12.5,fontWeight:800,color:K.ambar}},'Sin el comprobante no se puede emitir la liquidación.')),
         h('div',{style:{marginTop:16,padding:'14px 16px',borderRadius:14,background:'rgba(0,0,0,.25)',border:'1px solid '+K.bdOro,display:'flex',alignItems:'center',gap:18,flexWrap:'wrap'}},
           h('div',null,eti('Cobrado'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:24,lineHeight:1}},money(totL))),
           h('div',{style:{color:K.dim,fontWeight:900}},'−'),
@@ -889,7 +894,7 @@ function PorCobrar(props){
           h('div',{style:{color:K.dim,fontWeight:900}},'='),
           h('div',null,eti('Le transferimos'),h('div',{style:{fontFamily:'Bebas Neue',fontSize:36,lineHeight:1,color:'#f7dd8c'}},money(Math.max(0,totL-dirL-dscL)))),
           h('div',{style:{flex:1,minWidth:150,fontSize:12.5,fontWeight:800,color:sinRen?K.ambar:K.verde}},!selL.length?'Marca al menos un envío':sinRen?'Ojo: '+plural(sinRen,'envío')+' de esta liquidación aún lo tiene el mensajero':plural(selL.length,'envío')+' · todo el dinero ya está en TransPgso o con el cliente'),
-          boton(busy?'Emitiendo…':'Emitir liquidación',liquidar,'prim',busy||!selL.length||dscL>totL-dirL||(dscL>0&&!descC.trim()),{padding:'13px 22px',fontSize:14.5})));}
+          boton(busy?'Emitiendo…':faltaCapL?'Falta el comprobante':'Emitir liquidación',liquidar,'prim',busy||!selL.length||faltaCapL||dscL>totL-dirL||(dscL>0&&!descC.trim()),{padding:'13px 22px',fontSize:14.5})));}
     cuerpo=h('div',{className:'pc-md'},listaC,detalleC);}
   // ── PASO 3: actas e informe del mes ──
   else{var rensMes=(rens||[]).filter(function(r){return String(r.fecha).slice(0,7)===mes;});var liqMes=(liqs||[]).filter(function(l){return String(l.fecha).slice(0,7)===mes;});
