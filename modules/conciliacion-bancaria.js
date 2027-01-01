@@ -94,6 +94,13 @@ function validar(c,sIniMan,sFinMan){
   if(si==null||sf==null||isNaN(si)||isNaN(sf))return {ok:false,falta:true,ab:ab,ca:ca,msg:'Ingresa el saldo inicial y final que muestra la cartola para validar.'};
   var dif=si+ab-ca-sf;return {ok:Math.abs(dif)<=1,ini:si,fin:sf,ab:ab,ca:ca,msg:Math.abs(dif)<=1?'Saldo inicial + abonos − cargos = saldo final':'No cuadra por '+money(dif)+'. Revisa el archivo o los saldos.'};
 }
+// 01-01-2027: Santander entrega el mismo movimiento distinto según el archivo (provisoria: nombre completo y documento en 0;
+// histórica: nombre cortado a 33 letras y con número). La huella no los reconocía y se repetía el período ya cargado.
+// Aquí se descartan los que ya están: misma fecha, monto, tipo y mismas 30 primeras letras (respetando cuántos hay de cada uno).
+async function cartolaSoloNuevos(db,filas){if(!filas.length)return filas;var K=function(m){return [m.fecha,Math.round(m.monto),m.tipo,String(m.descripcion||'').toUpperCase().replace(/\s+/g,' ').trim().slice(0,30)].join('|');};
+  var fs=filas.map(function(m){return m.fecha;}).sort(),ya={},de=0;
+  for(;;){var r=await db.from('movimientos_banco').select('id,fecha,monto,tipo,descripcion').eq('cuenta',filas[0].cuenta).gte('fecha',fs[0]).lte('fecha',fs[fs.length-1]).order('id').range(de,de+999);if(r.error)throw r.error;(r.data||[]).forEach(function(m){var k=K(m);ya[k]=(ya[k]||0)+1;});if((r.data||[]).length<1000)break;de+=1000;}
+  return filas.filter(function(m){var k=K(m);if(ya[k]>0){ya[k]--;return false;}return true;});}
 function huellas(movs){var vistos={};return movs.map(function(m){var base=[m.fecha,Math.round(m.monto),m.tipo,norm(m.descripcion),m.n_documento||''].join('|');vistos[base]=(vistos[base]||0)+1;return base+'#'+vistos[base];});}
 
 // ── lectura del ARCHIVO DE PAGO semanal (hoja DETALLE DE PAGO) ──
@@ -270,7 +277,7 @@ function ConciliacionBancaria(props){
     var ca=await db.from('cargas_cartola').insert({archivo:c.archivo,formato:c.formato,cuenta:CUENTA,desde:fechas[0],hasta:fechas[fechas.length-1],saldo_inicial:v.ini,saldo_final:v.fin,abonos:v.ab,cargos:v.ca,n_mov:c.movs.length,usuario:(A.perfil&&A.perfil.nombre)||''}).select('id').single();
     if(ca.error)throw ca.error;
     var filas=c.movs.map(function(m,i){return {cuenta:CUENTA,fecha:m.fecha,monto:m.monto,tipo:m.tipo,descripcion:m.descripcion,n_documento:m.n_documento,sucursal:m.sucursal,n_movimiento:m.n_movimiento,saldo:isNaN(m.saldo)?null:m.saldo,huella:hs[i],carga_id:ca.data.id};});
-    var nuevos=0;for(var i=0;i<filas.length;i+=500){var r=await db.from('movimientos_banco').upsert(filas.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
+    var soloN=await cartolaSoloNuevos(db,filas);var nuevos=0;for(var i=0;i<soloN.length;i+=500){var r=await db.from('movimientos_banco').upsert(soloN.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
     await db.from('cargas_cartola').update({n_nuevos:nuevos}).eq('id',ca.data.id);
     return {nuevos:nuevos,total:filas.length};
   }
@@ -294,7 +301,7 @@ function ConciliacionBancaria(props){
       var ca=await db.from('cargas_cartola').insert({archivo:pend.archivo,formato:pend.formato,cuenta:CUENTA,desde:fechas[0],hasta:fechas[fechas.length-1],saldo_inicial:v.ini,saldo_final:v.fin,abonos:v.ab,cargos:v.ca,n_mov:pend.movs.length,usuario:(A.perfil&&A.perfil.nombre)||''}).select('id').single();
       if(ca.error)throw ca.error;
       var filas=pend.movs.map(function(m,i){return {cuenta:CUENTA,fecha:m.fecha,monto:m.monto,tipo:m.tipo,descripcion:m.descripcion,n_documento:m.n_documento,sucursal:m.sucursal,n_movimiento:m.n_movimiento,saldo:isNaN(m.saldo)?null:m.saldo,huella:hs[i],carga_id:ca.data.id};});
-      var nuevos=0;for(var i=0;i<filas.length;i+=500){var r=await db.from('movimientos_banco').upsert(filas.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
+      var soloN=await cartolaSoloNuevos(db,filas);var nuevos=0;for(var i=0;i<soloN.length;i+=500){var r=await db.from('movimientos_banco').upsert(soloN.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
       await db.from('cargas_cartola').update({n_nuevos:nuevos}).eq('id',ca.data.id);
       toast('Cartola cargada: '+nuevos+' movimientos nuevos de '+filas.length+(filas.length-nuevos?' ('+(filas.length-nuevos)+' ya estaban)':''));
       setPend(null);cargar();

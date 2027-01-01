@@ -382,6 +382,13 @@ function ccLeerCartola(wb){var mejor=null,esSaldo=false;
     movs.push({fecha:f,monto:Math.abs(m),tipo:tipo,descripcion:desc,n_documento:iDoc>=0&&r[iDoc]!=null?String(r[iDoc]).trim():null,sucursal:iSuc>=0&&r[iSuc]!=null?String(r[iSuc]).trim():null,
       n_movimiento:iMov>=0&&r[iMov]!=null?String(r[iMov]).trim():null,saldo:iS>=0?ccNum(r[iS]):null});}
   if(!movs.length)throw new Error('El archivo no tiene movimientos.');return movs;}
+// 01-01-2027: Santander entrega el mismo movimiento distinto según el archivo (provisoria: nombre completo y documento en 0;
+// histórica: nombre cortado a 33 letras y con número). La huella no los reconocía y se repetía el período ya cargado.
+// Aquí se descartan los que ya están: misma fecha, monto, tipo y mismas 30 primeras letras (respetando cuántos hay de cada uno).
+async function cartolaSoloNuevos(db,filas){if(!filas.length)return filas;var K=function(m){return [m.fecha,Math.round(m.monto),m.tipo,String(m.descripcion||'').toUpperCase().replace(/\s+/g,' ').trim().slice(0,30)].join('|');};
+  var fs=filas.map(function(m){return m.fecha;}).sort(),ya={},de=0;
+  for(;;){var r=await db.from('movimientos_banco').select('id,fecha,monto,tipo,descripcion').eq('cuenta',filas[0].cuenta).gte('fecha',fs[0]).lte('fecha',fs[fs.length-1]).order('id').range(de,de+999);if(r.error)throw r.error;(r.data||[]).forEach(function(m){var k=K(m);ya[k]=(ya[k]||0)+1;});if((r.data||[]).length<1000)break;de+=1000;}
+  return filas.filter(function(m){var k=K(m);if(ya[k]>0){ya[k]--;return false;}return true;});}
 function ccHuellas(movs){var v={};return movs.map(function(m){var b=[m.fecha,Math.round(m.monto),m.tipo,ccNorm(m.descripcion),m.n_documento||''].join('|');v[b]=(v[b]||0)+1;return b+'#'+v[b];});}
 var CC_RUIDO={SPA:1,LTDA:1,EIRL:1,LIMITADA:1,COMERCIAL:1,COMERCIALIZADORA:1,SOCIEDAD:1,DE:1,LA:1,EL:1,LOS:1,LAS:1,Y:1,TRANSFERENCIA:1,TRANSF:1,TRASPASO:1,A:1,DESDE:1,PARA:1,CTA:1,CUENTA:1};
 function ccTokens(s){return ccNorm(s).split(/[^A-Z0-9]+/).filter(function(t){return t.length>=3&&!CC_RUIDO[t];});}
@@ -481,7 +488,7 @@ function ConciliarCobros(p){var toast=p.toast;var rens=p.rens||[],liqs=p.liqs||[
   async function guardarCartola(){if(!prev)return;setBusy(true);try{var ab=0,ca=0;prev.movs.forEach(function(m){if(m.tipo==='abono')ab+=m.monto;else ca+=m.monto;});
       var cg=await db.from('cargas_cartola').insert({archivo:prev.archivo,formato:'por_cobrar',cuenta:CC_CUENTA,desde:prev.desde,hasta:prev.hasta,abonos:ab,cargos:ca,n_mov:prev.movs.length,usuario:(A.perfil&&A.perfil.nombre)||''}).select('id').single();if(cg.error)throw cg.error;
       var hs=ccHuellas(prev.movs);var filas=prev.movs.map(function(m,i){return {cuenta:CC_CUENTA,fecha:m.fecha,monto:m.monto,tipo:m.tipo,descripcion:m.descripcion,n_documento:m.n_documento,sucursal:m.sucursal,n_movimiento:m.n_movimiento,saldo:m.saldo==null||isNaN(m.saldo)?null:m.saldo,huella:hs[i],carga_id:cg.data.id};});
-      var nuevos=0;for(var i=0;i<filas.length;i+=500){var r=await db.from('movimientos_banco').upsert(filas.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
+      var soloN=await cartolaSoloNuevos(db,filas);var nuevos=0;for(var i=0;i<soloN.length;i+=500){var r=await db.from('movimientos_banco').upsert(soloN.slice(i,i+500),{onConflict:'huella',ignoreDuplicates:true}).select('id');if(r.error)throw r.error;nuevos+=(r.data||[]).length;}
       await db.from('cargas_cartola').update({n_nuevos:nuevos}).eq('id',cg.data.id);
       toast('Cartola cargada: '+nuevos+' movimientos nuevos'+(filas.length-nuevos?' ('+(filas.length-nuevos)+' ya estaban)':''));var mm=prev.hasta.slice(0,7);setPrev(null);if(mm!==mes&&ccMeses().indexOf(mm)>=0)setMes(mm);else cargar();}
     catch(e){toast('No se pudo guardar: '+(e.message||e));}setBusy(false);}
