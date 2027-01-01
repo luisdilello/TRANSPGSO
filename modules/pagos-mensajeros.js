@@ -2175,122 +2175,11 @@ function PagoSemanalLazy(props){
 // Pago (incidencias.descontado=true, descontado_semana dentro del mes de pago). Las aprobadas sin descontar se muestran aparte.
 // El valor por incidencia vive en configuracion.comision_incidencia (lo usa clasificar_incidencia al aprobar la multa) y
 // se puede cambiar aquí. El sueldo base mensual de Hiram y Liz sigue en soporte_firmas.sueldo.
+// 01-01-2027: la sección pasó a "Pago de Administrativos" (modules/pago-personal.js): sueldo, comisión por multas, pagos y respaldos.
 function SoporteFirmasTab(props){
-  var toast=props.toast,h=React.createElement,hoy=fechaHoyCL();
-  var _per=React.useState(function(){return mesPagoDe(hoy,0);}),periodo=_per[0],setPeriodo=_per[1];
-  var _ops=React.useState(null),ops=_ops[0],setOps=_ops[1];
-  var _inc=React.useState(null),inc=_inc[0],setInc=_inc[1];var _pen=React.useState([]),pend=_pen[0],setPend=_pen[1];
-  var _val=React.useState(null),valor=_val[0],setValor=_val[1];var _valE=React.useState(''),valorEd=_valE[0],setValorEd=_valE[1];
-  var _hist=React.useState([]),hist=_hist[0],setHist=_hist[1];
-  var _ab=React.useState({}),abierto=_ab[0],setAbierto=_ab[1];
-  var _dirty=React.useState({}),dirty=_dirty[0],setDirty=_dirty[1];
-  var _conf=React.useState(null),confirmar=_conf[0],setConfirmar=_conf[1];
-  function cargarHist(){db.from('soporte_firmas_pagos').select('*').order('created_at',{ascending:false}).limit(30).then(function(r){setHist((r&&r.data)||[]);});}
-  React.useEffect(function(){
-    db.from('soporte_firmas').select('*').eq('activo',true).order('operador').then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);setOps([]);return;}setOps(r.data||[]);});
-    db.from('configuracion').select('valor').eq('clave','comision_incidencia').maybeSingle().then(function(r){var v=r&&r.data?+r.data.valor:300;setValor(isFinite(v)?v:300);setValorEd(String(isFinite(v)?v:300));});
-    cargarHist();
-  },[]);
-  React.useEffect(function(){setInc(null);
-    var CAMPOS='id,fecha,mensajero,motivo,monto,comision_operador,comision_monto,aprobado_at,descontado,descontado_semana';
-    db.from('incidencias').select(CAMPOS).eq('estado','multa').eq('descontado',true).not('comision_operador','is',null).gte('descontado_semana',periodo.desde).lte('descontado_semana',periodo.hasta).order('descontado_semana',{ascending:true}).limit(5000)
-      .then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);setInc([]);return;}setInc(r.data||[]);});
-    db.from('incidencias').select(CAMPOS).eq('estado','multa').eq('descontado',false).not('comision_operador','is',null).order('fecha',{ascending:true}).limit(5000)
-      .then(function(r){setPend((r&&r.data)||[]);});
-  },[periodo.desde,periodo.hasta]);
-  var primer=function(n){return String(n||'').trim().toUpperCase().split(/\s+/)[0];};
-  function guardarValor(){var v=Math.max(0,Math.round(+String(valorEd).replace(/[^\d]/g,'')||0));
-    db.from('configuracion').upsert({clave:'comision_incidencia',valor:v,updated_at:new Date().toISOString()},{onConflict:'clave'}).then(function(r){
-      if(r.error){toast&&toast('No se guardó: '+r.error.message);return;}
-      setValor(v);setValorEd(String(v));
-      // las multas del período que aún no se pagan toman el valor nuevo
-      var ids=(inc||[]).concat(pend||[]).map(function(x){return x.id;});
-      if(!ids.length){toast&&toast('Valor por incidencia: $'+v.toLocaleString('es-CL'));return;}
-      db.from('incidencias').update({comision_monto:v}).in('id',ids).then(function(u){
-        if(u.error){toast&&toast('Valor guardado, pero no se actualizaron las multas del período: '+u.error.message);return;}
-        setInc((inc||[]).map(function(x){return Object.assign({},x,{comision_monto:v});}));setPend((pend||[]).map(function(x){return Object.assign({},x,{comision_monto:v});}));toast&&toast('Valor por incidencia: $'+v.toLocaleString('es-CL')+' (aplicado a las multas del período)');});
-    });}
-  function setSueldo(op,v){setOps(function(p){return p.map(function(o){return o.id===op.id?Object.assign({},o,{sueldo:v}):o;});});setDirty(Object.assign({},dirty,{[op.id]:true}));}
-  function guardarSueldo(op){db.from('soporte_firmas').update({sueldo:+op.sueldo||0,updated_at:new Date().toISOString()}).eq('id',op.id).then(function(r){if(r.error){toast&&toast('Error: '+r.error.message);return;}var d=Object.assign({},dirty);delete d[op.id];setDirty(d);toast&&toast('Sueldo guardado');});}
-
-  // personas: operadores con sueldo + quien tenga comisiones en el período
-  var personas=[];var idx={};
-  (ops||[]).forEach(function(o){var k=primer(o.operador);idx[k]={k:k,nombre:o.operador,op:o,lista:[]};personas.push(idx[k]);});
-  (inc||[]).forEach(function(x){var k=primer(x.comision_operador);if(!idx[k]){idx[k]={k:k,nombre:x.comision_operador,op:null,lista:[]};personas.push(idx[k]);}
-    if(idx[k].nombre.split(/\s+/).length<String(x.comision_operador).split(/\s+/).length)idx[k].nombre=x.comision_operador;idx[k].lista.push(x);});
-  (pend||[]).forEach(function(x){var k=primer(x.comision_operador);if(!idx[k]){idx[k]={k:k,nombre:x.comision_operador,op:null,lista:[]};personas.push(idx[k]);}(idx[k].pend=idx[k].pend||[]).push(x);});
-  personas.forEach(function(p){p.n=p.lista.length;p.pend=p.pend||[];p.com=p.lista.reduce(function(a,x){return a+(x.comision_monto!=null?+x.comision_monto:(valor||0));},0);p.sueldo=p.op?(+p.op.sueldo||0):0;p.total=p.sueldo+p.com;});
-  personas.sort(function(a,b){return b.total-a.total;});
-  var fmt=function(n){return '$'+Math.round(n||0).toLocaleString('es-CL');};
-  var dmy=function(f){return f?f.split('-').reverse().join('-'):'';};
-  var totalGen=personas.reduce(function(a,p){return a+p.total;},0),totalInc=personas.reduce(function(a,p){return a+p.n;},0);
-  var pagadoDe=function(p){return hist.find(function(x){return primer(x.operador)===p.k&&x.desde===periodo.desde&&x.hasta===periodo.hasta;});};
-
-  function registrar(p){
-    db.from('soporte_firmas_pagos').insert({operador:p.nombre,desde:periodo.desde,hasta:periodo.hasta,firmas:p.n,tarifa_firma:valor||0,monto_firmas:p.com,sueldo:p.sueldo,total:p.total,
-      detalle:{tipo:'incidencias',valor_incidencia:valor,incidencias:p.lista.map(function(x){return {id:x.id,fecha:x.fecha,mensajero:x.mensajero,motivo:x.motivo,multa:x.monto,descontado_semana:x.descontado_semana,comision:x.comision_monto};})}}).then(function(r){
-      if(r.error){toast&&toast('Error: '+r.error.message);return;}setConfirmar(null);toast&&toast('Pago registrado a '+p.nombre);cargarHist();});}
-  function recibo(p){var w=window.open('','_blank');
-    var e=function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
-    var R='text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap',TS='font-weight:800;background:#F5F0E0;border-top:2px solid #C8A84B';
-    var filas=p.lista.map(function(x){return '<tr><td>'+dmy(x.fecha)+'</td><td>'+e(x.mensajero)+'</td><td>'+e(x.motivo||'')+'<br><span style="font-size:10px;color:#777">Multa '+(x.monto?fmt(x.monto):'sin monto')+' · descontada semana del '+dmy(x.descontado_semana)+'</span></td><td style="'+R+'">'+fmt(x.comision_monto!=null?x.comision_monto:valor)+'</td></tr>';}).join('');
-    var cuerpo='<div class="sec"><h2>1. Multas descontadas a mensajeros que dan comisión</h2><table class="tabla"><thead><tr><th>Fecha</th><th>Mensajero</th><th>Motivo</th><th style="text-align:right">Comisión</th></tr></thead><tbody>'+(filas||'<tr><td colspan="4">Sin incidencias en el período</td></tr>')
-      +'<tr><td style="'+TS+'" colspan="3">'+p.n+' incidencia'+(p.n!==1?'s':'')+'</td><td style="'+R+';'+TS+'">'+fmt(p.com)+'</td></tr></tbody></table></div>'
-      +'<div class="sec"><h2>2. Resumen de pago</h2><table class="tabla"><tbody>'+(p.sueldo?'<tr><td>Sueldo base mensual</td><td style="'+R+'">'+fmt(p.sueldo)+'</td></tr>':'')
-      +'<tr><td>Incidencias con multa ('+p.n+' × '+fmt(valor)+')</td><td style="'+R+'">'+fmt(p.com)+'</td></tr><tr><td style="'+TS+'">Total a pagar</td><td style="'+R+';'+TS+'">'+fmt(p.total)+'</td></tr></tbody></table></div>';
-    loadScriptOnce('doc-pdf','modules/doc-pdf.js').then(function(){var D=window.__docPDF;
-      D.abrir(w,D.documentoHTML({tipo:'RECIBO DE PAGO',folio:'OP-'+periodo.hasta.slice(0,7).replace('-','')+'-'+p.k.replace(/[^A-Z]/g,'').slice(0,6),fechaDoc:dmy(hoy),
-        titulo:'Recibo de pago — Operador(a)',subtitulo:'Mes de pago '+(periodo.mes||(dmy(periodo.desde)+' al '+dmy(periodo.hasta))),
-        metaPares:[['Operador(a)',p.nombre],['Período','Del '+dmy(periodo.desde)+' al '+dmy(periodo.hasta),2],['Valor por incidencia con multa',fmt(valor)],['Sueldo base mensual',p.sueldo?fmt(p.sueldo):'—']],
-        cuerpo:cuerpo,firmas:['TransPgso SpA · Empleador',p.nombre+' · Recibí conforme'],
-        cierre:'Se paga cada incidencia reportada por el operador(a) que terminó en multa y que se le descontó al mensajero en el Archivo de Pago dentro del período. La comisión sale de ese descuento.',
-        nombreArchivo:'Recibo_Operador_'+p.k+'_'+periodo.desde+'_al_'+periodo.hasta}));
-    }).catch(function(){try{w&&w.close();}catch(x){}toast&&toast('No se pudo generar el recibo');});}
-
-  var FS='"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif',TXT='#23261b',SUA='#7a7d6a';
-  var btn=function(t,on,o){o=o||{};return h('button',{type:'button',onClick:on,disabled:o.dis,style:{border:'1px solid '+(o.dark?'#2b2e20':'rgba(43,46,32,.14)'),background:o.dark?'#2b2e20':'#fff',color:o.dark?'#fff':TXT,borderRadius:999,padding:'8px 14px',fontWeight:700,fontSize:12.5,cursor:o.dis?'default':'pointer',opacity:o.dis?.5:1,fontFamily:'inherit',whiteSpace:'nowrap'}},t);};
-  var inpS={border:'1px solid rgba(43,46,32,.14)',borderRadius:10,padding:'8px 10px',fontFamily:'inherit',fontSize:14,fontVariantNumeric:'tabular-nums',textAlign:'right',width:120,outline:'none',background:'#fff'};
-  var cargando=ops===null||inc===null||valor===null;
-  return h('div',{style:{padding:'0 20px 24px',fontFamily:FS,color:TXT}},
-    // barra superior
-    h('div',{style:{display:'flex',gap:10,alignItems:'flex-end',flexWrap:'wrap',marginBottom:16}},
-      h('div',null,h('div',{style:{fontSize:12,color:SUA,fontWeight:600,marginBottom:4}},'Desde'),h('input',{type:'date',value:periodo.desde,onChange:function(e){setPeriodo({desde:e.target.value,hasta:periodo.hasta});},style:Object.assign({},inpS,{width:150,textAlign:'left'})})),
-      h('div',null,h('div',{style:{fontSize:12,color:SUA,fontWeight:600,marginBottom:4}},'Hasta'),h('input',{type:'date',value:periodo.hasta,onChange:function(e){setPeriodo({desde:periodo.desde,hasta:e.target.value});},style:Object.assign({},inpS,{width:150,textAlign:'left'})})),
-      btn('Mes actual',function(){setPeriodo(mesPagoDe(hoy,0));}),btn('Mes anterior',function(){setPeriodo(mesPagoDe(hoy,-1));}),
-      h('div',{style:{marginLeft:'auto',display:'flex',alignItems:'center',gap:8,background:'#fffdf9',border:'1px solid rgba(43,46,32,.08)',borderRadius:14,padding:'8px 12px'}},
-        h('span',{style:{fontSize:13,fontWeight:600}},'Valor por incidencia con multa'),
-        h('input',{value:valorEd,inputMode:'numeric',onChange:function(e){setValorEd(e.target.value);},style:Object.assign({},inpS,{width:90})}),
-        btn('Guardar',guardarValor,{dark:1,dis:valor!=null&&String(valor)===String(valorEd).replace(/[^\d]/g,'')}))),
-    periodo.mes?h('div',{style:{fontSize:13,color:SUA,margin:'-6px 0 16px'}},'Mes de pago ',h('b',{style:{color:TXT}},periodo.mes.charAt(0).toUpperCase()+periodo.mes.slice(1)),' · del '+dmy(periodo.desde)+' al '+dmy(periodo.hasta)):null,
-    cargando?h('div',{style:{padding:30,textAlign:'center',color:SUA}},'Cargando…'):
-    h(React.Fragment,null,
-      // resumen
-      h('div',{style:{display:'flex',flexWrap:'wrap',gap:12,marginBottom:18}},
-        [['Total a pagar a operadores',fmt(totalGen),'#1f6b45'],['Multas descontadas que dan comisión',String(totalInc),TXT],['Valor por incidencia',fmt(valor),TXT]].map(function(k){return h('div',{key:k[0],style:{flex:'1 1 200px',background:'#fffdf9',border:'1px solid rgba(43,46,32,.07)',borderRadius:18,padding:'14px 18px'}},
-          h('div',{style:{fontSize:12.5,color:SUA,fontWeight:600}},k[0]),h('div',{style:{fontSize:28,fontWeight:800,letterSpacing:-.5,fontVariantNumeric:'tabular-nums',color:k[2]}},k[1]));})),
-      personas.length===0?h('div',{style:{padding:30,textAlign:'center',color:SUA}},'Sin operadores ni incidencias con multa en el período.'):
-      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,440px),1fr))',gap:16}},
-        personas.map(function(p){var pg=pagadoDe(p);var ab=!!abierto[p.k];
-          return h('div',{key:p.k,style:{background:'#fffdf9',border:'1px solid '+(pg?'#bfe5cf':'rgba(43,46,32,.07)'),borderRadius:20,padding:'18px 20px',boxShadow:'0 14px 30px -24px rgba(43,46,32,.35)'}},
-            h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:14}},
-              h('div',{style:{width:44,height:44,borderRadius:14,background:'#f1ead4',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,fontSize:18,color:'#8a6d1f'}},p.k.charAt(0)),
-              h('div',{style:{flex:1,minWidth:0}},h('div',{style:{fontSize:17,fontWeight:800}},p.nombre),h('div',{style:{fontSize:12.5,color:SUA}},p.op?'Operador(a) de teletrabajo · sueldo + incidencias':'Solo incidencias con multa')),
-              pg?h('span',{style:{fontSize:12,fontWeight:700,color:'#2f7a52',background:'#e9f7ef',borderRadius:999,padding:'4px 10px'}},'Pagado '+new Date(pg.created_at).toLocaleDateString('es-CL')):null),
-            p.op?h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'10px 0',borderBottom:'1px solid rgba(43,46,32,.06)'}},
-              h('span',{style:{fontSize:14,fontWeight:600}},'Sueldo base mensual'),
-              h('span',{style:{display:'flex',gap:8,alignItems:'center'}},h('input',{value:p.op.sueldo,inputMode:'numeric',onChange:function(e){setSueldo(p.op,e.target.value.replace(/[^\d]/g,''));},style:inpS}),dirty[p.op.id]?btn('Guardar',function(){guardarSueldo(p.op);},{dark:1}):null)):null,
-            h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'10px 0',borderBottom:'1px solid rgba(43,46,32,.06)',cursor:p.n?'pointer':'default'},onClick:function(){if(p.n)setAbierto(Object.assign({},abierto,{[p.k]:!ab}));}},
-              h('div',null,h('div',{style:{fontSize:14,fontWeight:600}},'Multas descontadas a mensajeros'),h('div',{style:{fontSize:12,color:SUA}},p.n+' × '+fmt(valor)+(p.n?(ab?' · ocultar detalle':' · ver detalle'):''))),
-              h('span',{style:{fontSize:15,fontWeight:700,fontVariantNumeric:'tabular-nums'}},fmt(p.com))),
-            ab?h('div',{style:{maxHeight:260,overflowY:'auto',margin:'6px 0',borderRadius:12,background:'#f7f5ee'}},p.lista.map(function(x){return h('div',{key:x.id,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'8px 12px',borderBottom:'1px solid rgba(43,46,32,.05)',fontSize:12.5}},
-              h('span',{style:{minWidth:0}},h('b',null,dmy(x.fecha)),' · '+(x.mensajero||'')+(x.motivo?' · '+x.motivo:''),h('div',{style:{fontSize:11.5,color:SUA}},'Multa '+(x.monto?fmt(x.monto):'sin monto')+' · descontada semana del '+dmy(x.descontado_semana))),h('span',{style:{fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}},fmt(x.comision_monto!=null?x.comision_monto:valor)));})):null,
-            p.pend.length?h('div',{style:{marginTop:8,padding:'10px 12px',borderRadius:12,background:'#fdf8ec',border:'1px solid rgba(183,121,31,.18)',fontSize:12.5,color:'#7a5a10'}},
-              h('b',null,p.pend.length+' multa'+(p.pend.length!==1?'s':'')+' aprobada'+(p.pend.length!==1?'s':'')+' aún sin descontar'),' · '+fmt(p.pend.length*(valor||0))+' que se suman solos cuando se descuenten al mensajero en el Archivo de Pago.',
-              h('div',{style:{marginTop:6,maxHeight:120,overflowY:'auto'}},p.pend.map(function(x){return h('div',{key:x.id,style:{fontSize:11.5}},dmy(x.fecha)+' · '+(x.mensajero||'')+(x.motivo?' · '+x.motivo:'')+(x.monto?' · multa '+fmt(x.monto):' · multa sin monto'));}))):null,
-            h('div',{style:{display:'flex',alignItems:'baseline',justifyContent:'space-between',padding:'14px 0 4px'}},h('span',{style:{fontSize:14,fontWeight:700}},'Total del mes'),h('span',{style:{fontSize:28,fontWeight:800,letterSpacing:-.5,fontVariantNumeric:'tabular-nums',color:'#1f6b45'}},fmt(p.total))),
-            confirmar===p.k?h('div',{style:{marginTop:10,padding:'12px 14px',borderRadius:14,background:'#f4f1e8',fontSize:13}},'¿Registrar el pago de '+fmt(p.total)+' a '+p.nombre+' por este período?',
-              h('div',{style:{display:'flex',gap:8,marginTop:10}},btn('Cancelar',function(){setConfirmar(null);}),btn('Sí, registrar pago',function(){registrar(p);},{dark:1}))):
-            h('div',{style:{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}},btn('Recibo de pago',function(){recibo(p);}),pg?null:btn('Registrar pago',function(){setConfirmar(p.k);},{dark:1,dis:!p.total})));}))));
+  var _r=React.useState(!!window.__pagoPersonal),listo=_r[0],setListo=_r[1];
+  React.useEffect(function(){if(!listo)loadScriptOnce('pago-personal','modules/pago-personal.js').then(function(){setListo(true);}).catch(function(){props.toast&&props.toast('No se pudo cargar Pago de Administrativos');});},[]);
+  return listo?React.createElement(window.__pagoPersonal.PagoPersonal,props):React.createElement('div',{className:'info-banner',style:{margin:'0 20px'}},'Cargando...');
 }
 
 function PagosMensajeros(_ref18){let mensajeros=_ref18.mensajeros,mensajerosDia=_ref18.mensajerosDia,esAdmin=_ref18.esAdmin,toast=_ref18.toast,clientes=_ref18.clientes||[];
@@ -2308,7 +2197,7 @@ var pp=_ref18.permisosPago||{pagos:true,tarifas:true,cobros:true,retiros:true,pr
 // 'Soporte Firmas' (pago a las operadoras que firman entregas en nombre de mensajeros) es solo
 // para Super Admin, además protegido por RLS en las tablas soporte_firmas*.
 var esSuperAdminPagos=!!_ref18.esSuperAdmin;
-var TABS_PAGOS=[{val:'semanal',label:'Pago Semanal',permAny:['pagos','retiros','consumo','siniestros']},{val:'soporte',label:'Pago de Operadores',soloSuper:true},{val:'tarifas',label:'Tarifas de Pago'},{val:'cobros',label:'Cobros a Clientes'}];
+var TABS_PAGOS=[{val:'semanal',label:'Pago Semanal',permAny:['pagos','retiros','consumo','siniestros']},{val:'soporte',label:'Pago de Administrativos',soloSuper:true},{val:'tarifas',label:'Tarifas de Pago'},{val:'cobros',label:'Cobros a Clientes'}];
 var tabsVisibles=TABS_PAGOS.filter(function(t){if(t.soloSuper)return esSuperAdminPagos;if(t.permAny)return t.permAny.some(function(k){return pp[k]!==false;});return pp[t.perm||t.val]!==false;});
 const semanaActual=()=>{const hoy=new Date();const lunes=new Date(hoy);lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));const sabado=new Date(lunes);sabado.setDate(lunes.getDate()+6);const fmt=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});return`${fmt(lunes)} al ${fmt(sabado)}`;};const _useState34=useState(semanaActual()),semana=_useState34[0],setSemana=_useState34[1];
 

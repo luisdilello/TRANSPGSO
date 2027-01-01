@@ -330,7 +330,7 @@ function BancoIncidencias(props){
     h('div',{style:Object.assign({},caja,{padding:'14px 18px'})},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap',marginBottom:comisOrd.length?10:0}},
         h('div',null,h('div',{style:{fontFamily:'Bebas Neue',fontSize:21,letterSpacing:1.8,color:'#fff'}},'Comisiones de administrativos ',h('span',{style:{color:'#7fe3a8'}},money(k.comM))),
-          h('div',{style:{fontSize:12,color:SUAVE}},'Por cada incidencia que va a descuento, al administrativo que la reportó. Las de Hiram y Liz se suman solas en Pago de Operadores.')),
+          h('div',{style:{fontSize:12,color:SUAVE}},'Por cada incidencia que va a descuento, al administrativo que la reportó. Las de Hiram y Liz se suman solas en Pago de Administrativos.')),
         h('div',{style:{display:'flex',alignItems:'center',gap:8}},
           h('span',{style:{fontSize:12,color:SUAVE,fontWeight:700}},'Por incidencia'),
           esSuper&&comEd!=null?h(React.Fragment,null,h('input',{type:'number',min:0,className:'bi-in',style:{width:90},value:comEd,onChange:function(e){setComEd(e.target.value);}}),btnOro('Guardar',guardarComCfg,false,{padding:'6px 12px',fontSize:12}),btnVid('Cancelar',function(){setComEd(null);},false,{padding:'6px 10px',fontSize:12})):

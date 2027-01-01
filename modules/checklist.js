@@ -63,9 +63,9 @@ var P=[
  {u:'LUIS DI LELLO',ini:'LD',corto:'Luis',car:'Dueño · decisiones',hor:'',g:[
   ['Lunes',[
    ['u1','Decidir correctiva, multa o descartar, código a código','Banco de incidencias','Antes del Pago Semanal.','lunes','banco-incidencias'],
-   ['u2','Cerrar el extra por firmas de Liz e Hiram','Pago de Operadores',null,'lunes','pagos|soporte'],
+   ['u2','Cerrar el extra por firmas de Liz e Hiram','Pago de Administrativos',null,'lunes','pagos|soporte'],
    ['u3','Revisar quién clasificó a la ruleta','Ruleta de incentivos',null,'lunes','ruleta']]],
-  ['Fin de mes',[['u4','Sueldo de Liz e Hiram','Pago de Operadores',null,'finmes','pagos|soporte']]],
+  ['Fin de mes',[['u4','Sueldo de Liz e Hiram','Pago de Administrativos',null,'finmes','pagos|soporte']]],
   ['Cuando haga falta',[['u5','Tarifas, precios, usuarios y permisos','Tarifas · Usuarios · Permisos','Sin fecha fija.','libre']]]
  ]}
 ];
@@ -86,7 +86,7 @@ var G_OPERADOR=[
 P.forEach(function(p){if(p.g==='OPERADOR')p.g=G_OPERADOR;});
 // 03-12-2026: atajo de cada tarea. Luis elige a qué sección lleva (o ninguna); se guarda en configuracion.checklist_atajos.
 var SECCIONES=[['dashboard','Dashboard'],['envios','Envíos'],['consulta-express','Consulta Express'],['colecta-admin','Colecta · Lector/Scanner'],['etiquetas','Colecta · Envíos Manuales'],
- ['pagos|semanal','Pago Semanal'],['pagos|soporte','Pago de Operadores'],['pagos|tarifas','Tarifas de Pago'],['pagos|cobros','Cobros a Clientes'],['cierre','Cierre de Mes'],['conciliacion','Conciliación Bancaria'],['ruleta','Ruleta de incentivos'],['por-cobrar','Control Por cobrar'],
+ ['pagos|semanal','Pago Semanal'],['pagos|soporte','Pago de Administrativos'],['pagos|tarifas','Tarifas de Pago'],['pagos|cobros','Cobros a Clientes'],['cierre','Cierre de Mes'],['conciliacion','Conciliación Bancaria'],['ruleta','Ruleta de incentivos'],['por-cobrar','Control Por cobrar'],
  ['ruta-vivo','KPI Mensajeros'],['firmas','Firmas Operadores'],['firmas-vivo','Firmas en Vivo'],['incidencias','Incidencias'],['banco-incidencias','Banco de incidencias'],['mapa-rutas','Mapas y Rutas'],['cierre-flex','Cierre Flex'],['comunas','Comunas'],['comunicados','Comunicados'],['supervision','Supervisión'],
  ['informes|cierre','Informe de cierre'],['informes|novedades','Novedades del día'],['informes|libre','Informe libre'],['informes|envios','Envíos automáticos'],['informes|retornos','Actas de retorno'],['informes|siniestros','Actas de siniestro'],
  ['mensajeros','Mensajeros'],['clientes','Clientes'],['usuarios','Usuarios'],['sistema-incidencias','Listado de incidencias'],['checklist','Checklist · Inicios de ruta']];
